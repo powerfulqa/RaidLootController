@@ -76,6 +76,8 @@ When an item is added, the addon works out which specs it suits:
 - **Weapons:** only specs that use that weapon type. Daggers, for example, are not a hunter weapon.
 - **Stats:** the spec must want the item's stats. A caster staff never goes to a hunter, and agility mail never goes to an elemental shaman. Healing gear goes to healers and spell damage gear to casters ("damage and healing" suits both). Ranged attack power is for hunters, feral attack power for cat and bear. Defense and block make tank gear; dodge or parry alone does not. `Equip:` and `Use:` lines are read, hit and crit included.
 
+Every rule, with full tables and worked examples: [How the addon decides who an item is for](SPECS.md).
+
 The Loot tab shows the result as "Best for". Only those specs can click **I want this** and roll. If none of them wants the item, it opens to everyone.
 
 **Your loot spec** is the spec you want gear for, not the one you play tonight (an off-tank in dps spec still loots as a tank).

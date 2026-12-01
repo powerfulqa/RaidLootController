@@ -244,7 +244,8 @@ local ENTRIES = {
             .. "Healing gear goes to healers and spell damage gear to casters. Ranged attack power is for "
             .. "hunters, feral attack power for cat and bear. Defense and block mean tank gear; "
             .. "dodge or parry alone does not. Use: and Equip: lines, hit and crit all count.\n\n"
-            .. "Only those specs can roll, unless none of them wants it. Officers can change the list.",
+            .. "Only those specs can roll, unless none of them wants it. Officers can change the list.\n\n"
+            .. "Every rule, with examples: docs/SPECS.md on the addon's GitHub page.",
     },
 
     { section = "officers", title = "For the raid leader and officers" },

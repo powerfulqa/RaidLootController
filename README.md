@@ -63,6 +63,7 @@ The **Versions** tab shows who has the addon; **Copy list** gives that as text t
 ## More
 
 - **[The full guide](docs/GUIDE.md):** every rule, who can roll, specs, the catalogue and all commands.
+- **[Who an item is for](docs/SPECS.md):** every rule the addon uses to match items to specs, with examples.
 - **[Why the rules are fair](docs/FAIRNESS_AUDIT.md):** how they were tested against players trying to game them.
 - **[Changelog](CHANGELOG.md)**
 - Try it without a raid: `/rlc demo` fills the window with a made-up one.
