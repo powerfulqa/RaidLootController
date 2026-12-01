@@ -4,6 +4,17 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### v0.9.6
+
+**Easier to follow.** Step-by-step help, tabs in the order you use them, and a smarter roll card.
+
+New:
+
+- **Help tab: step-by-step guides.** The Help tab now opens with two numbered guides, one for raiders and one for the raid leader, each with an example. Most steps have a button that opens the right tab.
+- **Tabs in raid-night order.** The tabs now run Raid, Loot, History, Stats, then the extras, and the window opens on Raid. When an item goes up, it still jumps to Loot.
+- **Roll card.** The border takes the item's quality colour, players still to roll are dimmed, "won N" shows a player's wins this raid, and the card fades in and out. Dragged to the lower half of the screen, it grows upward.
+- **New guides on GitHub.** [How to use it](docs/HOW_TO_USE.md) is the simple version with examples. [Who an item is for](docs/SPECS.md) lists every rule behind Best for, for when someone asks why a class or spec can or can't roll.
+
 ### v0.9.5
 
 **Updated guide.** No change to how the addon plays.

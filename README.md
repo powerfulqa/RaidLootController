@@ -9,6 +9,18 @@ Fair raid loot for **WoW: Forever** (interface 16001), without DKP.
 
 Loot rewards the time you give, not points you save up. Everyone gets one item before anyone gets two, and the players who turn up week after week roll first.
 
+## Guides
+
+| Read this | When |
+|---|---|
+| **[How to use it](docs/HOW_TO_USE.md)** | New to the addon. The simple version, step by step, with examples. |
+| **[The full guide](docs/GUIDE.md)** | Every rule, who can roll, the catalogue and all commands. |
+| **[Who an item is for](docs/SPECS.md)** | Someone asks why a class or spec can or can't roll on an item. |
+| **[Why the rules are fair](docs/FAIRNESS_AUDIT.md)** | How the rules were tested against players trying to game them. |
+| **[Changelog](CHANGELOG.md)** | What changed in each version. |
+
+In game, the **Help** tab answers the same questions, with a search box.
+
 ## Install
 
 - **Windows:** download **[Install-RaidLootController.bat](https://github.com/powerfulqa/RaidLootController/releases/latest/download/Install-RaidLootController.bat)** and double-click it. If Windows asks, click **Run**.
@@ -23,17 +35,17 @@ The installer finds WoW: Forever and keeps your settings and loot history. To up
 - **Regulars roll first.** Come to 3 of every 4 raids and you roll before everyone else.
 - **One soft reserve each**, made before the raid starts.
 - **Rolls are the game's own `/roll`**, so nobody can fake a number.
-- **Items go to specs that can use them.** A hunter can't roll on a rogue's leather.
+- **Items go to specs that can use them.** A hunter can't roll on a rogue's leather. [How that is decided](docs/SPECS.md).
 - **Officers follow the same rules**, and everything they do by hand is logged.
 
 ## For raiders
 
-1. Type `/rlc` or click the minimap button.
+1. Type `/rlc`, click the minimap button, or set a key under Key Bindings, AddOns.
 2. Read the **Next:** line at the top and click the glowing button.
 
-New to it? Read [How to use it](docs/HOW_TO_USE.md). That is all. Before the raid you can reserve one item on the **Raid** tab. When an item you can use comes up, click **I want this**, then **Roll**.
+That is all. The tabs run left to right in the order a raid night uses them: **Raid**, **Loot**, **History**, then the extras. Before the raid you can reserve one item on the **Raid** tab. When an item you can use comes up, click **I want this**, then **Roll**.
 
-You don't even need the window open: when an item goes up, a small **roll card** pops up with the item, a countdown bar, everyone in the roll (best roll first) and the same two buttons. It closes a few seconds after the win. `/rlc card` turns it off.
+You don't even need the window open: when an item goes up, a small **roll card** pops up with the item, a countdown bar, everyone in the roll (best roll first, players still to roll dimmed) and the same two buttons. It closes a few seconds after the win. `/rlc card` turns it off.
 
 No addon? You can still roll with `/roll`, and reserve by whispering the host `!rlc reserve <item or ID>`.
 
@@ -56,18 +68,13 @@ The **Versions** tab shows who has the addon; **Copy list** gives that as text t
 - **Stats:** attendance and items won per player, to check loot is spread fairly.
 - **Roll card:** pops up for each item up for rolls, with a countdown and the live list of rolls.
 - **Catalogue:** every drop the addon has seen, by instance and boss, in foldable 5-man to 40-man sections. Star items for a **wishlist** and get told when one drops.
-- **Item tooltips:** who reserved an item, which boss drops it, when you last won one.
+- **Item tooltips:** who reserved an item, which boss drops it, whether it is on your wishlist, when you last won one.
 - **Versions:** who in your group or guild has the addon, and which version.
 - **Help** tab with search, and a **Commands** tab with a Run button for each command.
 
-## More
+## Try it
 
-- **[How to use it](docs/HOW_TO_USE.md):** the simple version, step by step, with examples.
-- **[The full guide](docs/GUIDE.md):** every rule, who can roll, specs, the catalogue and all commands.
-- **[Who an item is for](docs/SPECS.md):** every rule the addon uses to match items to specs, with examples.
-- **[Why the rules are fair](docs/FAIRNESS_AUDIT.md):** how they were tested against players trying to game them.
-- **[Changelog](CHANGELOG.md)**
-- Try it without a raid: `/rlc demo` fills the window with a made-up one.
+Type `/rlc demo` to fill the window with a made-up raid and click around without one. `/rlc demo` again turns it off.
 
 ## Development
 
@@ -89,7 +96,6 @@ CI runs all of these on every push. Releases: see [CHANGELOG.md](CHANGELOG.md) a
 
 - The installers live in [tools/install/](tools/install/); the release build joins the `.bat` and `.ps1` into one file.
 - What is still unmeasured in the game, and the `/dump` probes to check it: the checklist at the end of CLAUDE.md and [docs/probes.md](docs/probes.md).
-- The fairness audit, its simulation numbers and what each finding became: [docs/FAIRNESS_AUDIT.md](docs/FAIRNESS_AUDIT.md).
 
 See [CLAUDE.md](CLAUDE.md) for the code map and the rules for working here.
 

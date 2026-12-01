@@ -111,12 +111,13 @@ Officers can:
 
 When an item goes up for interest or rolls, a small card pops up, with the main window closed too.
 
+- **The border** takes the item's quality colour.
 - **The item:** hover the icon for its tooltip, shift-click it to link it.
 - **The bar** counts down the wait before rolls can be called (15 seconds), then before the roll can close (15 seconds). It is the shortest wait, not a deadline: after it, the officer decides.
 - **The line under it** says where things stand: how many want the item, how many of those expected have rolled and who is still to roll, or who won and with what.
-- **The list:** everyone who wants the item, rolled or is named to roll, best roll first, with a bar for each roll and a tag for wants and reserves. Past eight players it shows how many more. The winner is lit in gold.
+- **The list:** everyone who wants the item, rolled or is named to roll, best roll first, with a bar for each roll and a tag for wants and reserves. Past eight players it shows how many more. Players still to roll are dimmed. "won N" shows how many items a player already won this raid. The winner is lit in gold.
 - **I want this** and **Roll** work as on the Loot tab.
-- The card closes a few seconds after the win. Drag it to move it (the place is saved). The X hides it for that item until rolls are called. `/rlc card` turns it off and on.
+- The card fades in, and fades out a few seconds after the win. Drag it to move it (the place is saved); dragged to the lower half of the screen, it grows upward. The X hides it for that item until rolls are called. `/rlc card` turns it off and on.
 
 ## The loot catalogue
 

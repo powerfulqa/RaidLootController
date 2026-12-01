@@ -12,30 +12,131 @@ local GREEN = NS.Kit.COLOR.good
 local R = "|r"
 
 local ENTRIES = {
-    { section = "start", title = "Getting started" },
+    { section = "raiders", title = "Raiders: how to use it, step by step" },
     {
-        q = "How do I install it?",
-        a = "Download the installer from the addon's GitHub releases page: Install-RaidLootController.bat "
-            .. "on Windows, install-raidlootcontroller.command on Mac or Linux. Run it. "
-            .. "It finds WoW: Forever and puts the addon in place.\n\n"
-            .. 'If Windows asks "Are you sure you want to run this software?", click Run. '
-            .. "If it needs permission for the game folder, press Enter, then Yes. "
-            .. "If it can't find the game, it asks for the game folder.\n\n"
-            .. "You can also unzip RaidLootController.zip into Interface\\AddOns by hand.",
+        q = "1. Open the window",
+        a = "Type /rlc, click the minimap button, or set a key in Key Bindings, AddOns.\n\n"
+            .. 'Lost? Read the "Next:" line at the top and click the glowing button. '
+            .. "It is always the next thing for you to do.",
     },
     {
-        q = "What do I click in the raid?",
-        a = "Type /rlc or click the minimap button to open the window. Then:\n"
-            .. '- Read the "Next:" line at the top. It says what to do now.\n'
-            .. "- Click the glowing button. It is always the next thing for you to click.\n\n"
-            .. "That is all most raiders need. The rest of this Help is for when you want to know why.",
+        q = "2. The tabs, left to right",
+        a = "They are in the order a raid night uses them:\n"
+            .. "- Raid: check your spec and reserve an item, before the raid.\n"
+            .. "- Loot: the boss loot. Say you want an item and roll.\n"
+            .. "- History: who won what, every roll.\n"
+            .. "- Stats: raids attended and items won per player.\n"
+            .. "- Catalogue: every item seen dropping, boss by boss. Star items for your wishlist.\n"
+            .. "- Versions: who has the addon.\n"
+            .. "- Commands: every command, with a Run button.\n"
+            .. "- Help: this page.",
     },
     {
-        q = "How do I update it?",
-        a = "Run the same installer again. It replaces the old version and keeps your settings and "
-            .. "loot history. If the game is open, type /reload afterwards.\n\n"
-            .. "The addon tells you in chat when someone in your guild or group has a newer version.",
+        q = "3. Check your loot spec (Raid tab)",
+        a = "Click Confirm, or Change loot spec to pick another. Pick the spec you want gear for, "
+            .. "not the one you play tonight: an off-tank in dps spec still picks tank.\n\n"
+            .. "Do it before the raid starts. After that only an officer can change it.",
+        tab = "raid",
     },
+    {
+        q = "4. Reserve one item (Raid tab, optional)",
+        a = "Shift-click the item into the box, or type its item ID, and click Reserve. One each, "
+            .. "made before the raid starts.\n\n"
+            .. "If only you reserved it, it is yours when it drops. If several players did, only they roll.",
+        tab = "raid",
+    },
+    {
+        q = "5. Say you want an item (Loot tab)",
+        a = "After a boss dies, its loot shows on the Loot tab, and a small roll card pops up. "
+            .. "Click the item, check Best for (the specs it is for), and click "
+            .. GREEN
+            .. "I want this"
+            .. R
+            .. ".",
+        tab = "loot",
+    },
+    {
+        q = "6. Roll",
+        a = "When the officer calls rolls, click Roll (1-100), on the Loot tab or the roll card. "
+            .. "Typing /roll works too. The highest roll wins. A tie rolls again.",
+        tab = "loot",
+    },
+    {
+        q = "7. Get your item",
+        a = "The master looter's addon gives it to you, or it comes by trade.\n\n"
+            .. "You now have your one item. You only get another when nobody without an item wants one.",
+    },
+    {
+        q = "Example night",
+        a = "Ann is a rogue. On the Raid tab she confirms Combat and reserves a dagger.\n\n"
+            .. "The first boss drops an agility leather chest, Best for Rogue and Feral druid. "
+            .. "Ann clicks I want this, then Roll. She rolls 82, the druid 45. Ann wins.\n\n"
+            .. "The last boss drops her dagger. Ann is a regular, so her reserve still pays out "
+            .. "as her second item.",
+    },
+
+    { section = "leaders", title = "Raid leader: how to run a raid, step by step" },
+    {
+        q = "1. Before the raid",
+        a = "Set loot to Master Looter, with yourself or an officer who has the addon as master looter.\n\n"
+            .. "The Versions tab shows who in the group has the addon.",
+        tab = "versions",
+    },
+    {
+        q = "2. Click New raid (Raid tab)",
+        a = "Raiders can now confirm their specs and make reserves. "
+            .. "To make officers, click a player, then Make officer.",
+        tab = "raid",
+    },
+    {
+        q = "3. Click Start raid (Raid tab)",
+        a = "Or just pull the first boss. Reserves and specs close.",
+        tab = "raid",
+    },
+    {
+        q = "4. Add the loot (Loot tab)",
+        a = "After a kill, open the loot window and click Add from loot. " .. "The items show on everyone's Loot tab.",
+        tab = "loot",
+    },
+    {
+        q = "5. For each item: Start, Call roll, Close roll",
+        a = "- Pick the item and click Start. Players click I want this.\n"
+            .. "- Click Call roll (not during a boss fight). The addon works out who may roll.\n"
+            .. "- Wait at least 15 seconds and click Close roll. The highest roll wins.\n\n"
+            .. "If nobody the item suits wants it, Call roll opens it to everyone.",
+        tab = "loot",
+    },
+    {
+        q = "6. Hand the item over",
+        a = "With Master Looter, the addon gives it to the winner from the loot window. "
+            .. "If it can't (window closed, full bags), the item goes on the Raid tab's still-to-trade "
+            .. "list and glows green in your bags. Trade the winner and it is put in the trade window.",
+        tab = "raid",
+    },
+    {
+        q = "7. Fix a mistake",
+        a = "- Undo win: take back a wrong win. The item goes back up.\n"
+            .. "- Who can roll: change the specs an item is for.\n"
+            .. "- Give to player: give it by hand.\n"
+            .. "- Unlock or Set spec: on the Raid tab, click the player first.\n\n"
+            .. "Everything done by hand is kept in the officer log on the History tab.",
+        tab = "loot",
+    },
+    {
+        q = "8. After the raid",
+        a = "Click End raid on the Raid tab. On the History tab, Copy as text gives the results "
+            .. "to paste into Discord.",
+        tab = "history",
+    },
+    {
+        q = "Example",
+        a = "A boss drops a plate helm with strength. You click Add from loot, pick the helm and click "
+            .. "Start. Two warriors and a paladin click I want this. One warrior already won an item "
+            .. "tonight, so the addon leaves that warrior out. You click Call roll, the other two "
+            .. "roll, you click Close roll, and the higher roll gets the helm.",
+    },
+
+    { section = "start", title = "About, install and update" },
     {
         q = "What does this addon do?",
         a = "It shares out raid loot fairly, without DKP. Everyone gets one item before anyone gets two, "
@@ -50,15 +151,20 @@ local ENTRIES = {
             .. "(or type its item ID). They can't click I want this or report their spec.",
     },
     {
-        q = "How does a raid night go?",
-        a = "1) The raid leader opens the Raid tab and clicks New raid.\n"
-            .. "2) Everyone reserves one item (optional) and checks their spec on the Raid tab.\n"
-            .. "3) The raid leader clicks Start raid, or the first boss pull starts it. "
-            .. "Reserves and specs are now locked.\n"
-            .. "4) A boss dies. The master looter adds the loot, and the item comes up on the Loot tab.\n"
-            .. "5) Click I want this if you want it. When rolls are called, click Roll.\n"
-            .. "6) The highest roll wins. The winner gets the item by master loot or trade.",
-        tab = "raid",
+        q = "How do I install it?",
+        a = "Download the installer from the addon's GitHub releases page: Install-RaidLootController.bat "
+            .. "on Windows, install-raidlootcontroller.command on Mac or Linux. Run it. "
+            .. "It finds WoW: Forever and puts the addon in place.\n\n"
+            .. 'If Windows asks "Are you sure you want to run this software?", click Run. '
+            .. "If it needs permission for the game folder, press Enter, then Yes. "
+            .. "If it can't find the game, it asks for the game folder.\n\n"
+            .. "You can also unzip RaidLootController.zip into Interface\\AddOns by hand.",
+    },
+    {
+        q = "How do I update it?",
+        a = "Run the same installer again. It replaces the old version and keeps your settings and "
+            .. "loot history. If the game is open, type /reload afterwards.\n\n"
+            .. "The addon tells you in chat when someone in your guild or group has a newer version.",
     },
 
     { section = "rolling", title = "Rolling for loot" },
@@ -248,7 +354,7 @@ local ENTRIES = {
             .. "Every rule, with examples: docs/SPECS.md on the addon's GitHub page.",
     },
 
-    { section = "officers", title = "For the raid leader and officers" },
+    { section = "officers", title = "More for the raid leader and officers" },
     {
         q = "How do I run the loot?",
         a = "Follow the glowing button. Pick an item on the Loot tab, then:\n"
@@ -478,11 +584,11 @@ local TAB_NAMES = {
 local p = NS.UI.page("help")
 local K = NS.Kit
 -- Open or closed per section, saved (NS.DB.helpCollapsed: section ->
--- true/false). A section never touched starts closed, except the first.
+-- true/false). A section never touched starts closed, except the two step-by-step guides.
 local function isCollapsed(section)
     local saved = NS.DB.helpCollapsed and NS.DB.helpCollapsed[section]
     if saved == nil then
-        return section ~= "start"
+        return section ~= "raiders" and section ~= "leaders"
     end
     return saved
 end
