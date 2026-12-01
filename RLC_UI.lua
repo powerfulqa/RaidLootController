@@ -559,7 +559,7 @@ local function restoreWindow()
 end
 
 local pages, tabs = {}, {}
-local current = "loot"
+local current = "raid" -- the first tab; an item going up switches to Loot
 f:SetScript("OnDragStart", f.StartMoving)
 f:SetScript("OnDragStop", saveWindow)
 
@@ -628,9 +628,11 @@ local function showPage(key)
     NS.Refresh()
 end
 
+-- Left to right in the order a raid night uses them: set up on Raid, roll
+-- on Loot, look back on History and Stats, then the extras.
 local TABS = {
-    { "loot", "Loot" },
     { "raid", "Raid" },
+    { "loot", "Loot" },
     { "history", "History" },
     { "stats", "Stats" },
     { "catalog", "Catalogue" },

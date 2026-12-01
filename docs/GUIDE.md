@@ -1,6 +1,6 @@
 # Raid Loot Controller: the full guide
 
-The detail behind the [README](../README.md): every rule, who can roll, how specs are matched, the loot catalogue and all commands. In game, the **Help** tab answers the same questions with a search box.
+The detail behind the [README](../README.md): every rule, who can roll, how specs are matched, the loot catalogue and all commands. New to the addon? Start with [How to use it](HOW_TO_USE.md). In game, the **Help** tab answers the same questions with a search box.
 
 ## How a raid runs
 

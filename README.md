@@ -31,7 +31,7 @@ The installer finds WoW: Forever and keeps your settings and loot history. To up
 1. Type `/rlc` or click the minimap button.
 2. Read the **Next:** line at the top and click the glowing button.
 
-That is all. Before the raid you can reserve one item on the **Raid** tab. When an item you can use comes up, click **I want this**, then **Roll**.
+New to it? Read [How to use it](docs/HOW_TO_USE.md). That is all. Before the raid you can reserve one item on the **Raid** tab. When an item you can use comes up, click **I want this**, then **Roll**.
 
 You don't even need the window open: when an item goes up, a small **roll card** pops up with the item, a countdown bar, everyone in the roll (best roll first) and the same two buttons. It closes a few seconds after the win. `/rlc card` turns it off.
 
@@ -62,6 +62,7 @@ The **Versions** tab shows who has the addon; **Copy list** gives that as text t
 
 ## More
 
+- **[How to use it](docs/HOW_TO_USE.md):** the simple version, step by step, with examples.
 - **[The full guide](docs/GUIDE.md):** every rule, who can roll, specs, the catalogue and all commands.
 - **[Who an item is for](docs/SPECS.md):** every rule the addon uses to match items to specs, with examples.
 - **[Why the rules are fair](docs/FAIRNESS_AUDIT.md):** how they were tested against players trying to game them.

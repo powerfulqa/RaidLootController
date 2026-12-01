@@ -530,7 +530,7 @@ end)
 check(NS.DB ~= nil and NS.Me() == "Tester Stub-Realm", "saved data is set up and we know who we are")
 check(NS.DB.realm == "Realm", "with no realm from the game, the saved one is used and kept")
 
-local TABS = { "loot", "raid", "history", "stats", "catalog", "versions", "commands", "help" }
+local TABS = { "raid", "loot", "history", "stats", "catalog", "versions", "commands", "help" }
 for _, tab in ipairs(TABS) do
     check(NS.UI.refresh[tab] ~= nil, "the " .. tab .. " tab has a redraw")
 end
