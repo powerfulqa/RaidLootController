@@ -4,12 +4,13 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
-### Unreleased
+### v0.9.8
+
+**Fairer reserves, fewer loopholes.** Regulars come first among shared reserves, and a round of exploit testing closed gaps in specs, rolls and the officer log.
 
 - When several players reserved the same item, regulars among them roll first (players without an item still go before players with one).
 - A reserved item that goes to its reserver with no roll now says so on the Loot tab and the roll card.
 - Why can't I? tells a reserver when regulars who reserved the item roll first.
-- README: a FAQ on rolls, regulars, reserves, specs and raid leader gotchas.
 
 Closed after a ten-player exploit test:
 
