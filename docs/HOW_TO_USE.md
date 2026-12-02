@@ -81,7 +81,7 @@ Two warriors and a paladin click **I want this**. One warrior already won an ite
 
 **Regulars roll first.** A regular came to at least 6 of the last 8 raids in this instance. Cal is a regular and Dee is new. Both want a sword. Only Cal rolls. If no regular wants it, everyone rolls, Dee included.
 
-**One reserve each.** If only you reserved the item, it is yours when it drops, no roll. If three players reserved it, only those three roll.
+**One reserve each.** If only you reserved the item, it is yours when it drops, no roll. If three players reserved it, only those three roll, and regulars among them roll first.
 
 **Gear goes to specs that use it.** A hunter can't roll on a rogue's leather (hunters wear mail), and a mage can't roll on a healing robe. The item shows who it is for as **Best for**. How that list is worked out: [Who an item is for](SPECS.md).
 

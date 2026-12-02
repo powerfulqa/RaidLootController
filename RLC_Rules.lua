@@ -585,6 +585,9 @@ function Rules.WhyNot(S, item, name, classID)
     end
     if item.restrict and not item.restrict[name] then
         if item.mode == "reserve" then
+            if item.itemID and S.reserves[name] == item.itemID then
+                return "Reservers without an item roll first, regulars before others."
+            end
             return "It was reserved. Only the players who reserved it roll."
         end
         local dry = next(item.restrict) ~= nil
@@ -1405,8 +1408,9 @@ function Rules.Intent(S, who, req, ctx)
         if item.mode == "reserve" then
             -- Reservers still here, the ones without an item first (a
             -- regular's reserve can pay out as a second item, but not ahead
-            -- of a reserver with none). One: nothing to roll for, it is
-            -- theirs. None (all left): the item goes to normal interest.
+            -- of a reserver with none), then regulars among those. One:
+            -- nothing to roll for, it is theirs. None (all left): the item
+            -- goes to normal interest.
             local here, free = {}, {}
             for name in pairs(item.restrict or {}) do
                 -- Still theirs: a win since may have used the reserve up.
@@ -1416,6 +1420,18 @@ function Rules.Intent(S, who, req, ctx)
                 end
             end
             here = next(free) and free or here
+            -- Regulars among them go first; "regulars" only when that
+            -- left someone out, for the note.
+            local dry, regulars = {}, false
+            for name in pairs(here) do
+                if S.dry and S.dry[name] then
+                    dry[name] = true
+                else
+                    regulars = true
+                end
+            end
+            regulars = regulars and next(dry) ~= nil
+            here = regulars and dry or here
             local only, n = nil, 0
             for name in pairs(here) do
                 only, n = name, n + 1
@@ -1426,7 +1442,8 @@ function Rules.Intent(S, who, req, ctx)
                 return addItemOps({}, item, "interest", "normal", item.classMask),
                     "The reserver is not here. Anyone it suits can ask for it."
             end
-            return addItemOps({}, item, "rolling", "reserve", item.classMask, here), "Roll now!"
+            return addItemOps({}, item, "rolling", "reserve", item.classMask, here),
+                regulars and "Regulars who reserved it roll first." or "Roll now!"
         elseif item.mode == "normal" then
             local wanting, dry = false, {}
             for name in pairs(item.wants) do

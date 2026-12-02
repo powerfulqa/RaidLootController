@@ -39,7 +39,7 @@ Notes:
 
 - One reserve each. It is checked against your class and loot spec when you make it, and again when the item comes up.
 - Reserves close at the raid start, when the first item is put up, or when the first boss is pulled, whichever comes first.
-- If you alone reserved an item, it is yours when it drops. If several players reserved it, only they roll, those without an item first.
+- If you alone reserved an item, it is yours when it drops. If several players reserved it, only they roll: those without an item first, then regulars before others. If that leaves one player, the item is theirs with no roll.
 - A reserve only pays out to someone still in the group.
 - A regular who wins another item first keeps their reserve: it still pays out as their second item. Anyone else uses it up with that win. A free roll never touches it.
 
@@ -60,7 +60,7 @@ Notes:
 |---|---|
 | For players without an item (default) | Everyone who has not won an item yet |
 | Open to everyone | Everyone, including players who already won |
-| Reserved | Only the players who reserved it and are still in the group, those without an item first. A reserver with an item only if they are a regular |
+| Reserved | Only the players who reserved it and are still in the group, those without an item first, then regulars among them. A reserver with an item only if they are a regular |
 | Wanted by a regular | First pass: only the regulars who want it |
 | Limited to specs | The above, limited to the specs it suits |
 

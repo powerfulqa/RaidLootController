@@ -161,6 +161,56 @@ do
     check(client.reserves[A] == 500 and client.locks[A], "undo of a reserve win gives the reserve back")
 end
 
+-- ---- shared reserves: regulars roll first, unlocked before regulars -------
+do
+    fresh()
+    host.dry, client.dry = { [A] = true, [C] = true }, { [A] = true, [C] = true } -- A, C regulars
+    act(A, { "RES", 19019 })
+    act(B, { "RES", 19019 })
+    act(C, { "RES", 19019 })
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:19019" })
+    act(HOST, { "START", "1" })
+    local _, note = act(HOST, { "CALL", "1" })
+    local it = client.items["1"]
+    check(it.restrict[A] and it.restrict[C] and not it.restrict[B], "regular reservers roll first")
+    check(note == "Regulars who reserved it roll first.", "regulars-first reserve announced")
+    check(
+        R.WhyNot(client, it, B, CLASS[B]) == "Reservers without an item roll first, regulars before others.",
+        "a newcomer reserver is told why"
+    )
+    check(R.WhyNot(client, it, HOST, CLASS[HOST]):find("It was reserved"), "a non-reserver keeps the old line")
+    check(act(HOST, { "ROLLSEEN", B, 99, 1, 100 }) == nil, "newcomer reserver roll ignored")
+
+    -- One regular and one newcomer: the regular gets it with no roll.
+    fresh()
+    host.dry, client.dry = { [A] = true }, { [A] = true }
+    act(A, { "RES", 500 })
+    act(B, { "RES", 500 })
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:500" })
+    act(HOST, { "START", "1" })
+    act(HOST, { "CALL", "1" })
+    check(client.items["1"].winner == A and client.items["1"].how == "reserve", "lone regular reserver wins")
+
+    -- A locked regular does not jump an unlocked newcomer.
+    fresh()
+    host.dry, client.dry = { [A] = true }, { [A] = true }
+    act(A, { "RES", 500 })
+    act(B, { "RES", 500 })
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "START", "1" })
+    act(A, { "WANT", "1", 1 })
+    act(HOST, { "CALL", "1" })
+    act(HOST, { "ROLLSEEN", A, 20, 1, 100 })
+    act(HOST, { "CLOSE", "1" })
+    act(HOST, { "ADD", "item:500" })
+    act(HOST, { "START", "2" })
+    act(HOST, { "CALL", "2" })
+    check(client.items["2"].winner == B, "an unlocked newcomer reserver beats a locked regular")
+end
+
 -- ---- a free roll (open item) does not lock an off-spec winner -------------
 do
     fresh()

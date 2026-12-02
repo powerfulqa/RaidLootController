@@ -43,7 +43,8 @@ local ENTRIES = {
         a = "Click Pick... next to the box: pick an item from your wishlist, or Browse the Catalogue "
             .. "and click Reserve this there. You can also shift-click an item link into the box. "
             .. "One each, made before the raid starts.\n\n"
-            .. "If only you reserved it, it is yours when it drops. If several players did, only they roll.",
+            .. "If only you reserved it, it is yours when it drops. If several players did, only they roll, "
+            .. "regulars first.",
         tab = "raid",
     },
     {
@@ -215,6 +216,7 @@ local ENTRIES = {
             .. "- You already won an item this raid. You can roll again if nobody without an item wants it.\n"
             .. "- The item is not for your spec (see Best for).\n"
             .. "- Someone reserved it, so only the players who reserved it roll.\n"
+            .. "- You reserved it too, but regulars who reserved it roll first.\n"
             .. "- Regulars roll first, and you are not one yet.\n"
             .. "- It was a tie, so only the tied players roll again.",
         tab = "loot",
@@ -295,7 +297,8 @@ local ENTRIES = {
             .. ", you can reserve one item on the Raid tab. "
             .. "Shift-click the item into the box, type its item ID, or pick it from the Catalogue.\n\n"
             .. "If nobody else reserves it, it's yours when it drops. If several players reserve it, "
-            .. "only they roll, and those without an item yet roll first. "
+            .. "only they roll: those without an item yet first, then regulars before others. "
+            .. "If that leaves one player, it is theirs with no roll. "
             .. "You can only reserve gear your class and loot spec can use. "
             .. "It is checked again when the item comes up. You must be in the group when it drops.\n\n"
             .. "No addon? Whisper the raid host: !rlc reserve, then shift-click the item (or type its ID). "

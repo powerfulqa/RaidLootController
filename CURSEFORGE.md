@@ -12,7 +12,7 @@ Everyone in the raid should have it, but it still works for players who don't: t
 
 ## How a raid night goes
 
-Before the raid, each raider checks their loot spec and can reserve one item on the Raid tab. If only you reserved it, it's yours when it drops. If three of you did, only those three roll.
+Before the raid, each raider checks their loot spec and can reserve one item on the Raid tab. If only you reserved it, it's yours when it drops. If three of you did, only those three roll, regulars first.
 
 After a kill, the master looter opens the loot window and clicks Add from loot. Each item shows who it suits ("Best for: Rogue, Druid (Feral)"), raiders click I want this, the officer calls the roll, and the highest `/roll` wins. The master looter's addon hands it over. If it can't (bags full, window closed), the item goes on a still-to-trade list and glows in their bags until the trade is done.
 

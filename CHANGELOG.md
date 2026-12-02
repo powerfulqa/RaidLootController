@@ -4,6 +4,15 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### Unreleased
+
+- When several players reserved the same item, regulars among them roll first (players without an item still go before players with one).
+- A reserved item that goes to its reserver with no roll now says so on the Loot tab and the roll card.
+- Why can't I? tells a reserver when regulars who reserved the item roll first.
+- README: a FAQ on rolls, regulars, reserves, specs and raid leader gotchas.
+
+---
+
 ### v0.9.7
 
 **Clearer and easier.** Messages in the window, a roll timer officers can set, easier reserves and benching, and a Why can't I? button.

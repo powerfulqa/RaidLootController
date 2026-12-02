@@ -1108,7 +1108,9 @@ local function refreshLoot(S)
     local canWant = Rules.CanWant(S, item, me, myClass)
     local wanted = item.wants[me]
     local canRoll = Rules.CanRoll(S, item, me, myClass)
-    if item.state == "done" or item.state == "cancelled" or item.state == "pending" then
+    if item.state == "done" and item.how == "reserve" and not item.rolls[item.winner] then
+        myInfo:SetText("It was reserved, so it went to the reserver with no roll.")
+    elseif item.state == "done" or item.state == "cancelled" or item.state == "pending" then
         myInfo:SetText("")
     elseif canRoll then
         myInfo:SetText("|cff00ff00You can roll now.|r")

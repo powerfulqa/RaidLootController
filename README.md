@@ -78,6 +78,70 @@ The **Versions** tab shows who has the addon; **Copy list** gives that as text t
 
 Type `/rlc demo` to fill the window with a made-up raid and click around without one. `/rlc demo` again turns it off.
 
+## FAQ
+
+### Rolling and winning
+
+**I won an item. Why can't I roll on the next one?**
+One item each before anyone gets two. You can roll again on an item only when nobody without an item wants it: then it opens to everyone.
+
+**Does a free roll count as my item?**
+No. Winning an item that was open to everyone doesn't lock you and doesn't use your reserve. The exception: if you could have asked for it normally and stayed quiet so it would open, the win counts.
+
+**My `/roll` didn't count. Why?**
+Only a plain `/roll` (1-100) counts, only after the officer clicks **Call roll**, and only your first roll on that item. Rolls from players outside the group are ignored. The addon tells you which one it was.
+
+**Two of us rolled the same number.**
+All rolls are wiped and only the tied players roll again.
+
+**A boss was pulled while we were rolling.**
+Rolls can't be called during a boss fight, and a roll that was open at the pull is wiped after the fight. Everyone who could roll rolls again.
+
+**Why did only some players get to roll?**
+Regulars who want an item roll first, on reserved items too. If none of them want it, everyone rolls. **Why can't I?** on the Loot tab or the roll card names the rule in one line.
+
+### Regulars and attendance
+
+**How do I become a regular?**
+Be at 6 of the last 8 raids in that instance. You count as at a raid if you were in the group and online for most of it (75% of the time it was live). Bench counts as being there. A reserve on its own doesn't.
+
+**Which raids count?**
+Only nights with 10 or more players there in person. Raids started within 12 hours of each other count as one night.
+
+**I'm a regular in my guild, but the addon says I'm not.**
+Regulars are worked out from the raid host's saved history. A host who missed earlier raids, or a new install, may not know you yet. Have the usual raid leader host the raid.
+
+### Reserves
+
+**When do reserves close?**
+At the raid start, when the first item is put up, or at the first boss pull, whichever comes first. You can change your reserve until then.
+
+**My reserve didn't pay out.**
+A reserve only pays out if you are still in the group, the item still suits your loot spec, and you haven't used the reserve up. Winning another item first uses it up, unless you are a regular. A free roll never uses it.
+
+**Three of us reserved the same item.**
+Only you three roll for it. Players without an item go first, then regulars before others. If that leaves one of you, the item is theirs with no roll.
+
+**A reserved item went by without a roll.**
+Only one player reserved it (or only one regular without an item did), so it went straight to them. The Loot tab and the roll card say "no roll" when that happens.
+
+### Specs
+
+**The addon picked the wrong spec for me.**
+Your loot spec is the spec you want gear for, not the one you play tonight. Confirm or change it on the Raid tab before reserves close. After that, only an officer can change it, and not while you hold a reserve.
+
+**Why can't a hunter roll on this sword, or a mage on this robe?**
+Items go to the specs that use them, by armour type, weapon type and stats. The item's **Best for** line shows who. If none of them want it, it opens to everyone. The full rules are in [Who an item is for](docs/SPECS.md).
+
+### Gotchas for the raid leader
+
+- **Use Master Looter.** On group loot or Need/Greed the game's own rolls happen first, and the addon only gets an item if everyone passes.
+- **The master looter needs the addon** to hand items out. Items are given automatically only when the raid host leads the group or is the master looter.
+- **Bound items can be traded only for a short time after the drop.** Anything the addon couldn't give goes on the "still to trade" list and glows in the giver's bags, and the giver gets a warning when 20 minutes of trade time are left.
+- **Players without the addon have no loot spec.** They roll only on items that suit every spec of their class. Set their spec with **Set spec** on the Raid tab.
+- **Mistakes can be undone.** **Undo win** puts the item back up and gives back any reserve it used. Everything an officer does by hand is in the officer log on the History tab.
+- **A raid not hosted by the group leader** is marked (unverified) in History.
+
 ## As is
 
 I built Raid Loot Controller for my own guild, and that's who it's for. You're welcome to use it, but it comes as is: I don't offer support, and new features and updates follow what my guild needs.

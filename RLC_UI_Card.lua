@@ -290,10 +290,13 @@ end
 local function summaryText(S, item, me, canRoll)
     if item.state == "done" then
         local n = item.rolls[item.winner]
+        -- A lone reserve pays out with no roll: say so, or regulars who
+        -- wanted it see an item go by unexplained.
+        local how = n and (" with " .. n) or (item.how == "reserve" and " (reserve, no roll)" or "")
         if item.winner == me then
-            return "|cff00ff00You won" .. (n and (" with " .. n) or "") .. "!|r"
+            return "|cff00ff00You won" .. how .. "!|r"
         end
-        return NS.ColorName(item.winner) .. " won" .. (n and (" with " .. n) or "") .. "."
+        return NS.ColorName(item.winner) .. " won" .. how .. "."
     elseif item.state == "interest" then
         local n = count(item.wants)
         local text = n == 0 and "Nobody has asked for it yet."
