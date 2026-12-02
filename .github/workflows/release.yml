@@ -108,3 +108,45 @@ jobs:
             install-raidlootcontroller.command
           body_path: release-body.md
           generate_release_notes: true
+
+      - name: Upload to CurseForge
+        # Needs the repository secret CF_API_TOKEN (CurseForge, My API Tokens).
+        # Without it the release still goes out; this step only says so.
+        # The game version is looked up, not hard-coded: the newest version
+        # of CurseForge's Forever flavour (game version type 88568).
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PROJECT_ID: '1846634'
+          CF_FOREVER_TYPE: '88568'
+        run: |
+          if [ -z "$CF_API_TOKEN" ]; then
+            echo "::notice::CF_API_TOKEN is not set, so this release was not uploaded to CurseForge."
+            exit 0
+          fi
+          api=https://wow.curseforge.com/api
+          curl -fsS -H "X-Api-Token: $CF_API_TOKEN" "$api/game/versions" > cf-versions.json
+          gv=$(python3 -c '
+          import json, os, sys
+          t = int(os.environ["CF_FOREVER_TYPE"])
+          v = [x for x in json.load(open("cf-versions.json")) if x.get("gameVersionTypeID") == t]
+          if not v: sys.exit("no CurseForge game version of type %d" % t)
+          best = max(v, key=lambda x: x["id"])
+          print(best["id"]); print("CurseForge game version:", best["name"], file=sys.stderr)
+          ')
+          # The changelog section without its "### vX.Y.Z" heading.
+          tail -n +2 release-body.md > cf-changelog.md
+          meta=$(python3 -c '
+          import json, os, sys
+          print(json.dumps({
+              "changelog": open("cf-changelog.md").read(),
+              "changelogType": "markdown",
+              "displayName": os.environ["RELEASE_VERSION"],
+              "gameVersions": [int(sys.argv[1])],
+              "releaseType": "release",
+          }))
+          ' "$gv")
+          curl -fsS -H "X-Api-Token: $CF_API_TOKEN" \
+            --form-string "metadata=$meta" \
+            -F "file=@RaidLootController.zip" \
+            "$api/projects/$CF_PROJECT_ID/upload-file"
+          echo
