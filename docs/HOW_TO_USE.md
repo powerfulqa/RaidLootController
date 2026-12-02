@@ -104,4 +104,4 @@ An officer selects the item and clicks **Undo win**. The item goes back up.
 The **History** tab. **Copy as text** gives you the results to paste into Discord.
 
 **Something looks wrong.**
-Type `/rlc report` and send the text to the addon author, or open an issue on [GitHub](https://github.com/powerfulqa/RaidLootController/issues).
+Type `/rlc report` and give the text to your raid leader or an officer, with what happened. The addon comes as is, with no support outside the guild it was made for.

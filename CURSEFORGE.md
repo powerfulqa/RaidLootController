@@ -21,7 +21,7 @@ You don't need the window open. When an item goes up, a small roll card pops up 
 ## The rules
 
 - One item each before anyone gets two. After a win you can still roll, but only if nobody without an item wants it.
-- Regulars roll first. Come to most of the last 8 raids and you roll before newcomers on anything you want.
+- Regulars roll first. Come to 6 of the last 8 raids and you roll before newcomers on anything you want.
 - One soft reserve each, made before the raid starts.
 - Gear goes to specs that can use it. A hunter can't roll on a rogue's leather, and a mage can't roll on a healing robe.
 - Ties roll again, and only the tied players roll.

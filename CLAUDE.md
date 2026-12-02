@@ -4,7 +4,7 @@ Raid Loot Controller: a no-DKP raid loot addon for **WoW: Forever**
 (interface 16001). Forever is the Mainline 12.1.x client wearing a Classic
 version number: use the `C_*` API surface, never Classic globals.
 
-**Status: v0.9.4, still mostly unmeasured in game.** Most of what sits below the
+**Status: v0.9.7, still mostly unmeasured in game.** Most of what sits below the
 rules layer is unmeasured on the live client. Treat the in-game checklist at
 the end as open until someone ticks it off in a real group.
 
@@ -435,7 +435,10 @@ Same flow as EbonClearance, driven by `.github/workflows/release.yml`.
    `#RLCPAYLOAD#` + `.ps1`, CRLF) and copies `install-raidlootcontroller.command`,
    commits `Update version to vX.Y.Z [skip ci]` to `main`, and publishes the
    release with that changelog section and all three files. Never bump
-   `## Version:` by hand.
+   `## Version:` by hand. Its last step uploads the zip to CurseForge
+   (project 1846634, the newest WoW: Forever game version, the changelog
+   section as markdown) with the `CF_API_TOKEN` repo secret; without the
+   secret it skips with a notice. Never read or print the token.
 5. **Then `git pull --rebase`**: the bot commit leaves local one behind.
 6. Check the release: `gh release download vX.Y.Z` (zip holds only the
    addon files, `.toc` has the version, the `.bat` has one marker and CRLF).
@@ -443,6 +446,12 @@ Same flow as EbonClearance, driven by `.github/workflows/release.yml`.
    (`sbx4-win`), not on GitHub runners: fake Forever folder plus registry
    `InstallPath`, download with a `Zone.Identifier`, open via Explorer as a
    normal user (see checklist 24 (f)).
+
+CurseForge page: https://www.curseforge.com/wow/addons/raid-loot-controller
+(text in `CURSEFORGE.md`, pasted into the authors site by hand; logo
+`docs/logo.png`; gallery screenshots are uploaded there, not kept in the repo).
+The addon is for the author's guild and comes as is: player-facing docs offer
+no support and do not send players to GitHub issues.
 
 Download link for players (always the newest):
 https://github.com/powerfulqa/RaidLootController/releases/latest/download/RaidLootController.zip

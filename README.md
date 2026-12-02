@@ -23,6 +23,7 @@ In game, the **Help** tab answers the same questions, with a search box.
 
 ## Install
 
+- **CurseForge:** [Raid Loot Controller](https://www.curseforge.com/wow/addons/raid-loot-controller) in the CurseForge app, filed under WoW: Forever. It updates like your other addons.
 - **Windows:** download **[Install-RaidLootController.bat](https://github.com/powerfulqa/RaidLootController/releases/latest/download/Install-RaidLootController.bat)** and double-click it. If Windows asks, click **Run**.
 - **Mac or Linux:** download **[install-raidlootcontroller.command](https://github.com/powerfulqa/RaidLootController/releases/latest/download/install-raidlootcontroller.command)** and run `bash ~/Downloads/install-raidlootcontroller.command`.
 - **By hand:** unzip **[RaidLootController.zip](https://github.com/powerfulqa/RaidLootController/releases/latest/download/RaidLootController.zip)** into `World of Warcraft\_forever_\Interface\AddOns`.
@@ -77,6 +78,10 @@ The **Versions** tab shows who has the addon; **Copy list** gives that as text t
 
 Type `/rlc demo` to fill the window with a made-up raid and click around without one. `/rlc demo` again turns it off.
 
+## As is
+
+I built Raid Loot Controller for my own guild, and that's who it's for. You're welcome to use it, but it comes as is: I don't offer support, and new features and updates follow what my guild needs.
+
 ## Development
 
 Run the tests with Lua 5.1, as the game and CI do (Lua 5.5 refuses a loop in the raid sim):
@@ -93,7 +98,7 @@ stylua --check *.lua tests/*.lua
 for f in RLC_*.lua; do luac5.1 -p $f; done   # syntax and the 200-locals limit
 ```
 
-CI runs all of these on every push. Releases: see [CHANGELOG.md](CHANGELOG.md) and the release steps in CLAUDE.md.
+CI runs all of these on every push. Releases: see [CHANGELOG.md](CHANGELOG.md) and the release steps in CLAUDE.md. A release tag also uploads the zip to CurseForge; the project page text lives in [CURSEFORGE.md](CURSEFORGE.md).
 
 - The installers live in [tools/install/](tools/install/); the release build joins the `.bat` and `.ps1` into one file.
 - What is still unmeasured in the game, and the `/dump` probes to check it: the checklist at the end of CLAUDE.md and [docs/probes.md](docs/probes.md).

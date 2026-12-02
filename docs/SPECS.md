@@ -151,7 +151,7 @@ Each line is real output of the addon's code, level 60 items unless marked.
 The rules are deliberately simple, so some items will land oddly (an off-set piece a class does use, a stat the client spells in a way the addon does not read yet).
 
 - **On the night:** an officer selects the item and clicks **Who can roll**: Suggested (this page's rules), Any spec, or tick specs by hand. It changes the list for that item only.
-- **Afterwards:** type `/rlc report` in game and open an issue on the [GitHub page](https://github.com/powerfulqa/RaidLootController/issues) with the item link and the specs you expected. Rule changes come with a test so they stay fixed.
+- **Afterwards:** type `/rlc report` in game and pass it to your raid leader with the item link and the specs you expected. Rule changes come with a test so they stay fixed.
 
 Known limits:
 

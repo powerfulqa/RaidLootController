@@ -156,7 +156,9 @@ local ENTRIES = {
     },
     {
         q = "How do I install it?",
-        a = "Download the installer from the addon's GitHub releases page: Install-RaidLootController.bat "
+        a = "Easiest: find Raid Loot Controller in the CurseForge app (WoW: Forever), which also keeps it "
+            .. "up to date.\n\n"
+            .. "Or download the installer from the addon's GitHub releases page: Install-RaidLootController.bat "
             .. "on Windows, install-raidlootcontroller.command on Mac or Linux. Run it. "
             .. "It finds WoW: Forever and puts the addon in place.\n\n"
             .. 'If Windows asks "Are you sure you want to run this software?", click Run. '
@@ -166,7 +168,7 @@ local ENTRIES = {
     },
     {
         q = "How do I update it?",
-        a = "Run the same installer again. It replaces the old version and keeps your settings and "
+        a = "With CurseForge, update it there. Otherwise run the same installer again. It replaces the old version and keeps your settings and "
             .. "loot history. If the game is open, type /reload afterwards.\n\n"
             .. "The addon tells you in chat when someone in your guild or group has a newer version.",
     },
@@ -529,7 +531,8 @@ local ENTRIES = {
     {
         q = "How do I report a bug?",
         a = "Type /rlc report (or Run it on the Commands tab). It opens a short report about your "
-            .. "addon, game and raid. Copy it and paste it into your bug report with what happened.",
+            .. "addon, game and raid. Copy it and give it to your raid leader with what happened. "
+            .. "The addon comes as is, with no support outside the guild it was made for.",
         tab = "commands",
     },
     {
