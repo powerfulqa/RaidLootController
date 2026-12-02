@@ -143,6 +143,7 @@ Each line is real output of the addon's code, level 60 items unless marked.
 
 - The Loot tab shows the list as **Best for**. Only those specs can click **I want this** and roll.
 - If none of them wants the item, it opens to everyone as a free roll.
+- If **no spec passes** (strength plate under level 40, strength or agility cloth), the list says **nobody** and the item opens to everyone as a free roll.
 - **Your loot spec** is the spec you want gear for, not the one you play tonight. The addon guesses it from your talents (the tree with the most points; the Feral tree guesses cat). Confirm it or change it on the Raid tab. It locks when the raid starts; after that only an officer can change it.
 - **Players without the addon** have no loot spec on record, so they can roll only on items that suit **every** spec of their class. An officer can set their spec with **Set spec**.
 

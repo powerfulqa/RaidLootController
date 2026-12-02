@@ -381,7 +381,9 @@ function Specs.DescribeItem(itemString, data)
         stats = Specs.ItemKinds(C_Item.GetItemStats(link or itemString), data and data.lines),
         classMask = mask,
     })
-    return mask, Rules.SetToCSV(suited)
+    -- Armor or a weapon no spec takes: "nobody", not "" (any spec).
+    local csv = Rules.SetToCSV(suited)
+    return mask, csv ~= "" and csv or Rules.NO_SPEC
 end
 
 -- Whether an item suits the player's own spec (the Catalogue filter). True
@@ -497,7 +499,7 @@ end
 -- Tell the host our spec when the session's copy differs. Only while the
 -- raid takes reserves, or as a first report from a late joiner: after the
 -- start the host would refuse a change anyway (an officer can make it).
-local lastReport, nudged = 0, nil
+local lastReport, nudged, retryPending = 0, nil, false
 function Specs.Report(force)
     local S = NS.S()
     if not S or S.phase == "ended" then
@@ -515,6 +517,18 @@ function Specs.Report(force)
     end
     local onRecord = S.specs[NS.Me()]
     if not mine or onRecord == mine or (S.phase ~= "reserve" and onRecord) then
+        return
+    end
+    -- A late first report waits while an item is up (the host refuses it).
+    local cur = S.active and S.items[S.active]
+    if not onRecord and cur and (cur.state == "interest" or cur.state == "rolling") then
+        if not retryPending then
+            retryPending = true
+            C_Timer.After(20, function()
+                retryPending = false
+                Specs.Report(true)
+            end)
+        end
         return
     end
     if not force and GetTime() - lastReport < 15 then

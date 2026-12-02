@@ -11,6 +11,16 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - Why can't I? tells a reserver when regulars who reserved the item roll first.
 - README: a FAQ on rolls, regulars, reserves, specs and raid leader gotchas.
 
+Closed after a ten-player exploit test:
+
+- A player with no loot spec on record is judged by class on free rolls, so leaving the spec blank no longer buys a free main-spec item. A made-up spec is refused, and a first spec can't be picked while an item is up.
+- Gear no spec takes shows "Best for: nobody" and is a free roll, instead of open to every spec at full priority.
+- Call roll waits for other regulars to ask, even when one regular asked straight away.
+- Open to all is refused while a player without an item has rolled.
+- A regulars-first, reserve or tie roll that nobody in it rolled in widens after the roll timer, so nobody can hold an item up.
+- Officer log: a spec or Who can roll change that changes nothing writes no line, the bench keeps one line per player, and the roll timer can't change mid-roll.
+- Regulars: presence is judged on the whole night, so a short second session doesn't count as a night and two small parties don't make a raid. A raid started outside the instance picks its regulars once the host is inside.
+
 ---
 
 ### v0.9.7

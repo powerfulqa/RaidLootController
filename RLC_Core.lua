@@ -524,7 +524,28 @@ local function markAttendance(ending)
     local dt = lastTick and lastTick.id == S.id and now - lastTick.at or 0
     dt = (dt > 0 and dt <= TICK_MAX) and dt or 0
     lastTick = not ending and { id = S.id, at = now } or nil
+    local knew = S.inst
     S.inst = S.inst or (not ending and raidInstance()) or nil
+    if not knew and S.inst and NS.IsHost() then
+        -- Started outside: the regulars of this instance, now it is known.
+        -- A moment later, so the start's own DRY ops have applied first.
+        local id = S.id
+        C_Timer.After(1, function()
+            local cur = NS.S()
+            if not cur or cur.id ~= id or cur.phase ~= "live" or not NS.IsHost() then
+                return
+            end
+            local ops = {}
+            for _, name in ipairs(NS.DryLastRaid()) do
+                if not (cur.dry and cur.dry[name]) then
+                    ops[#ops + 1] = { "DRY", name }
+                end
+            end
+            if #ops > 0 then
+                NS.ApplyOps(ops, true)
+            end
+        end)
+    end
     S.att = S.att or {}
     S.attSpan = (S.attSpan or 0) + dt
     if dt == 0 then
@@ -1018,10 +1039,12 @@ end
 
 -- Players to roll first tonight: the regulars of this raid instance (see
 -- Rules.RegularsFrom), from saved history. Before the instance is known
--- (started outside), every raid counts.
+-- (started outside) nobody yet: every instance mixed would pick the wrong
+-- players. markAttendance sends them once the host is inside.
 function NS.DryLastRaid()
     local S = NS.S()
-    return Rules.RegularsFrom(NS.DB.history, S and S.id, S and (S.inst or raidInstance()))
+    local inst = S and (S.inst or raidInstance())
+    return inst and Rules.RegularsFrom(NS.DB.history, S.id, inst) or {}
 end
 
 local lastSyncFrom, lastErrTo = {}, {}

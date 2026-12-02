@@ -263,14 +263,16 @@ local ENTRIES = {
             .. "only the regulars who want it roll first. If none of them want it, everyone rolls as usual.\n\n"
             .. "It rewards turning up, not points. Winning loot never stops you being a regular.\n\n"
             .. "Only nights with 10 or more players in the group count (bench does not make up the 10). "
-            .. "Raids within 12 hours of the night's first raid count as one night. "
+            .. "Raids within 12 hours of the night's first raid in the same instance count as one night, "
+            .. "and you need 75% of that whole night. "
             .. "The Raid tab lists tonight's regulars.",
         tab = "raid",
     },
     {
         q = "How does the addon know I was there?",
         a = "The raid host's addon checks the group every minute while the raid is on. "
-            .. "You count as at a raid if you were in the group and online for 75% of that time. "
+            .. "You count as at a raid if you were in the group and online for 75% of that time "
+            .. "(of the whole night, if the raid was ended and started again). "
             .. "Dropping in for 10 minutes does not count. A reserve alone does not count either.\n\n"
             .. "Your attendance is on the Stats tab.",
         tab = "stats",
@@ -346,14 +348,16 @@ local ENTRIES = {
     },
     {
         q = "I picked my spec after the raid started.",
-        a = "That works between items: not while a roll is open, and not for an item you already asked for. "
-            .. "For items open to everyone the addon then judges you by class only. "
+        a = "That works between items: not while an item is up, and not for an item you already asked for. "
+            .. "The addon sends it for you once the item is done.\n\n"
+            .. "Until you have a spec, and after a late one, items open to everyone judge you by class only. "
             .. "If your class could have asked for the item normally, winning it counts as your item.",
     },
     {
         q = "I don't have the addon. What can I roll on?",
         a = "Without the addon you have no loot spec, so you can roll only on items that suit every spec "
-            .. "of your class, and on items open to everyone. Ask an officer to set your spec (Set spec), "
+            .. "of your class, and on items open to everyone. A win on an open item that any spec of your "
+            .. "class could use counts as your item. Ask an officer to set your spec (Set spec), "
             .. "or install the addon.",
     },
     {
@@ -364,6 +368,8 @@ local ENTRIES = {
             .. "hunters, feral attack power for cat and bear. Defense and block mean tank gear; "
             .. "dodge or parry alone does not. Use: and Equip: lines, hit and crit all count.\n\n"
             .. "Only those specs can roll, unless none of them wants it. Officers can change the list.\n\n"
+            .. "Gear no spec takes (strength plate under level 40, strength cloth) shows Best for: nobody. "
+            .. "It opens to everyone as a free roll.\n\n"
             .. "Every rule, with examples: docs/SPECS.md on the addon's GitHub page.",
     },
 
@@ -389,8 +395,10 @@ local ENTRIES = {
             .. "- No Close roll before the roll timer runs out (15 seconds or more), unless only some players may roll "
             .. "(reservers, regulars, a tie) and all of them have rolled.\n"
             .. "- No Call roll during a boss fight.\n"
+            .. "- No Call roll the moment one regular asks: the other regulars get the wait to ask too.\n"
+            .. "- No roll timer change while a roll is open.\n"
             .. "- No spec change for a player holding a reserve, once reserves close.\n"
-            .. "- No Open to all while someone without an item wants it.\n"
+            .. "- No Open to all while someone without an item wants it or has rolled.\n"
             .. "- No giving items to players outside the group.\n\n"
             .. "Gives, undos, closes, removals and unlocks always stay in the officer log.",
     },
@@ -480,6 +488,7 @@ local ENTRIES = {
             .. "Hover an item to see the rolls. Removed items show too, and a win that was taken back "
             .. "keeps its old winner and rolls.\n\n"
             .. "Officer log: every item given by hand, win taken back, removed item, lock, unlock, bench "
+            .. "(the latest per player) "
             .. "and spec change, each roll an officer closed or wiped, each item marked delivered, "
             .. "master loot given to someone else, and when the raid started and ended, "
             .. "with the officer who did it. Click Officer log to see it all, or hover an item.\n\n"

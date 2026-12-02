@@ -124,14 +124,18 @@ local function inFight()
 end
 
 -- Whether a player still here and allowed asked for the item.
+-- Someone who may roll wants it; second: a regular does (regulars roll
+-- first, and the host waits for the others to ask).
 local function anyWanter(S, item)
+    local any, dry = false, false
     for name in pairs(item.wants) do
         local c = NS.ClassOf(name)
         if c and Rules.Eligible(S, item, name, c) then
-            return true
+            any = true
+            dry = dry or (S.dry ~= nil and S.dry[name] == true)
         end
     end
-    return false
+    return any, dry
 end
 
 -- Call roll: whether the host takes it now, and seconds until it is worth
@@ -144,7 +148,8 @@ local function callState(S, item)
         return true, 0
     end
     local wait = math.max(0, Rules.InterestWait(S) + 1 - upFor(S, item))
-    return wait == 0 or item.mode ~= "normal" or anyWanter(S, item), wait
+    local any, dry = anyWanter(S, item)
+    return wait == 0 or item.mode ~= "normal" or (any and not dry), wait
 end
 
 -- Close roll: whether the host takes it now, and seconds until it is worth

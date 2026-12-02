@@ -32,7 +32,8 @@ Notes:
 - When regulars want an item that suits them, only they roll first. If none do, everyone rolls.
 - The raid host's addon checks the group every minute. You count as at a raid if you were in the group and online for 75% of the time it was live.
 - Officers can mark a player **Bench**, which counts as present.
-- A night counts only if 10 or more players were there in person (bench not counted). Raids within 12 hours of the night's first start count as one night.
+- A night counts only if 10 or more players were there in person (bench not counted). Raids within 12 hours of the night's first start, in the same instance, count as one night, and presence is judged on the whole night: a short second session does not count as the night, and two small parties do not add up to a raid.
+- Regulars come from the instance the raid is in. A raid started outside picks them once the host is inside.
 - A reserve alone is not attendance.
 
 **Reserves**
@@ -45,14 +46,16 @@ Notes:
 
 **Officers.** The raid leader (or an assistant) hosts the session and can make other players officers. Officers put items up, call and close rolls, open an item to everyone, change who may roll, give an item by hand, remove an item, undo a win, unlock players and mark bench. They can't:
 
-- open an item while someone without an item wants it, or give items to players outside the group;
+- open an item while someone without an item wants it or has rolled on it, or give items to players outside the group;
+- call a roll the moment one regular asks for an item (the other regulars get the interest wait to ask too);
+- change the roll timer while a roll is open;
 - unlock, change a spec or change **Who can roll** while a roll is open;
 - close a roll before the roll timer runs out, 15 seconds or more (a tie reroll or regulars-first pass may close once every player in it rolled);
 - give an item by hand, or undo a win, while a roll is open;
 - call a roll during a boss fight;
 - change the spec of a player holding a reserve once reserves close.
 
-**The officer log** on the History tab keeps the evidence: every item given by hand, win taken back, removed item, lock, unlock, bench, spec change, closed or wiped roll, delivery, master loot given to someone other than the winner, and the raid's start and end. Gives, take-backs, closes, removals and unlocks are never pushed out by a flood of other entries, and a resync from the host never shortens your log.
+**The officer log** on the History tab keeps the evidence: every item given by hand, win taken back, removed item, lock, unlock, bench, spec change, closed or wiped roll, delivery, master loot given to someone other than the winner, and the raid's start and end. Gives, take-backs, closes, removals and unlocks are never pushed out by a flood of other entries, and a resync from the host never shortens your log. A spec or **Who can roll** change that changes nothing writes no line, and the bench keeps one line per player (benched and unbenched again leaves none), so repeats can't push older lines out.
 
 ### Who can roll
 
@@ -67,6 +70,7 @@ Notes:
 - Any eligible player's `/roll 1-100` counts while rolls are open, even without clicking **I want this**, so players without the addon can take part.
 - Rolls from players who left the group don't count.
 - A tie wipes all rolls and only the tied players roll again. In a tie or a first pass, a player who already has an item can't win a second.
+- A roll limited to some players (regulars first, reservers first, a tie) that none of them rolled in widens after the roll timer: to every reserver, else to everyone who may roll. Nobody can hold an item up by not rolling.
 
 ## Specs: who an item is for
 
@@ -78,14 +82,14 @@ When an item is added, the addon works out which specs it suits:
 
 Every rule, with full tables and worked examples: [How the addon decides who an item is for](SPECS.md).
 
-The Loot tab shows the result as "Best for". Only those specs can click **I want this** and roll. If none of them wants the item, it opens to everyone.
+The Loot tab shows the result as "Best for". Only those specs can click **I want this** and roll. If none of them wants the item, it opens to everyone. Gear no spec takes (strength plate under level 40, say) shows "Best for: nobody" and opens to everyone.
 
 **Your loot spec** is the spec you want gear for, not the one you play tonight (an off-tank in dps spec still loots as a tank).
 
 - The addon guesses it from your talents (the tree with the most points). **Confirm** it once on the Raid tab, or pick another with **Change loot spec**. Feral druids pick cat or bear. It is saved per character.
 - You need a loot spec before you can say **I want this** on an item limited to some specs.
 - You can change it until reserves close. After that only an officer can (not while a roll is open, and not for a player holding a reserve).
-- A spec first picked after the raid started is judged by class only on items open to everyone.
+- A spec first picked after the raid started counts between items, not while an item is up. It, and no spec at all, is judged by class only on items open to everyone: a win your class could have asked for counts as your item.
 - Players without the addon have no loot spec, so they can roll only on items that suit every spec of their class. An officer can set their spec with **Set spec**.
 
 Officers can:

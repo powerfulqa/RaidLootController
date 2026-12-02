@@ -940,7 +940,10 @@ do -- a late first spec counts only before asking for anything
     act(HOST, { "START", "1" })
     act(A, { "WANT", "1", 1 })
     check(act(A, { "SPEC", "WARRIOR.ARMS" }) == nil, "no first spec after a want")
-    check(act(B, { "SPEC", "PALADIN.HOLY" }), "first spec without a want counts")
+    local _, why = act(B, { "SPEC", "PALADIN.HOLY" })
+    check(why == "Wait until this item is done.", "no first spec while an item is up (picked to fit it)")
+    act(HOST, { "CANCEL", "1" })
+    check(act(B, { "SPEC", "PALADIN.HOLY" }), "first spec between items counts")
 end
 
 do -- roll-first players who never roll do not hold the item up; ties still wait
@@ -1115,10 +1118,14 @@ do -- no loot spec on record: no asking for spec gear
     act(HOST, { "START", "1" })
     local ok, why = act(A, { "WANT", "1", 1 })
     check(not ok and why == "Pick your loot spec first.", "want refused without a spec")
-    act(A, { "SPEC", "WARRIOR.FURY" })
+    check(act(A, { "SPEC", "WARRIOR.FURY" }) == nil, "no first spec while the item is up")
+    act(HOST, { "SETSPEC", A, "WARRIOR.FURY" }) -- an officer can
     check(act(A, { "WANT", "1", 1 }), "want allowed once the spec is set")
     local last = client.log and client.log[#client.log]
-    check(last and last.what == "specs", "SPECS is logged")
+    check(last and last.what == "spec", "SETSPEC is logged")
+    check(#act(HOST, { "SETSPEC", A, "WARRIOR.FURY" }) == 0, "an unchanged SETSPEC sends nothing")
+    check(#act(HOST, { "SPECS", "1", "WARRIOR.FURY" }) == 0, "an unchanged SPECS sends nothing")
+    check(act(HOST, { "SPECS", "1", "WARRIOR.ARMS" }) and client.log[#client.log].what == "specs", "SPECS is logged")
     check(act(HOST, { "OFF", B, 1 }) and client.log[#client.log].what == "officer", "host OFF is logged")
 end
 
@@ -1317,8 +1324,18 @@ do -- regulars: 75% of the last 8 raids, 75% of each raid, one night per 12 h
     check(not l:find("D-Realm", 1, true), "regulars: ten minutes a night is not attendance")
     H.alt = rec(8 * 7 * day + 3600, 309, { [C] = 3600 }) -- an alt run elsewhere, an hour later
     check(list(409) == l, "regulars: another instance does not count")
-    H.split = rec(8 * 7 * day + 1800, 409, { [C] = 3600 }) -- End raid + New raid, same night
+    H.split = rec(8 * 7 * day + 1800, 409, { [A] = 3600, [B] = 3600, [C] = 3600 }) -- End raid + New raid
     check(list(409) == l, "regulars: a second session the same night is one night")
+    -- Judged on the whole night: 10 minutes in a short second session is
+    -- 10 minutes of the night, not all of it.
+    H.split = rec(8 * 7 * day + 4 * 3600, 409, { ["E-Realm"] = 600 }, 600)
+    for w = 1, 7 do
+        H["s" .. w] = rec(w * 7 * day + 4 * 3600, 409, { ["E-Realm"] = 600 }, 600)
+    end
+    check(not list(409):find("E-Realm", 1, true), "regulars: a short second session is not the night")
+    for w = 1, 7 do
+        H["s" .. w] = nil
+    end
     H.split = nil
     H.alt.inst = nil -- no instance and attSpan: never in a raid instance
     check(list(409) == l, "regulars: a session outside any raid instance does not count")
@@ -1337,12 +1354,11 @@ do -- F6: a first spec set after the start cannot make a main-spec win free
     act(HOST, { "SPECS", "1", "WARRIOR.ARMS,WARRIOR.FURY" })
     act(HOST, { "START", "1" })
     act(HOST, { "CALL", "1" }) -- nobody asked: open
-    check(act(A, { "SPEC", "WARRIOR.PROT" }), "F6: first spec after the start is taken")
-    act(A, { "WANT", "1", 1 })
     act(HOST, { "CALL", "1" })
-    act(HOST, { "ROLLSEEN", A, 90, 1, 100 })
+    act(HOST, { "ROLLSEEN", A, 90, 1, 100 }) -- no spec on record
     act(HOST, { "CLOSE", "1" })
-    check(client.items["1"].how == "roll" and client.locks[A], "F6: judged by class: the win locks")
+    check(client.items["1"].how == "roll" and client.locks[A], "F6: no spec: judged by class, the win locks")
+    check(act(A, { "SPEC", "WARRIOR.PROT" }), "F6: first spec after the start is taken between items")
     check(client.lateSpec[A] and not client.lateSpec[B], "F6: only the late spec is marked")
     check(snapshotMatches(), "F6: snapshot keeps the late mark")
 end
@@ -1829,7 +1845,18 @@ do -- V6, V8: who makes a raid count, and what is one night
         H["x" .. d] = raid(d, a)
         H["y" .. d] = raid(d, b, nil, d * 86400 + 3600)
     end
-    check(#R.RegularsFrom(H, nil, 409) == 12, "V8: two half raids in one night make one counting night")
+    -- Judged on the whole night: two parties of 6 an hour apart are not one
+    -- raid of 12 (each was there half the night). The same 12 in both is.
+    check(#R.RegularsFrom(H, nil, 409) == 0, "V8: two small parties in one night are not a raid")
+    for d = 1, 3 do
+        local all = {}
+        for i = 1, 6 do
+            all[#all + 1], all[#all + 2] = a[i], b[i]
+        end
+        H["x" .. d] = raid(d, all)
+        H["y" .. d] = raid(d, all, nil, d * 86400 + 3600)
+    end
+    check(#R.RegularsFrom(H, nil, 409) == 12, "V8: one raid split in two sessions is one counting night")
     H = {}
     for i = 1, 9 do -- 11 h apart: no chain of nights
         H["c" .. i] = raid(0, i == 1 and ten or { A, unpack(ten, 2) }, nil, i * 11 * 3600)
@@ -1853,18 +1880,23 @@ do -- V7: no spec on record: a first spec between items, never a dead end
     act(HOST, { "WANT", "1", 1 }) -- wants, never rolls: no item
     act(HOST, { "CALL", "1" })
     local _, why = act(B, { "SPEC", "PALADIN.HOLY" })
-    check(why == "Wait until the roll is closed.", "V7: no first spec mid-roll")
+    check(why == "Wait until this item is done.", "V7: no first spec mid-roll")
     act(HOST, { "ROLLSEEN", A, 50, 1, 100 })
     act(HOST, { "CLOSE", "1" })
     act(HOST, { "ADD", "item:9" })
     act(HOST, { "START", "2" })
     _, why = act(HOST, { "WANT", "2", 1 })
     check(why == "Pick your loot spec first.", "V7 fixture: the spec item asks for a spec")
+    _, why = act(HOST, { "SPEC", "WARRIOR.PROT" })
+    check(why == "Wait until this item is done.", "V7: no first spec picked to fit the item up")
+    act(HOST, { "CANCEL", "2" })
     check(
         act(HOST, { "SPEC", "WARRIOR.PROT" }) and client.lateSpec[HOST],
         "V7: a first spec after an earlier want, marked late"
     )
-    check(act(HOST, { "WANT", "2", 1 }), "V7: then the spec item can be asked for")
+    act(HOST, { "ADD", "item:9" })
+    act(HOST, { "START", "3" })
+    check(act(HOST, { "WANT", "3", 1 }), "V7: then the spec item can be asked for")
     check(act(HOST, { "SPEC", "WARRIOR.ARMS" }) == nil, "V7: and the spec is locked")
     ctx.describe = nil
 end
@@ -1909,6 +1941,145 @@ do -- wins: one index for the tooltips; untrusted raids and unfinished items are
     check(#w.byPlayer["B-R"] == 1 and w.byPlayer["B-R"][1].how == "open", "by player: only items that were won")
     check(w.byPlayer["C-R"] == nil and w.byItem[2] == nil, "unverified raids and removed items are left out")
     check(next(R.Wins(nil).byItem) == nil, "no history, no wins")
+end
+
+-- ---- exploit round 2026-12-02 (ten-player raid sim) -----------------------
+do -- E1: specs: a real tree only, none on record is judged by class
+    local saved = R.CLASS_SPECS.WARRIOR
+    R.CLASS_SPECS.WARRIOR = { "WARRIOR.ARMS", "WARRIOR.FURY", "WARRIOR.PROT" }
+    fresh()
+    check(act(A, { "SPEC", "WARRIOR.ZZZ" }) == nil, "E1: a made-up spec key is refused")
+    check(act(HOST, { "SETSPEC", A, "WARRIOR.ZZZ" }) == nil, "E1: by an officer too")
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "SPECS", "1", "WARRIOR.PROT" })
+    act(HOST, { "START", "1" })
+    act(HOST, { "CALL", "1" }) -- nobody can ask: open
+    act(HOST, { "CALL", "1" })
+    act(HOST, { "ROLLSEEN", A, 50, 1, 100 }) -- A: no spec on record
+    act(HOST, { "CLOSE", "1" })
+    check(client.items["1"].how == "roll" and client.locks[A], "E1: no spec on record: an open win locks")
+    R.CLASS_SPECS.WARRIOR = saved
+end
+
+do -- E1: armor no spec takes is for nobody, not any spec
+    fresh()
+    ctx.describe = function()
+        return 0, R.NO_SPEC
+    end
+    act(A, { "SPEC", "WARRIOR.FURY" })
+    act(C, { "SPEC", "MAGE.FROST" })
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "START", "1" })
+    check(act(C, { "WANT", "1", 1 }) == nil and act(A, { "WANT", "1", 1 }) == nil, "E1: nobody asks for it")
+    act(HOST, { "CALL", "1" })
+    check(client.items["1"].mode == "open", "E1: it opens to everyone")
+    act(HOST, { "CALL", "1" })
+    act(HOST, { "ROLLSEEN", C, 50, 1, 100 })
+    act(HOST, { "CLOSE", "1" })
+    check(client.items["1"].how == "open" and not client.locks[C], "E1: and the win is free")
+    ctx.describe = nil
+end
+
+do -- E2: a regulars-first call waits for the other regulars to ask
+    fresh()
+    host.dry, client.dry = { [A] = true, [C] = true }, { [A] = true, [C] = true }
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "START", "1" })
+    act(A, { "WANT", "1", 1 })
+    ctx.since = function()
+        return ctx.now
+    end
+    check(act(HOST, { "CALL", "1" }) == nil, "E2: no regulars-first call the second one regular asks")
+    ctx.since = function()
+        return ctx.now - R.InterestWait(host) - 1
+    end
+    act(C, { "WANT", "1", 1 })
+    act(HOST, { "CALL", "1" })
+    local it = client.items["1"]
+    check(it.restrict[A] and it.restrict[C], "E2: after the wait both regulars roll")
+    ctx.since = nil
+end
+
+do -- E3: Open is refused over a roll from a player without an item
+    fresh()
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "ADD", "item:2" })
+    act(HOST, { "START", "1" })
+    act(C, { "WANT", "1", 1 })
+    act(HOST, { "CALL", "1" })
+    act(HOST, { "ROLLSEEN", C, 10, 1, 100 })
+    act(HOST, { "CLOSE", "1" }) -- C locked
+    act(HOST, { "START", "2" })
+    act(B, { "WANT", "2", 1 })
+    act(HOST, { "CALL", "2" })
+    act(HOST, { "ROLLSEEN", A, 70, 1, 100 }) -- A rolled without asking
+    act(B, { "WANT", "2", 0 })
+    check(act(HOST, { "OPEN", "2" }) == nil, "E3: no Open over an unlocked player's roll")
+end
+
+do -- E4: a limited roll nobody rolled in widens after the wait
+    fresh()
+    host.dry, client.dry = { [A] = true, [C] = true }, { [A] = true, [C] = true }
+    for _, n in ipairs({ A, B, C }) do
+        act(n, { "RES", 500 })
+    end
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:500" })
+    act(HOST, { "START", "1" })
+    act(HOST, { "CALL", "1" })
+    check(not client.items["1"].restrict[B], "E4 fixture: regular reservers first")
+    ctx.rollingSince = function()
+        return ctx.now - R.RollWait(host) - 1
+    end
+    local _, note = act(HOST, { "CLOSE", "1" })
+    check(client.items["1"].restrict[B] and note:find("Every reserver"), "E4: no regular rolled: every reserver can")
+    act(HOST, { "ROLLSEEN", B, 30, 1, 100 })
+    act(HOST, { "CLOSE", "1" })
+    check(client.items["1"].winner == B, "E4: and the newcomer's roll wins")
+
+    fresh() -- a tie where neither rolls again
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "START", "1" })
+    act(A, { "WANT", "1", 1 })
+    act(HOST, { "CALL", "1" })
+    act(HOST, { "ROLLSEEN", A, 90, 1, 100 })
+    act(HOST, { "ROLLSEEN", B, 90, 1, 100 })
+    act(HOST, { "CLOSE", "1" })
+    act(HOST, { "CLOSE", "1" })
+    check(client.items["1"].restrict == nil, "E4: an abandoned tie opens to everyone who may roll")
+    ctx.rollingSince = nil
+end
+
+do -- E5: no log floods: unchanged specs, bench toggles, timer mid-roll
+    fresh()
+    act(HOST, { "PHASE", "live" })
+    for i = 1, 50 do
+        act(HOST, { "BENCH", "Junk" .. string.char(64 + i % 26 + 1) .. "-R", 1 })
+        act(HOST, { "BENCH", "Junk" .. string.char(64 + i % 26 + 1) .. "-R", 0 })
+    end
+    local n = 0
+    for _, e in ipairs(client.log) do
+        n = n + ((e.what == "bench" or e.what == "unbench") and 1 or 0)
+    end
+    check(n == 0, "E5: bench then unbench leaves no line")
+    act(HOST, { "BENCH", B, 1 })
+    act(HOST, { "BENCH", B, 0 })
+    act(HOST, { "BENCH", B, 1 })
+    n = 0
+    for _, e in ipairs(client.log) do
+        n = n + ((e.what == "bench" or e.what == "unbench") and 1 or 0)
+    end
+    check(n == 1 and client.bench[B], "E5: one line per benched player")
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "START", "1" })
+    act(A, { "WANT", "1", 1 })
+    act(HOST, { "CALL", "1" })
+    check(act(HOST, { "TIMER", 60 }) == nil, "E5: no timer change mid-roll")
 end
 
 print(string.format("test_rules: %d passed, %d failed", passed, failed))

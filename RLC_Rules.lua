@@ -311,6 +311,30 @@ function Rules.SpecFits(s, classID)
     return token ~= nil and Rules.ValidSpec(s) and s:sub(1, #token + 1) == token .. "."
 end
 
+-- A spec key the host knows for this class: SpecFits plus, once
+-- RLC_Specs.lua filled CLASS_SPECS, a real tree. A made-up key would read
+-- as "no spec fits" and turn every win on a spec-limited item free.
+function Rules.KnownSpec(s, classID)
+    if not Rules.SpecFits(s, classID) then
+        return false
+    end
+    local all = Rules.CLASS_SPECS[Rules.CLASS_TOKEN[classID]]
+    if not all then
+        return true
+    end
+    for _, key in ipairs(all) do
+        if key == s then
+            return true
+        end
+    end
+    return false
+end
+
+-- Best for that names nobody: an armor or weapon no spec takes. Sent as
+-- this key (no class has it), since "" means any spec. Nobody can ask
+-- for it, so it opens to everyone after the wait.
+Rules.NO_SPEC = "NONE.NONE"
+
 function Rules.CSVToSpecs(csv)
     return Rules.CSVToSet(csv, Rules.ValidSpec)
 end
@@ -763,6 +787,20 @@ function Rules.Apply(S, op)
                 return nil, "bad LOG"
             end
             S.bench[name] = op[4] == "bench" or nil
+            -- One line per name: the latest. Benched and then unbenched
+            -- leaves none (nothing changed), so toggling names cannot push
+            -- officer actions out of the log.
+            local last
+            for i = #(S.log or {}), 1, -1 do
+                local e = S.log[i]
+                if (e.what == "bench" or e.what == "unbench") and e.name == name then
+                    last = last or e.what
+                    table.remove(S.log, i)
+                end
+            end
+            if op[4] == "unbench" and last == "bench" then
+                return S
+            end
         elseif op[4] == "timer" then
             local secs = Rules.Int(op[6], Rules.WAIT_LO, Rules.WAIT_HI)
             if not secs then
@@ -1065,7 +1103,7 @@ end
 -- Would this item suit `name` in normal mode, locks aside? Judged on the
 -- specs from ADD and the current ones together, so an officer emptying Who
 -- can roll cannot turn a main-spec win free. A spec first set after the
--- start is judged by class alone.
+-- start, or none at all, is judged by class alone.
 local function suitsNormally(S, item, name, classID)
     local specs = item.specs
     if specs and item.suggested == false then
@@ -1079,7 +1117,10 @@ local function suitsNormally(S, item, name, classID)
             specs[k] = true
         end
     end
-    if specs and S.lateSpec and S.lateSpec[name] and classInSpecs(specs, classID, true) then
+    -- A late spec, or none on record (no addon, or never reported): one
+    -- spec of the class is enough, so holding the spec back cannot make a
+    -- win free.
+    if specs and (not S.specs[name] or (S.lateSpec and S.lateSpec[name])) and classInSpecs(specs, classID, true) then
         specs = nil
     end
     return Rules.Suits(S, { classMask = item.classMask, mode = "normal", specs = specs }, name, classID)
@@ -1180,18 +1221,19 @@ function Rules.Intent(S, who, req, ctx)
         -- Your own spec: free to change until the raid starts, then locked
         -- (a first report from a late joiner still counts).
         local spec = req[2]
-        if not Rules.SpecFits(spec, classOf(who)) then
+        if not Rules.KnownSpec(spec, classOf(who)) then
             return nil, "Not a spec."
         end
         if (S.phase ~= "reserve" or anyAdded(S)) and S.specs[who] ~= spec then
             -- A late first report counts between items: not mid-roll, nor on
             -- the item you already asked for or rolled on. It is marked late
             -- (S.lateSpec), so it cannot make an earlier win free.
+            -- Nor while an item is up: the spec would be picked to fit it.
             local cur = S.active and S.items[S.active]
             if S.specs[who] or (cur and (cur.wants[who] or cur.rolls[who])) then
                 return nil, "Specs are locked once the raid starts. Ask an officer to change yours."
-            elseif rolling(S) then
-                return nil, "Wait until the roll is closed."
+            elseif cur and (cur.state == "interest" or cur.state == "rolling") then
+                return nil, "Wait until this item is done."
             end
         end
         if S.specs[who] == spec then
@@ -1289,8 +1331,11 @@ function Rules.Intent(S, who, req, ctx)
         end
         return ops
     elseif kind == "SETSPEC" then
-        if not Rules.ValidName(req[2]) or (req[3] ~= "" and not Rules.SpecFits(req[3], classOf(req[2]))) then
+        if not Rules.ValidName(req[2]) or (req[3] ~= "" and not Rules.KnownSpec(req[3], classOf(req[2]))) then
             return nil, "Bad spec."
+        end
+        if (S.specs[req[2]] or "") == req[3] then
+            return {} -- nothing changed: no log line to flood with
         end
         if rolling(S) then
             return nil, "Wait until the roll is closed."
@@ -1337,6 +1382,10 @@ function Rules.Intent(S, who, req, ctx)
         local secs = Rules.Int(req[2], Rules.WAIT_LO, Rules.WAIT_HI)
         if S.phase == "ended" then
             return nil, "The raid has ended."
+        elseif rolling(S) then
+            -- Only the latest timer line is kept: a change mid-roll would
+            -- hide how long that roll was given.
+            return nil, "Wait until the roll is closed."
         elseif not secs then
             return nil, ("The roll timer is %d to %d seconds."):format(Rules.WAIT_LO, Rules.WAIT_HI)
         elseif secs == Rules.RollWait(S) then
@@ -1465,8 +1514,14 @@ function Rules.Intent(S, who, req, ctx)
                 ops[#ops + 1] = logOp(now, who, "open", nil, item.key)
                 return ops, "Nobody without an item wants this. It is now open to everyone."
             end
-            -- Time given counts: regulars roll first when they want it.
+            -- Time given counts: regulars roll first when they want it. Not
+            -- before the interest wait: a call the second one regular asks
+            -- would shut out the others.
             if next(dry) then
+                local since = ctx.since and ctx.since(item.key)
+                if since and now - since < Rules.InterestWait(S) then
+                    return nil, "Give the raid a few seconds to say they want it."
+                end
                 return addItemOps({}, item, "rolling", "normal", item.classMask, dry), "Regulars roll first."
             end
         end
@@ -1520,14 +1575,33 @@ function Rules.Intent(S, who, req, ctx)
             return { { "REROLL", item.key, Rules.SetToCSV(tied) } },
                 "Tie on " .. best .. ". The tied players roll again."
         end
-        -- Only regulars may roll and none has: one of them could otherwise
-        -- hold the item up by asking and never rolling.
-        local dryOnly = item.mode == "normal" and item.restrict and next(item.restrict) ~= nil
+        -- A roll limited to some players (regulars first, reservers first,
+        -- a tie) and none of them rolled: one of them could otherwise hold
+        -- the item up by never rolling. After the wait it widens: every
+        -- reserver still holding the reserve, else everyone who may roll.
+        -- Without the start time (a host reload) only a regulars-first
+        -- roll widens, as it always did.
+        local dryOnly = item.mode == "normal" and item.restrict ~= nil and next(item.restrict) ~= nil
         for name in pairs(item.restrict or {}) do
-            dryOnly = dryOnly and S.dry and S.dry[name]
+            dryOnly = dryOnly and S.dry ~= nil and S.dry[name] == true
         end
-        if dryOnly then
-            return addItemOps({}, item, "rolling", "normal", item.classMask),
+        if item.restrict and next(item.restrict) ~= nil and (since or dryOnly) then
+            if item.mode == "reserve" then
+                local all, wider = {}, false
+                for name in pairs(Rules.Reservers(S, item.itemID)) do
+                    if classOf(name) then
+                        all[name] = true
+                        wider = wider or not item.restrict[name]
+                    end
+                end
+                if wider then
+                    return addItemOps({}, item, "rolling", "reserve", item.classMask, all),
+                        "Nobody who rolls first has rolled. Every reserver can roll now."
+                end
+                return addItemOps({}, item, "interest", "normal", item.classMask),
+                    "No reserver rolled. Anyone it suits can ask for it."
+            end
+            return addItemOps({}, item, "rolling", item.mode, item.classMask),
                 "Nobody who rolls first has rolled. Everyone who wants it can roll now."
         end
         return nil, "Nobody has rolled yet."
@@ -1544,9 +1618,13 @@ function Rules.Intent(S, who, req, ctx)
             end
         end
         if item.mode == "normal" then
-            for name in pairs(item.wants) do
-                if classOf(name) and normallyEligible(S, item, name, classOf(name)) then
-                    return nil, "Someone without an item wants this. Roll it normally, or give it by hand."
+            -- A /roll counts as asking: players without the addon can't click
+            -- I want this.
+            for _, set in ipairs({ item.wants, item.rolls }) do
+                for name in pairs(set) do
+                    if classOf(name) and normallyEligible(S, item, name, classOf(name)) then
+                        return nil, "Someone without an item wants this. Roll it normally, or give it by hand."
+                    end
                 end
             end
         end
@@ -1585,6 +1663,9 @@ function Rules.Intent(S, who, req, ctx)
             return nil, "Wait until the roll is closed."
         end
         local specs = Rules.CSVToSpecs(req[3]) -- nil = any spec
+        if Rules.SetToCSV(specs) == Rules.SetToCSV(item.specs) then
+            return {} -- nothing changed: no log line to flood with
+        end
         local ops = addItemOps({}, item, st, item.mode, item.classMask, item.restrict, specs or {})
         ops[#ops + 1] = logOp(now, who, "specs", nil, item.key)
         return ops
@@ -1857,25 +1938,48 @@ function Rules.RegularsFrom(history, currentID, inst)
             and not rec.untrusted
             and (not inst or rec.inst == inst or (rec.inst == nil and rec.attSpan == nil))
         then
-            local seen, real = presentSet(rec)
-            raids[#raids + 1] = { rec = rec, seen = seen, real = real }
+            raids[#raids + 1] = { rec = rec }
         end
     end
     table.sort(raids, function(x, y)
         return (x.rec.created or 0) < (y.rec.created or 0)
     end)
     -- End raid + New raid in one evening is one night, not two: raids within
-    -- NIGHT of the night's first start, in one instance.
+    -- NIGHT of the night's first start, in one instance. Presence is judged
+    -- on the whole night (time online over the night's live time), so a
+    -- 10-minute second session does not count as the night, and two small
+    -- parties do not add up to one raid.
     local all = {}
     for _, r in ipairs(raids) do
-        local last, started = all[#all], tonumber(r.rec.started) or 0
-        if not (last and r.rec.inst == last.inst and started - last.started <= Rules.NIGHT) then
-            last = { inst = r.rec.inst, started = started, seen = {}, real = {} }
+        local rec, last = r.rec, all[#all]
+        local started = tonumber(rec.started) or 0
+        if not (last and rec.inst == last.inst and started - last.started <= Rules.NIGHT) then
+            last = { inst = rec.inst, started = started, att = {}, bench = {}, old = {} }
             all[#all + 1] = last
         end
-        for _, f in ipairs({ "seen", "real" }) do
-            for name in pairs(r[f]) do
-                last[f][name] = true
+        if rec.att then
+            for name, t in pairs(rec.att) do
+                local was = last.att[name]
+                last.att[name] = (t == true or was == true) or ((tonumber(was) or 0) + (tonumber(t) or 0))
+            end
+            last.attSpan = rec.attSpan and ((last.attSpan or 0) + rec.attSpan) or last.attSpan
+        else
+            last.old[#last.old + 1] = rec -- before attendance was kept
+        end
+        for name in pairs(rec.bench or {}) do
+            last.bench[name] = true
+        end
+    end
+    for _, night in ipairs(all) do
+        local rec = { att = night.att, attSpan = night.attSpan, bench = night.bench }
+        night.seen, night.real = presentSet(rec)
+        for _, old in ipairs(night.old) do
+            local seen, real = presentSet(old)
+            for name in pairs(seen) do
+                night.seen[name] = true
+            end
+            for name in pairs(real) do
+                night.real[name] = true
             end
         end
     end

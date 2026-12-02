@@ -310,13 +310,13 @@ do -- specs: another class, switching after start, late joiner; worn gear
     local healOK, why = act(LATE, { "WANT", heal, 1 })
     check(not healOK and why == "Pick your loot spec first.", "no spec on record: no asking for spec gear")
     act(HOST, { "CANCEL", heal })
-    local cloth = up(106)
-    should(not (healOK and act(LATE, { "WANT", cloth, 1 })), "No spec on record: heal AND shadow items [L301-308]")
     check(act(LATE, { "SPEC", "PRIEST.SHADOW" }), "a first spec after a refused want still counts")
     local LATE2 = "Later-Realm" -- joins after start, asks for nothing first
     CLASS[LATE2] = 5
     local first = act(LATE2, { "SPEC", "PRIEST.SHADOW" })
     check(first and act(LATE2, { "SPEC", "PRIEST.HOLY" }) == nil, "late joiner's first spec counts, then locks")
+    local cloth = up(106)
+    should(not (healOK and act(LATE, { "WANT", cloth, 1 })), "No spec on record: heal AND shadow items [L301-308]")
     act("Fire-Realm", { "WANT", cloth, 1, "item:99999" })
     should(not host.items[cloth].worn["Fire-Realm"], "Made-up worn gear shown to officers as real [L486,602]")
     act(HOST, { "SETSPEC", "Doom-Realm", "WARLOCK.DESTRO" })

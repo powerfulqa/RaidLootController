@@ -390,6 +390,19 @@ only from the session host (and `NEW` only from a leader or assistant).
       and its 11th return (class token); `C_GuildInfo.GuildRoster()` refreshes
       it; the popup's autocomplete highlights only the added part.
 
+37. Exploit round (2026-12-02), unmeasured in game:
+    - A raid started outside the instance sends its regulars (`DRY`) about a
+      minute after the host is inside (`markAttendance` learns `S.inst`),
+      and clients show them on the Raid tab.
+    - `Specs.Report` holds a late first spec while an item is up and sends
+      it 20 s later; the host takes it between items.
+    - "Best for: nobody" (`Rules.NO_SPEC`) shows on the Loot tab and the
+      card, and such an item opens to everyone after the wait. Older
+      clients read it as a spec no class has, which behaves the same.
+    - A roll nobody in it rolled in widens after the roll timer
+      (`rollingAt` is set on the host); after a host `/reload` only a
+      regulars-first roll widens.
+
 ## Dev tooling
 
 Declared in `.claude/settings.json` (committed). On a new machine Claude Code
