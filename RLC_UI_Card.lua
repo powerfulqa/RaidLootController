@@ -128,8 +128,9 @@ barBg:SetColorTexture(0, 0, 0, 0.6)
 local barText = Text(bar, "GameFontHighlightSmall", "CENTER")
 barText:SetPoint("CENTER", bar, "CENTER", 0, 0)
 
--- The bar drains over the host's minimum wait (Rules.INTEREST_MIN, then
--- Rules.ROLL_MIN). It is a floor, not a deadline: after it the host decides.
+-- The bar drains over the raid's wait (Rules.InterestWait, then
+-- Rules.RollWait; officers can set it longer). It is a floor, not a
+-- deadline: after it the host decides.
 -- The value moves every frame; the text only when its second changes.
 local timer = { total = 0, endAt = 0, during = "", after = "" }
 local function drawTimer()
@@ -221,6 +222,10 @@ end)
 local rollBtn = Button(card, "Roll (1-100)", 110, function()
     RandomRoll(1, 100)
 end)
+-- In I want this's place when you can't: the one rule stopping you
+-- (Rules.WhyNot, as on the Loot tab). The click puts it in the window's
+-- Next box, or in chat with the window shut.
+local whyBtn = UI.WhyButton(card)
 Tip(wantBtn, "Say you want this item. Click again to take it back.")
 Tip(rollBtn, "Roll for this item. The same as typing /roll.")
 
@@ -368,11 +373,11 @@ function UI.card(S)
     local up, open = UI.upFor(S, item)
     timer.full = item.state == "done"
     if item.state == "interest" then
-        timer.total = item.mode == "reserve" and 0 or Rules.INTEREST_MIN
+        timer.total = item.mode == "reserve" and 0 or Rules.InterestWait(S)
         timer.endAt = GetTime() + (timer.total - up)
         timer.during, timer.after = "Rolls can be called in %ds", "Waiting for the host to call rolls"
     elseif item.state == "rolling" then
-        timer.total = Rules.ROLL_MIN
+        timer.total = Rules.RollWait(S)
         timer.endAt = GetTime() + (timer.total - open)
         timer.during, timer.after = "The roll can close in %ds", "Waiting for the host to close the roll"
     else
@@ -433,12 +438,18 @@ function UI.card(S)
     wantBtn:SetEnabled(wanted or not UI.needSpec(S, item, me))
     rollBtn:SetShown(showRoll)
     rollBtn:SetEnabled(canRoll and true or false)
-    local anyBtn = showWant or showRoll
+    whyBtn.why = not showWant and Rules.WhyNot(S, item, me, myClass) or nil
+    whyBtn.whyKey = item.key
+    local showWhy = whyBtn.why ~= nil
+    whyBtn:SetShown(showWhy)
+    local anyBtn = showWant or showRoll or showWhy
     wantBtn:ClearAllPoints()
     wantBtn:SetPoint("BOTTOMLEFT", PAD, PAD)
+    whyBtn:ClearAllPoints()
+    whyBtn:SetPoint("BOTTOMLEFT", PAD, PAD)
     rollBtn:ClearAllPoints()
-    if showWant then
-        rollBtn:SetPoint("LEFT", wantBtn, "RIGHT", 6, 0)
+    if showWant or showWhy then
+        rollBtn:SetPoint("LEFT", showWant and wantBtn or whyBtn, "RIGHT", 6, 0)
     else
         rollBtn:SetPoint("BOTTOMLEFT", PAD, PAD)
     end

@@ -24,9 +24,9 @@ verHelp:SetText(
 )
 local verCheck = Button(vp, "Check again", 100, function()
     if NS.AskVersions(true) then
-        NS.Print("Asked your group and guild who has the addon. Answers can take up to a minute.")
+        NS.Notice("Asked your group and guild who has the addon. Answers can take up to a minute.", true)
     else
-        NS.Print("Asked a moment ago. Try again in a few seconds.")
+        NS.Notice("Asked a moment ago. Try again in a few seconds.")
     end
 end)
 verCheck:SetPoint("BOTTOMRIGHT", 0, 2)
@@ -117,14 +117,14 @@ end
 local verWhisper = Button(vp, "Whisper link", 100, function()
     local n = math.min(#withoutAddon(), WHISPER_MAX)
     if n == 0 then
-        NS.Print("Nobody left to whisper: everyone online in your group has the addon or was already whispered.")
+        NS.Notice("Nobody left to whisper: everyone online in your group has the addon or was already whispered.")
         return
     end
     local text = ("Whisper the download link to %d players in your group without the addon?"):format(n)
     NS.Confirm(text, function()
         -- Read again at the Yes click: a pull or an answer may have come since.
         if C_ChatInfo.InChatMessagingLockdown() then
-            NS.Print("Chat is locked right now. Try again after the fight.")
+            NS.Notice("Chat is locked right now. Try again after the fight.")
             return
         end
         local names = withoutAddon()
@@ -139,7 +139,10 @@ local verWhisper = Button(vp, "Whisper link", 100, function()
             )
             NS.DB.whispered[names[i]] = GetServerTime() -- after the send: an error above leaves the rest to try again
         end
-        NS.Print("Sent the link to %d players.%s", sent, #names > sent and " Click again for the rest." or "")
+        NS.Notice(
+            ("Sent the link to %d players.%s"):format(sent, #names > sent and " Click again for the rest." or ""),
+            true
+        )
         NS.Refresh()
     end)
 end)
@@ -183,8 +186,9 @@ local function refreshVersions()
         total = total + 1
     end
     verSummary:SetText(
-        ("%d players with the addon.%s%s"):format(
+        ("%d %s with the addon.%s%s"):format(
             #names,
+            #names == 1 and "player" or "players",
             IsInGroup() and ("  %d of the %d in your group."):format(here, total) or "",
             older > 0 and ("  |cffff8800%d on an older version than you.|r"):format(older) or ""
         )

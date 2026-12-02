@@ -38,6 +38,8 @@ local function logLine(e, rec)
     local text
     if e.what == "mlgive" then
         text = "gave " .. link .. " to " .. who .. " from the loot window"
+    elseif e.what == "timer" then
+        text = "set the roll timer to " .. tostring(e.key) .. " seconds"
     elseif e.what == "void" then
         text = "wiped the rolls on " .. link .. " (a boss was pulled): everyone rolls again"
     else

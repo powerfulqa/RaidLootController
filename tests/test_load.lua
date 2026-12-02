@@ -635,6 +635,9 @@ try("joins a raid", function()
     runTimers()
 end)
 check(NS.roster["Ann Stub-Realm"] ~= nil, "the roster knows Ann")
+-- Some clients spell a sender "First-Surname" (Gargul handles both on Forever).
+check(NS.Canon("Ann Stub") == "Ann Stub-Realm", "First Surname is Ann")
+check(NS.Canon("Ann-Stub", true) == "Ann Stub-Realm", "so is First-Surname, even strictly")
 
 -- Who has the addon: the version ping.
 reset()
@@ -799,5 +802,36 @@ try("catalogue messages", function()
         "wishlist and drop lines on the item tooltip"
     )
 end)
+-- Why can't I?: the real reason twice, then a joke.
+reset()
+local notice = NS.Notice
+NS.Notice = function(text)
+    printed[#printed + 1] = text
+end
+NS.UI.AskWhy("9", "Your class can't use this item.")
+NS.UI.AskWhy("9", "Your class can't use this item.")
+NS.UI.AskWhy("9", "Your class can't use this item.")
+check(#printed == 3 and printed[2] == "Your class can't use this item.", "the real reason, twice")
+check(printed[3]:find("real reason", 1, true) ~= nil, "then a joke, pointing at the real reason")
+NS.UI.AskWhy("10", "Your class can't use this item.")
+check(printed[4] == "Your class can't use this item.", "a new item starts the count again")
+NS.Notice = notice
+-- The guild roster for the bench box: every spelling of a name, the class kept.
+do
+    local names = { "Ann Stub-Realm", "Bob-Pine", "Cat", "Dee Oak" }
+    local classes = { "MAGE", "PRIEST", "ROGUE", "NOTACLASS" }
+    rawset(_G, "IsInGuild", function()
+        return true
+    end)
+    rawset(_G, "GetNumGuildMembers", function()
+        return #names
+    end)
+    rawset(_G, "GetGuildRosterInfo", function(i)
+        return names[i], nil, nil, nil, nil, nil, nil, nil, nil, nil, classes[i]
+    end)
+    local g = NS.GuildClasses(true)
+    check(g["Ann Stub"] == "MAGE" and g["Bob Pine"] == "PRIEST", "guild names with a realm or a hyphen are read")
+    check(g["Cat"] == nil and g["Dee Oak"] == nil, "a bare first name or an unknown class is left out")
+end
 print(string.format("test_load: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

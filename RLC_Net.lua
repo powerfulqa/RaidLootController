@@ -260,6 +260,20 @@ local newCtx = {
     recent = {},
 }
 local refusedNew = {} -- sender -> true: we refused their last NEW
+-- Live-session messages dropped here, by reason, for /rlc report: the
+-- first thing to read when a raid says "my clicks do nothing".
+local dropped = {}
+local function drop(why, n)
+    dropped[why] = (dropped[why] or 0) + (n or 1)
+end
+function Net.Dropped()
+    local out = {}
+    for why, n in pairs(dropped) do
+        out[#out + 1] = why .. " " .. n
+    end
+    table.sort(out)
+    return #out > 0 and table.concat(out, ", ") or "none"
+end
 -- A snapshot of the session we already hold that we did not ask for (sent
 -- for someone else): { host, left = ops still to skip, untilT }.
 local skipSnap
@@ -284,9 +298,18 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
     NS.FlushRoster()
     -- The full spelling first: a newcomer sharing a first name must not
     -- silence a raider whose name has no surname.
+    local raw = sender
     sender = NS.Canon(sender, true) or NS.Canon(sender)
     local me = NS.Me()
-    if not sender or sender == me then
+    if not sender then
+        if prefix == PREFIX then
+            drop("unknown sender")
+            if NS.debug then
+                NS.Print("debug: dropped a message: sender %s is not a name I know", tostring(raw))
+            end
+        end
+        return
+    elseif sender == me then
         return -- our own broadcast, echoed back
     end
     NS.NoteAddon(sender)
@@ -299,6 +322,7 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
     -- Live session traffic only counts from someone in our group, on a
     -- group channel. A whisper from outside could otherwise reserve items.
     if not GROUP_CHANNELS[channel] or not NS.roster[sender] then
+        drop(GROUP_CHANNELS[channel] and "not in group" or "not a group channel")
         return
     end
     local S = NS.S()
@@ -331,6 +355,8 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
             if allowRequest(sender) then
                 op[1] = kind:sub(2)
                 NS.HandleRequest(sender, op)
+            else
+                drop("too many requests")
             end
         elseif kind == "NOTE" or kind == "ERR" then
             if S and sender == S.host and (kind == "NOTE" or op[2] == me) then
@@ -340,12 +366,19 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
                 if S.untrusted or not NS.TrustedHost(S) then
                     text = text:gsub("[%c|]", " ")
                 end
-                NS.Print(text)
+                -- A refusal of our own request belongs in our window; a note
+                -- is for the whole raid and stays in chat.
+                if kind == "ERR" then
+                    NS.Notice(text)
+                else
+                    NS.Print(text)
+                end
             end
         elseif kind == "NEW" then
             -- Later ops in this message come from the new host.
             refusedNew[sender] = nil
             if not acceptNew(S, op, sender) then
+                drop("new raid refused")
                 refusedNew[sender] = true -- its later ops are not a missed NEW
             else
                 S = Rules.Apply(nil, op)
@@ -370,11 +403,17 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
             -- snapshot). Never for a sender whose NEW we refused, or a
             -- second host could keep the whole raid resyncing.
             wantSync = true
+        else
+            drop("not from the host")
         end
     end
     -- An op from the host that does not fit our copy means we missed
     -- something (a loading screen, a late join): fetch the whole session.
-    if (#stateOps > 0 and NS.ApplyOps(stateOps, false) > 0) or wantSync then
+    local bad = #stateOps > 0 and NS.ApplyOps(stateOps, false) or 0
+    if bad > 0 then
+        drop("op refused", bad)
+    end
+    if bad > 0 or wantSync then
         NS.RequestSync()
     end
 end)

@@ -40,8 +40,9 @@ local ENTRIES = {
     },
     {
         q = "4. Reserve one item (Raid tab, optional)",
-        a = "Shift-click the item into the box, or type its item ID, and click Reserve. One each, "
-            .. "made before the raid starts.\n\n"
+        a = "Click Pick... next to the box: pick an item from your wishlist, or Browse the Catalogue "
+            .. "and click Reserve this there. You can also shift-click an item link into the box. "
+            .. "One each, made before the raid starts.\n\n"
             .. "If only you reserved it, it is yours when it drops. If several players did, only they roll.",
         tab = "raid",
     },
@@ -102,7 +103,10 @@ local ENTRIES = {
         q = "5. For each item: Start, Call roll, Close roll",
         a = "- Pick the item and click Start. Players click I want this.\n"
             .. "- Click Call roll (not during a boss fight). The addon works out who may roll.\n"
-            .. "- Wait at least 15 seconds and click Close roll. The highest roll wins.\n\n"
+            .. "- Wait for the roll timer (15 seconds unless changed) and click Close roll. "
+            .. "The highest roll wins.\n\n"
+            .. "Officers set the roll timer with the Timer button on the Raid tab (15 to 60 seconds). "
+            .. "It is how long the raid gets to say I want this, and then to roll.\n\n"
             .. "If nobody the item suits wants it, Call roll opens it to everyone.",
         tab = "loot",
     },
@@ -203,7 +207,8 @@ local ENTRIES = {
     },
     {
         q = "Why can't I roll on this item?",
-        a = "The line under the item says why. The usual reasons:\n"
+        a = "Click Why can't I? on the Loot tab (where I want this would be): it names the one rule "
+            .. "in your way. The usual reasons:\n"
             .. "- Rolls have not been called yet.\n"
             .. "- You already won an item this raid. You can roll again if nobody without an item wants it.\n"
             .. "- The item is not for your spec (see Best for).\n"
@@ -271,7 +276,9 @@ local ENTRIES = {
         a = "A player an officer marks as bench (standby) for the night counts as present, "
             .. "so sitting out to make room does not cost you your regular status. "
             .. "Officers mark it on the Raid tab: click Bench... and tick the players from recent raids who are "
-            .. "not in the group. It is in the officer log. Bench does not count toward the 10 players "
+            .. "not in the group. For anyone else, click Add by name... at the top of that list and type their "
+            .. "full name (First Surname): a guild member's name fills in as you type, and their name then shows "
+            .. "in class colour. Or use /rlc bench First Surname. It is in the officer log. Bench does not count toward the 10 players "
             .. "a raid needs to count.",
         tab = "raid",
     },
@@ -308,7 +315,8 @@ local ENTRIES = {
     {
         q = "Where do I find items to reserve?",
         a = "The Catalogue tab lists every item seen dropping, boss by boss, and how often. "
-            .. "Pick one and click Reserve this.",
+            .. "Pick one and click Reserve this. Items you starred (Wish) are also on the Raid tab's "
+            .. "Pick... button, one click to reserve.",
         tab = "catalog",
     },
 
@@ -373,7 +381,7 @@ local ENTRIES = {
         a = "The rules hold for officers too:\n"
             .. "- No Unlock, Set spec or Who can roll while a roll is open.\n"
             .. "- No Give to player or Undo win on another item while a roll is open.\n"
-            .. "- No Close roll in the first 15 seconds, unless only some players may roll "
+            .. "- No Close roll before the roll timer runs out (15 seconds or more), unless only some players may roll "
             .. "(reservers, regulars, a tie) and all of them have rolled.\n"
             .. "- No Call roll during a boss fight.\n"
             .. "- No spec change for a player holding a reserve, once reserves close.\n"
@@ -400,7 +408,8 @@ local ENTRIES = {
             .. "and those items glow green in your bags (with BetterBags, they sit in a "
             .. "RaidLoot: Owed category instead). "
             .. "Trade the winner and the item comes off the list, even if you put it in the window "
-            .. "yourself. /rlc owed clears that list.\n\n"
+            .. "yourself. /rlc owed clears that list. When an owed item has 20 minutes of trade time "
+            .. "left, the addon warns you once, with a sound.\n\n"
             .. "If the master looter gives a raid item to someone other than its winner, "
             .. "that shows in everyone's officer log.",
     },
@@ -427,7 +436,9 @@ local ENTRIES = {
             .. "Items you heard about from others show (heard): another player's addon saw the drop, "
             .. "yours did not. Seen by names who saw it; hover the item for the full list. "
             .. "Drop chances use only your own kills. "
-            .. "Click Forget heard to clear what others sent. A drop only counts for the instance you are in.",
+            .. "Click Forget heard to clear what others sent. A drop only counts for the instance you are in.\n\n"
+            .. "To remove one wrong item or a whole boss, hold Alt and right-click it. Another player's "
+            .. "addon can send it back later.",
         tab = "catalog",
     },
     {
@@ -446,7 +457,9 @@ local ENTRIES = {
             .. "(/rlc wishsound turns the sound off). Item tooltips say On your wishlist. "
             .. "Each character has its own list. "
             .. "While reserves are open, pick it there and click Reserve this.\n\n"
-            .. "My spec shows only the items that suit your spec. "
+            .. "My spec shows only the items that suit your spec. Turned on with no boss picked, it lists "
+            .. "them from every boss: the quickest way to find things to wish for. It stays on until "
+            .. "you turn it off. "
             .. "Hover an item to see who saw it drop and who won it in your saved raids.",
         tab = "catalog",
     },
@@ -528,9 +541,16 @@ local ENTRIES = {
             .. "On the Raid tab, hover a player to see their version; old ones show as old addon.",
     },
     {
+        q = "Does it work with DaylightUI?",
+        a = "Yes. With DaylightUI installed (and its Skins module on), the window, the spec menu and the "
+            .. "copy window take DaylightUI's look. /rlc daylight (or its Run button on the Commands tab) "
+            .. "turns that off or on; switching it off takes a /reload. Without DaylightUI nothing changes.",
+    },
+    {
         q = "Can I make the window bigger?",
         a = "Yes. Drag the bottom right corner. Lists and text grow to fill it, and the addon remembers "
-            .. "the size and where you put the window.",
+            .. "the size and where you put the window. The Opacity slider at the bottom left makes the "
+            .. "background see-through (or /rlc opacity 20-100).",
     },
     {
         q = "Slash commands",

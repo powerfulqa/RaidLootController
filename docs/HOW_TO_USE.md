@@ -35,7 +35,7 @@ The tabs are in the order you use them on a raid night.
 
 **1. Raid tab: check your spec.** Click **Confirm**, or **Change loot spec** to pick another. Pick the spec you want gear for, not the one you play tonight. A warrior who tanks sometimes but plays Fury tonight can still pick Protection.
 
-**2. Raid tab: reserve one item (optional).** Shift-click the item into the box (or type its item ID) and click **Reserve**. Do this before the raid starts.
+**2. Raid tab: reserve one item (optional).** Click **Pick...** next to the reserve box. Pick an item from your wishlist, or click **Browse the Catalogue**, pick the item there and click **Reserve this**. You can also shift-click an item link into the box and click **Reserve**. Do this before the raid starts. The Raid tab lists who has not reserved yet.
 
 **3. Loot tab: say you want an item.** After a boss dies, its loot shows up. Click an item you want and click **I want this**.
 
@@ -63,7 +63,7 @@ The last boss drops her reserved dagger. Ann is a regular, so her reserve still 
 
 **4. After a kill:** open the loot window and click **Add from loot**. The items appear on everyone's Loot tab.
 
-**5. Loot tab, for each item:** click **Start**, wait for people to click I want this, click **Call roll**, wait at least 15 seconds, click **Close roll**.
+**5. Loot tab, for each item:** click **Start**, wait for people to click I want this, click **Call roll**, wait for the roll timer (15 seconds unless an officer set it longer on the Raid tab), click **Close roll**.
 
 **6.** The addon hands the item to the winner. If it can't (loot window closed, bags full), the item goes on a "still to trade" list and glows green in your bags.
 

@@ -4,6 +4,31 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### v0.9.7
+
+**Clearer and easier.** Messages in the window, a roll timer officers can set, easier reserves and benching, and a Why can't I? button.
+
+New:
+
+- **Roll timer.** Officers set how long the raid gets to say I want this and then to roll: the Timer button on the Raid tab (15 to 60 seconds, 15 by default), or `/rlc timer`. Everyone's timer bar follows it.
+- **Easier reserves.** A Pick... button next to the reserve box reserves an item from your wishlist in one click, or opens the Catalogue to find one. While reserves are open, the Raid tab lists who has not reserved yet.
+- **Bench anyone.** Bench... has an Add by name... entry, and `/rlc bench First Surname` does the same, so officers can bench a player who never raided with you (up to 40 on the bench). A guild member's name fills in as you type, and they show in their class colour.
+- **Window opacity.** A slider at the bottom left of the window (or `/rlc opacity 20-100`) makes the background see-through. Text stays solid.
+- **Trade-time warning.** An owed item with 20 minutes of trade time left gets one warning, with a sound.
+- **Raid tab.** Bench and regulars each get their own line, and long lists wrap with the window.
+- **DaylightUI look is back, as a toggle.** With DaylightUI installed, the window, spec menu and copy window take its look. `/rlc daylight` (or its Run button on the Commands tab) turns it off; that takes a /reload.
+- **Bug reports** count addon messages that were dropped, and why.
+- **Catalogue: My spec** with no boss picked lists every item that suits your spec, from every boss, to help build a wishlist. It stays on between sessions.
+- **Why can't I?** When you can't ask for or roll on an item, a Why can't I? button takes the place of I want this on the Loot tab and the roll card, and names the one rule stopping you, in a line.
+- **Asking again and again?** Click Why can't I? three times in a row on the same item and it starts answering with a joke instead (the real reason stays in the button's tooltip).
+- **Messages in the window.** While the window is open, "you can't do that" lines and the results of your clicks show in the Next box (orange for a warning) for a few seconds, instead of in chat. With the window closed they still go to chat.
+- **The Next line** under the tabs is bigger, names the tab when your next step is on another one, and when nothing waits on you it gives a short tip for the tab you are on.
+- **Catalogue: remove an item.** Hold Alt and right-click an item, or a boss, to remove it from your Catalogue.
+
+Fixed:
+
+- A sender spelled "First-Surname" (with a hyphen) is now matched to the right player.
+
 ### v0.9.6
 
 **Easier to follow.** Step-by-step help, tabs in the order you use them, and a smarter roll card.

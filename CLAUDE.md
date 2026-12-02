@@ -23,6 +23,7 @@ the end as open until someone ticks it off in a real group.
 | `RLC_Specs.lua` | Which specs an item suits (armor, weapon and stat-group rules; pure `SuitedSpecs`, tested) and the player's own spec from talents (`C_Traits`, tab with the most points) or picked by hand. Own rules, not stat weights: weights cannot tell a hunter from a rogue. |
 | `RLC_Help.lua` | The Help tab: Q&A entries in collapsible sections with search (the WoWClearance help pattern). A page like the others (`NS.UI.page`, `UI.refresh.help`). Update it with any player-facing change. |
 | `RLC_Demo.lua` | `/rlc demo`: swaps `NS.DB` for an in-memory fake raid, history and catalogue; `RLC_Net` sends nothing while it is on. `tests/test_demo.lua` builds it. |
+| `RLC_Daylight.lua` | DaylightUI look, through its public API only (`DaylightUI/API.md` in the game's AddOns folder; `API.major == 1`). Loads last and returns at once without DaylightUI. Skins the window, flyout and copy window (`Kit.Window`, `Kit.Auto` after each `NS.Refresh`), leaves `UI.nextBox` its own border, and adds `/rlc daylight` to `NS.Commands` (`RaidLootControllerDB.daylightLook`, on unless false). |
 | `RLC_UI.lua` | The window (resizable, size saved in `RaidLootControllerDB.window`), the shared widgets (`NS.UI`: `Text`, `Button`, `List`, `InputBox`, `ItemTooltip`, `page`, `itemKey`), the redraw dispatch (`UI.refresh[tab](S)`, for every tab including Loot, Raid and Help), the Loot and Raid pages, the next-step glow that ties those two together, the copy window (`NS.ShowCopy`), the spec menus and the minimap button. |
 | `RLC_UI_History.lua`, `RLC_UI_Stats.lua`, `RLC_UI_Catalog.lua`, `RLC_UI_Versions.lua`, `RLC_UI_Commands.lua` | One tab each, loaded after `RLC_UI.lua`. Each builds its page from `NS.UI` and sets `UI.refresh[tab key]` to its redraw. A new tab is a new file like these (plus its line in the `.toc` and in `TABS`). The Commands tab renders `NS.Commands` (in `RLC_Core.lua`, the single list behind `/rlc`, `/rlc help` and the Run buttons; `when(S)` filters by role). Add a slash command there, never as a new `if` in the handler. |
 | `RLC_UI_Card.lua` | The roll card: a small movable window that pops up when an item goes up (window closed too) and stays 8 s after the win. Item, a timer bar for `Rules.INTEREST_MIN` / `ROLL_MIN` (from `UI.upFor`), a summary line, the players best roll first with roll bars, the winner lit, I want this and Roll. `RLC_UI.lua`'s `refreshNow` calls `UI.card(S)` before its hidden-window return. `/rlc card` (`DB.rollCard`) turns it off. |
@@ -66,7 +67,7 @@ only from the session host (and `NEW` only from a leader or assistant).
   `luacheck *.lua tests/*.lua` (0 warnings), `stylua --check *.lua tests/*.lua`.
   Also `for f in RLC_*.lua; do luac5.1 -p $f; done`: `tests/test_load.lua` loads every file the `.toc` lists
   with the game stubbed and draws every tab, but only the compiler sees the 200-locals-per-chunk limit (`RLC_UI.lua` holds
-  about 130 since the tabs moved to their own files).
+  about 155 after the 2026-12-02 round; luac5.1 -p is the check).
 - Two addon-message prefixes: `RLC1` (live session) and `RLCC` (catalogue),
   so a catalogue upload never takes the send budget live rolls need.
 
@@ -275,9 +276,13 @@ only from the session host (and `NEW` only from a leader or assistant).
     - The list holds only players heard from (group or guild); Copy list
       gives the ones in the group as text.
 
-26. ~~Built-in window look (2026-11-14)~~ Removed after v0.9.1. Old saved
-    `RaidLootControllerDB.daylightLook` values are left alone and read by
-    nothing.
+26. Built-in DaylightUI look (`RLC_Daylight.lua`): added 2026-11-14,
+    removed after v0.9.1, back 2026-12-02 as a toggle (`/rlc daylight`) on
+    request. Unmeasured with DaylightUI 2.5.6: the window, tabs, lists,
+    flyout and copy window are dressed; the Next box keeps its gold / orange
+    border; the opacity slider fades the shell; it and DaylightAddonSkins'
+    Auto Skinner on together do not double-dress (both use `Kit.Window`'s
+    once guard); without DaylightUI nothing changes.
 
 27. Catalogue "Seen by" (2026-11-15), unmeasured: the fourth column fits at
     the minimum window size (the kills label lost its "in "), names past
@@ -363,6 +368,27 @@ only from the session host (and `NEW` only from a leader or assistant).
     "won N" (wins this raid before this item) and players still to roll are
     at half alpha; the card fades in, and fades out after the 8 s linger; a
     card dragged to the lower half grows upward (saved by `BOTTOMLEFT`).
+
+36. Gargul round (2026-12-02), all unmeasured in game:
+    - Opacity: `f.Bg`, `f.TopTileStreaks` and `f.Inset.Bg` exist on Forever's
+      `ButtonFrameTemplate` and fading them leaves text and border solid; the
+      `UISliderTemplate` slider in the bottom bar drags in steps of 5 and the
+      value survives a reload (`RaidLootControllerDB.opacity`).
+    - Raid tab: the bench / regulars / "No reserve yet" lines wrap with the
+      window and the player list moves down under them.
+    - Pick... flyout lists wishlist items by link, reserves on click, and
+      Browse the Catalogue opens that tab.
+    - The Timer button (top row, beside Announce or Resync; cycles 15, 20,
+      30, 45, 60). Roll timer (`TIMER`, a `timer` LOG2 entry; only the
+      latest kept in the log): a v0.9.6 client prints the
+      "newer version" line once and does not resync; the card and Close
+      glow follow the new wait.
+    - Trade-time warning: `Rules.TradeMinutes` reads Forever's wording of
+      `BIND_TRADE_TIME_REMAINING` ("1 hour 47 min"?).
+    - Bench by name: `GetGuildRosterInfo` names on Forever ("First Surname",
+      with "-Realm", or "First-Surname"? `NS.GuildClasses` takes all three)
+      and its 11th return (class token); `C_GuildInfo.GuildRoster()` refreshes
+      it; the popup's autocomplete highlights only the added part.
 
 ## Dev tooling
 

@@ -5,13 +5,13 @@ The detail behind the [README](../README.md): every rule, who can roll, how spec
 ## How a raid runs
 
 1. The raid leader sets loot to **Master Looter**, opens `/rlc`, goes to **Raid** and clicks **New raid**.
-2. Raiders reserve an item on the **Raid** tab: shift-click it into the box, or type its item ID. One reserve each.
+2. Raiders reserve an item on the **Raid** tab: **Pick...** offers their wishlist and the Catalogue (**Reserve this**), or they shift-click a link into the box. One reserve each. The Raid tab lists who has not reserved yet.
 3. The leader clicks **Start raid**, or the first boss pull starts it. Reserves are now closed.
 4. A boss dies. The master looter opens the loot window and clicks **Add from loot** (or drops an item from their bags on the window). The items appear on the **Loot** tab for everyone.
 5. An officer picks an item and clicks **Start**. Raiders who can use it click **I want this**, on the Loot tab or on the [roll card](#the-roll-card) that pops up.
 6. The officer clicks **Call roll** (not during a boss fight). The addon works out who rolls: see [Who can roll](#who-can-roll).
 7. Raiders click **Roll (1-100)**. Rolls show up live, on the Loot tab and the roll card.
-8. The officer clicks **Close roll**, after 15 seconds or more. The highest roll wins. A tie makes only the tied players roll again.
+8. The officer clicks **Close roll**, after the roll timer (15 seconds, or up to 60 if an officer set it with the **Timer** button on the Raid tab). The highest roll wins. A tie makes only the tied players roll again.
 9. The master looter's addon gives the winner the item straight from the loot window. If the window is closed, the item goes on the giver's "still to trade" list, glows green in their bags, and is put in the trade window the next time they trade the winner. History then marks it delivered.
 
 Notes:
@@ -47,7 +47,7 @@ Notes:
 
 - open an item while someone without an item wants it, or give items to players outside the group;
 - unlock, change a spec or change **Who can roll** while a roll is open;
-- close a roll in its first 15 seconds (a tie reroll or regulars-first pass may close once every player in it rolled);
+- close a roll before the roll timer runs out, 15 seconds or more (a tie reroll or regulars-first pass may close once every player in it rolled);
 - give an item by hand, or undo a win, while a roll is open;
 - call a roll during a boss fight;
 - change the spec of a player holding a reserve once reserves close.
@@ -113,7 +113,7 @@ When an item goes up for interest or rolls, a small card pops up, with the main 
 
 - **The border** takes the item's quality colour.
 - **The item:** hover the icon for its tooltip, shift-click it to link it.
-- **The bar** counts down the wait before rolls can be called (15 seconds), then before the roll can close (15 seconds). It is the shortest wait, not a deadline: after it, the officer decides.
+- **The bar** counts down the wait before rolls can be called, then before the roll can close (the roll timer, 15 seconds unless an officer set it longer). It is the shortest wait, not a deadline: after it, the officer decides.
 - **The line under it** says where things stand: how many want the item, how many of those expected have rolled and who is still to roll, or who won and with what.
 - **The list:** everyone who wants the item, rolled or is named to roll, best roll first, with a bar for each roll and a tag for wants and reserves. Past eight players it shows how many more. Players still to roll are dimmed. "won N" shows how many items a player already won this raid. The winner is lit in gold.
 - **I want this** and **Roll** work as on the Loot tab.
@@ -148,6 +148,10 @@ The **Catalogue** tab is a loot browser built from real drops. Search it, shift-
 | `/rlc wishsound` | Sound when an item on your wishlist drops, on or off |
 | `/rlc card` | Show or hide the roll card that pops up when an item goes up (on by default) |
 | `/rlc minimap` | Hide or show the minimap button |
+| `/rlc daylight` | DaylightUI look on or off (only with DaylightUI installed; off takes a /reload) |
+| `/rlc opacity <20-100>` | How see-through the window background is |
+| `/rlc bench <First Surname>` | Officers: put a player who is not in the group on the bench |
+| `/rlc timer <15-60>` | Officers: seconds to say I want this, and then to roll |
 | `/rlc demo` | Fill the window with a made-up raid to look around (nothing is sent or saved) |
 | `/rlc report` | Make a bug report to copy and paste |
 | `/rlc debug` | Debug output in chat on or off |

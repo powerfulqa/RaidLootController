@@ -56,6 +56,7 @@ local LOGS = {
     mlgive = true, -- the master looter gave a session item to someone else
     bench = true, -- marked a player bench for the night (counts as present)
     unbench = true,
+    timer = true, -- set the roll timer (its key field holds the seconds)
 }
 -- Kinds v0.6.1 does not know. They travel as LOG2: v0.6.1 answers a LOG2
 -- of an unknown kind with "newer version" once and never resyncs. A new
@@ -71,11 +72,12 @@ Rules.NEW_LOGS = {
     mlgive = true,
     bench = true,
     unbench = true,
+    timer = true,
 }
 Rules.MAX_LOG = 200
 -- Dropped first when the log is full: an officer can make these by the
 -- hundred, and they must not push out who opened, closed or gave what.
-local CHEAP_LOGS = { lock = true, spec = true, specs = true, officer = true, unofficer = true }
+local CHEAP_LOGS = { lock = true, spec = true, specs = true, officer = true, unofficer = true, timer = true }
 -- Op kinds that act on an item: any other kind with no item is unknown.
 local ITEM_KINDS = {
     ITEM = true,
@@ -93,8 +95,12 @@ local KEEP_LOGS = { award = true, undo = true, close = true, void = true, mlgive
 -- Players per name set (reserves, specs, wants, rolls...): a raid has 40,
 -- so a host cannot grow every client's saved data without end.
 Rules.MAX_NAMES = 200
+-- Defaults; officers can set a longer wait for a raid (S.wait).
 Rules.INTEREST_MIN = 15 -- seconds an item is up before a call can open it to everyone
 Rules.ROLL_MIN = 15 -- seconds a roll stays open before a close, unless every wanter rolled
+-- Officers can set both waits for a raid (S.wait, the "timer" log entry).
+Rules.MAX_BENCH = 40 -- players on the bench at once (names can be typed in)
+Rules.WAIT_LO, Rules.WAIT_HI = 15, 60 -- never under 15: see FAIRNESS_AUDIT O4
 Rules.MAX_ITEMS = 500 -- per raid session; far above any real raid
 Rules.MAX_ID = 2147483647 -- item ids and session keys: rejects "1e999" (inf) and NaN
 
@@ -122,6 +128,14 @@ function Rules.Int(v, lo, hi)
 end
 
 -- ---- small helpers -------------------------------------------------------
+
+-- Seconds of the interest wait and of the roll wait in session S.
+function Rules.InterestWait(S)
+    return S and S.wait or Rules.INTEREST_MIN
+end
+function Rules.RollWait(S)
+    return S and S.wait or Rules.ROLL_MIN
+end
 
 -- Class restriction mask: bit (classID - 1) set means that class may take
 -- part. 0 means every class. Arithmetic rather than bit.band so this file
@@ -151,6 +165,47 @@ function Rules.ValidName(s)
             s:match("^[^%s%-|,%^]+%-[^%s%-|,%^]+$") ~= nil
             or s:match("^[^%s%-|,%^]+ [^%s%-|,%^]+%-[^%s%-|,%^]+$") ~= nil
         )
+end
+
+-- A player's name as an officer typed it ("ann stub", "Ann-Stub", extra
+-- spaces) -> "Ann Stub", or nil. Only first letters are raised; matching a
+-- roster or guild name is case-blind (NS.Canon, Rules.GuildMatch). Forever names are "First Surname": a bare
+-- first name is refused, it could be anyone.
+function Rules.TypedName(s)
+    if type(s) ~= "string" then
+        return nil
+    end
+    s = s:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
+    if not s:find(" ", 1, true) then
+        s = s:gsub("^([^%-]+)%-([^%-]+)$", "%1 %2") -- "First-Surname"
+    end
+    local first, last = s:match("^([^%s%-|,%^]+) ([^%s%-|,%^]+)$")
+    if not first or #s > 48 then
+        return nil
+    end
+    local function cap(w) -- the rest as typed: "McDonald" stays
+        return w:sub(1, 1):upper() .. w:sub(2)
+    end
+    return cap(first) .. " " .. cap(last)
+end
+
+-- The one name in `names` (a set of "First Surname") that starts with what
+-- was typed, any case, or nil when none or several do.
+function Rules.GuildMatch(names, typed)
+    if type(typed) ~= "string" or typed == "" then
+        return nil
+    end
+    typed = typed:lower()
+    local hit
+    for name in pairs(names) do
+        if name:lower():sub(1, #typed) == typed then
+            if hit then
+                return nil
+            end
+            hit = name
+        end
+    end
+    return hit
 end
 
 -- "item:12345:..." (the itemString inside a link). Links themselves never go
@@ -353,6 +408,19 @@ end
 -- (%d-%d)") into a Lua pattern. Positional forms ("%1$s") used by some
 -- languages are flattened; the captures still come out name, roll, low,
 -- high in every shipped locale.
+-- Minutes in a trade-time text as the game words it ("1 hour 47 min",
+-- "12 min", "30 sec"), or nil when it holds no time at all.
+function Rules.TradeMinutes(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+    local h, m, sec = text:match("(%d+) h"), text:match("(%d+) m"), text:match("(%d+) s")
+    if not (h or m or sec) then
+        return nil
+    end
+    return (tonumber(h) or 0) * 60 + (tonumber(m) or 0)
+end
+
 function Rules.FormatPattern(fmt)
     local p = fmt:gsub("%%%d+%$", "%%")
     p = p:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
@@ -506,6 +574,46 @@ function Rules.CanRoll(S, item, name, classID)
     return item.state == "rolling" and item.rolls[name] == nil and Rules.Eligible(S, item, name, classID)
 end
 
+-- Why `name` can't ask for or roll on a live `item`, as one short line for
+-- the player, or nil when they can (or already rolled, or it is not live).
+-- The same checks as Eligible, in the order they bite.
+function Rules.WhyNot(S, item, name, classID)
+    if item.state ~= "interest" and item.state ~= "rolling" then
+        return nil
+    elseif item.rolls[name] or Rules.CanWant(S, item, name, classID) then
+        return nil
+    end
+    if item.restrict and not item.restrict[name] then
+        if item.mode == "reserve" then
+            return "It was reserved. Only the players who reserved it roll."
+        end
+        local dry = next(item.restrict) ~= nil
+        for n in pairs(item.restrict) do
+            dry = dry and S.dry ~= nil and S.dry[n] == true
+        end
+        if dry then
+            -- A tie among regulars looks the same: word it for both.
+            return "Only some players roll this round: regulars first, or a tie roll-off."
+        end
+        return "Only the players who tied roll again."
+    end
+    if not Rules.HasClass(item.classMask, classID) then
+        return "Your class can't use this item."
+    end
+    if item.mode ~= "open" and item.specs then
+        local spec = S.specs[name]
+        if not spec then
+            return "Pick your loot spec on the Raid tab first."
+        elseif not item.specs[spec] then
+            return "It isn't for your loot spec. You can roll if nobody it suits wants it."
+        end
+    end
+    if S.locks[name] then
+        return "You already won an item. You roll again only if nobody without one wants this."
+    end
+    return "You can't roll for this item right now."
+end
+
 -- Set of players who reserved itemID, and how many.
 function Rules.Reservers(S, itemID)
     local set, n = {}, 0
@@ -565,7 +673,8 @@ end
 --   DRY     name                    a regular: rolls first
 --   LOG     time by what name key   an officer action, shown in History
 --   LOG2    the same, for kinds v0.6.1 does not know. A bench / unbench
---           entry also sets S.bench (bench for the night, counts as present)
+--           entry also sets S.bench (bench for the night, counts as present),
+--           a timer entry sets S.wait to its key (seconds, WAIT_LO-WAIT_HI)
 --   DELIV   key time                a won item reached its winner (trade,
 --                                   master loot, or the host won it)
 -- ITEM has a seventh field: the specs that may roll ("" = any).
@@ -651,6 +760,19 @@ function Rules.Apply(S, op)
                 return nil, "bad LOG"
             end
             S.bench[name] = op[4] == "bench" or nil
+        elseif op[4] == "timer" then
+            local secs = Rules.Int(op[6], Rules.WAIT_LO, Rules.WAIT_HI)
+            if not secs then
+                return nil, "bad LOG"
+            end
+            S.wait = secs
+            -- Only the latest timer line is kept: flipping it back and forth
+            -- must not push officer actions out of the log.
+            for i = #(S.log or {}), 1, -1 do
+                if S.log[i].what == "timer" then
+                    table.remove(S.log, i)
+                end
+            end
         end
         S.log = S.log or {}
         -- Full: the oldest entry goes, so the latest officer actions always
@@ -892,7 +1014,7 @@ end
 --                                CLOSE key, OPEN key, SPECS key csv,
 --                                UNDO key, SETSPEC name spec, VOID key,
 --                                AWARD key name, CANCEL key, LOCK name 0|1,
---                                BENCH name 0|1, PHASE live|ended
+--                                BENCH name 0|1, PHASE live|ended, TIMER secs
 -- Host only:                     OFF name 0|1, ROLLSEEN name roll low high
 --
 -- Returns ops, note - or nil, reason. `note` is a short line worth showing
@@ -1198,7 +1320,26 @@ function Rules.Intent(S, who, req, ctx)
         if (S.bench and S.bench[req[2]] == true) == on then
             return {}
         end
+        -- Names can be typed in: cap the bench, or one officer could fill it
+        -- with junk until no real bench gets in.
+        local n = 0
+        for _ in pairs(S.bench or {}) do
+            n = n + 1
+        end
+        if on and n >= Rules.MAX_BENCH then
+            return nil, ("The bench is full (%d players)."):format(Rules.MAX_BENCH)
+        end
         return { logOp(now, who, on and "bench" or "unbench", req[2]) }
+    elseif kind == "TIMER" then
+        local secs = Rules.Int(req[2], Rules.WAIT_LO, Rules.WAIT_HI)
+        if S.phase == "ended" then
+            return nil, "The raid has ended."
+        elseif not secs then
+            return nil, ("The roll timer is %d to %d seconds."):format(Rules.WAIT_LO, Rules.WAIT_HI)
+        elseif secs == Rules.RollWait(S) then
+            return nil, ("The roll timer is already %d seconds."):format(secs)
+        end
+        return { logOp(now, who, "timer", nil, secs) }
     elseif kind == "PHASE" then
         if req[2] ~= "live" and req[2] ~= "ended" then
             return nil, "Bad phase."
@@ -1300,7 +1441,7 @@ function Rules.Intent(S, who, req, ctx)
                 -- Called the moment it went up, nobody has had time to ask:
                 -- that would hand it to everyone, locked players too.
                 local since = ctx.since and ctx.since(item.key)
-                if since and now - since < Rules.INTEREST_MIN then
+                if since and now - since < Rules.InterestWait(S) then
                     return nil, "Give the raid a few seconds to say they want it."
                 end
                 local ops = addItemOps({}, item, "interest", "open", item.classMask)
@@ -1322,7 +1463,7 @@ function Rules.Intent(S, who, req, ctx)
         -- (reservers, regulars, a tie) may close early, once all of them
         -- rolled: anyone in the group may roll on any other.
         local since = ctx.rollingSince and ctx.rollingSince(item.key)
-        if since and now - since < Rules.ROLL_MIN then
+        if since and now - since < Rules.RollWait(S) then
             local early = item.restrict ~= nil and next(item.restrict) ~= nil
             for name in pairs(item.restrict or {}) do
                 if not item.rolls[name] and classOf(name) and Rules.Eligible(S, item, name, classOf(name)) then
@@ -1393,7 +1534,7 @@ function Rules.Intent(S, who, req, ctx)
             end
         end
         local since = ctx.since and ctx.since(item.key)
-        if since and now - since < Rules.INTEREST_MIN then
+        if since and now - since < Rules.InterestWait(S) then
             return nil, "Give the raid a few seconds to say they want it."
         end
         local ops = addItemOps({}, item, st, "open", item.classMask)
@@ -1860,12 +2001,18 @@ function Rules.Snapshot(S)
     end
     -- The log replays the bench. One whose entry a full log dropped is
     -- told again after it.
-    local benched = {}
+    local benched, timer = {}, nil
     for _, e in ipairs(S.log or {}) do
         ops[#ops + 1] = logOp(e.t, e.by, e.what, e.name, e.key)
         if e.what == "bench" or e.what == "unbench" then
             benched[e.name] = e.what == "bench"
+        elseif e.what == "timer" then
+            timer = tonumber(e.key)
         end
+    end
+    -- The timer too, when a full log dropped its last entry.
+    if S.wait and S.wait ~= timer then
+        ops[#ops + 1] = logOp(S.created, S.host, "timer", nil, S.wait)
     end
     for name, on in pairs(benched) do
         if on and not (S.bench and S.bench[name]) then

@@ -7,7 +7,7 @@ local _, NS = ...
 local Rules = NS.Rules
 local Loot = NS.Loot
 
-local W, H = 720, 500
+local W, H = 720, 518 -- 18 px taller than the pages need: the Next box
 local ROW = 22
 
 local STATE_TEXT = {
@@ -143,7 +143,7 @@ local function callState(S, item)
     if item.mode == "reserve" then
         return true, 0
     end
-    local wait = math.max(0, Rules.INTEREST_MIN + 1 - upFor(S, item))
+    local wait = math.max(0, Rules.InterestWait(S) + 1 - upFor(S, item))
     return wait == 0 or item.mode ~= "normal" or anyWanter(S, item), wait
 end
 
@@ -171,7 +171,7 @@ local function closeState(S, item)
             )
     end
     local _, open = upFor(S, item)
-    local wait = math.max(0, Rules.ROLL_MIN + 1 - open)
+    local wait = math.max(0, Rules.RollWait(S) + 1 - open)
     -- Nobody rolled: only a regulars-first roll closes (it opens to everyone).
     local dryOnly = item.mode == "normal" and item.restrict ~= nil and next(item.restrict) ~= nil
     for name in pairs(item.restrict or {}) do
@@ -202,7 +202,7 @@ local function openOK(S, item)
             end
         end
     end
-    return upFor(S, item) >= Rules.INTEREST_MIN + 1
+    return upFor(S, item) >= Rules.InterestWait(S) + 1
 end
 
 -- Whether a roll is open: locks, specs and Who can roll wait until it closes.
@@ -485,8 +485,13 @@ local function List(parent, w, h, cols, withIcon, onClick, headers)
             r.cols[c] = Text(r)
         end
         layout(r)
-        r:SetScript("OnClick", function(self)
-            if onClick then
+        r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        r:SetScript("OnClick", function(self, button)
+            if button == "RightButton" then
+                if list.onRightClick then
+                    list.onRightClick(self.data)
+                end
+            elseif onClick then
                 onClick(self.data)
             end
         end)
@@ -543,7 +548,9 @@ local function saveWindow()
         RaidLootControllerDB.window = { w = f:GetWidth(), h = f:GetHeight(), point = point, rel = rel, x = x, y = y }
     end
 end
+local applyOpacity
 local function restoreWindow()
+    applyOpacity()
     local s = RaidLootControllerDB and RaidLootControllerDB.window
     if type(s) ~= "table" then
         return
@@ -556,6 +563,64 @@ local function restoreWindow()
         f:ClearAllPoints()
         f:SetPoint(s.point, UIParent, s.rel, s.x, s.y)
     end
+end
+
+-- Background opacity, 20-100 (%), kept in the real saved table like the
+-- size. Only the backdrop fades: text and buttons stay readable.
+local OPACITY_MIN = 20
+do
+    local label = Text(f, "GameFontDisableSmall")
+    label:SetPoint("BOTTOMLEFT", 16, 10)
+    label:SetText("Opacity")
+    local slider = CreateFrame("Slider", nil, f, "UISliderTemplate")
+    slider:SetSize(100, 17)
+    slider:SetPoint("LEFT", label, "RIGHT", 8, 0)
+    slider:SetMinMaxValues(OPACITY_MIN, 100)
+    slider:SetValueStep(5)
+    slider:SetObeyStepOnDrag(true)
+    -- A track of our own: a UI skin strips the template's, leaving the knob alone.
+    local track = slider:CreateTexture(nil, "BACKGROUND")
+    track:SetColorTexture(0.5, 0.5, 0.5, 0.5)
+    track:SetHeight(3)
+    track:SetPoint("LEFT", 4, 0)
+    track:SetPoint("RIGHT", -4, 0)
+    local value = Text(f, "GameFontDisableSmall")
+    value:SetPoint("LEFT", slider, "RIGHT", 8, 0)
+    local function opacity()
+        local v = tonumber(RaidLootControllerDB and RaidLootControllerDB.opacity)
+        return v and math.max(OPACITY_MIN, math.min(100, math.floor(v))) or 100
+    end
+    applyOpacity = function()
+        local v = opacity()
+        -- A skin addon hides the template art and draws its own background:
+        -- DaylightUI's window shell (a frame inside ours, its fill `bg`).
+        local dui = rawget(_G, "DaylightUI")
+        local Style = type(dui) == "table" and dui.Style
+        local shell = Style and Style.GetShell and Style.GetShell(f)
+        for _, tex in pairs({ f.Bg, f.TopTileStreaks, f.Inset and f.Inset.Bg or nil, shell and shell.bg or nil }) do
+            tex:SetAlpha(v / 100)
+        end
+        slider:SetValue(v)
+        value:SetText(v .. "%")
+    end
+    function NS.SetOpacity(v)
+        if RaidLootControllerDB then
+            RaidLootControllerDB.opacity = v
+        end
+        applyOpacity()
+    end
+    slider:SetScript("OnValueChanged", function(_, v, userInput)
+        if userInput then
+            NS.SetOpacity(v)
+        end
+    end)
+    slider:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Opacity: " .. opacity() .. "%")
+        GameTooltip:AddLine("How see-through the window background is.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    slider:SetScript("OnLeave", GameTooltip_Hide)
 end
 
 local pages, tabs = {}, {}
@@ -605,7 +670,7 @@ end
 
 local function page(key)
     local p = CreateFrame("Frame", nil, f)
-    p:SetPoint("TOPLEFT", 12, -72) -- under the Next line; input boxes draw a few px above their frame
+    p:SetPoint("TOPLEFT", 12, -90) -- under the Next box; input boxes draw a few px above their frame
     p:SetPoint("BOTTOMRIGHT", -12, 30)
     p:Hide()
     pages[key] = p
@@ -657,10 +722,24 @@ for i, def in ipairs(TABS) do
     tabs[def[1]] = b
 end
 
--- The one next step for this player, in plain words, under the tabs.
-local nextText = Text(f, "GameFontNormalSmall")
-nextText:SetPoint("TOPLEFT", 16, -55)
-nextText:SetPoint("TOPRIGHT", -16, -55)
+-- The one next step for this player, in plain words, under the tabs. With
+-- no step, a grey tip for the tab that is open (TAB_TIPS, below myStep).
+-- In a box of its own at the top of the dark inset, which starts right
+-- under the tabs (the template starts it lower, where the line would sit
+-- on its edge).
+f.Inset:ClearAllPoints()
+f.Inset:SetPoint("TOPLEFT", 4, -56)
+f.Inset:SetPoint("BOTTOMRIGHT", -6, 26)
+local nextBox = CreateFrame("Frame", nil, f, "BackdropTemplate")
+nextBox:SetPoint("TOPLEFT", 12, -60)
+nextBox:SetPoint("TOPRIGHT", -14, -60)
+nextBox:SetHeight(24)
+nextBox:SetBackdrop(BACKDROP)
+nextBox:SetBackdropColor(0, 0, 0, 0.6)
+nextBox:SetBackdropBorderColor(0.4, 0.35, 0.25, 1)
+local nextText = Text(nextBox, "GameFontNormal")
+nextText:SetPoint("LEFT", 8, 0)
+nextText:SetPoint("RIGHT", -8, 0)
 NS.ShowPage = function(key)
     current = key
     NS.Show()
@@ -689,6 +768,68 @@ local UI = {
     refresh = {},
 }
 NS.UI = UI
+
+-- Why can't I?, clicked again and again for the same answer on the same
+-- item: from the third time, a joke instead (the real reason stays in the
+-- button's tooltip). Shared by the Loot tab and the roll card.
+local WHY_JOKES = {
+    "Still no. Clicking harder does not change the rules.",
+    "The rules have not changed in the last few seconds. We checked.",
+    "Rolls above 80 are reserved for other people today.",
+    "Have you tried turning it off and on again?",
+    "Computer says no.",
+    "Your persistence is noted. Your roll is not.",
+    "This button has feelings, you know.",
+    "The loot council (one addon, no feelings) has spoken.",
+}
+local CLASS_JOKES = {
+    HUNTER = "Because you are a hunter.",
+    ROGUE = "Sneaking up on the item won't work either.",
+    WARLOCK = "No. And your imp can't roll for you.",
+    MAGE = "You can conjure water. Not loot.",
+    PALADIN = "Bubble-hearthing with the item is not allowed.",
+    PRIEST = "Praying for a different answer won't help.",
+    DRUID = "Shapeshifting won't change your loot spec.",
+    WARRIOR = "Hitting the button harder won't help.",
+    SHAMAN = "The spirits say no.",
+}
+local whyAsked = { key = nil, why = nil, n = 0 }
+function UI.AskWhy(key, why)
+    if not why then
+        return
+    end
+    if whyAsked.key == key and whyAsked.why == why then
+        whyAsked.n = whyAsked.n + 1
+    else
+        whyAsked.key, whyAsked.why, whyAsked.n = key, why, 1
+    end
+    if whyAsked.n < 3 then
+        NS.Notice(why)
+        return
+    end
+    local _, token = UnitClass("player")
+    local joke = CLASS_JOKES[token]
+    if not joke or math.random(2) == 1 then
+        joke = WHY_JOKES[math.random(#WHY_JOKES)]
+    end
+    NS.Notice(joke .. " (Hover the button for the real reason.)", "joke")
+end
+
+-- The Why can't I? button (Loot tab and roll card). Set .why and .whyKey.
+function UI.WhyButton(parent)
+    local b = Button(parent, "Why can't I?", 110, function(self)
+        UI.AskWhy(self.whyKey, self.why)
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Why can't I?")
+        GameTooltip:AddLine(self.why or "", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    return b
+end
+UI.nextBox = nextBox -- RLC_Daylight.lua leaves its border to us
 
 -- Called on GET_ITEM_INFO_RECEIVED. True when a page was waiting for that
 -- item (UI.itemArrived, set by the Catalogue for its search). Lists that skip
@@ -785,6 +926,9 @@ local rollBtn = Button(rp, "Roll (1-100)", 110, function()
     RandomRoll(1, 100)
 end)
 rollBtn:SetPoint("LEFT", wantBtn, "RIGHT", 6, 0)
+-- In I want this's place when you can't: the one rule stopping you.
+local whyBtn = UI.WhyButton(rp)
+whyBtn:SetPoint("TOPLEFT", wantBtn, "TOPLEFT")
 AddGlow(wantBtn)
 AddGlow(rollBtn)
 
@@ -904,7 +1048,12 @@ local function refreshLoot(S)
             r.data = item
             r.icon:SetTexture(NS.IconOf(item.itemString))
             r.cols[1]:SetText(NS.LinkOf(item.itemString))
-            r.cols[2]:SetText(item.state == "done" and NS.ColorName(item.winner) or STATE_TEXT[item.state])
+            -- "Open" here: the full "Open for interest" does not fit the narrow column.
+            r.cols[2]:SetText(
+                item.state == "done" and NS.ColorName(item.winner, true)
+                    or item.state == "interest" and "|cffffd100Open|r"
+                    or STATE_TEXT[item.state]
+            )
             if not r.SetGlow then
                 AddGlow(r)
             end
@@ -986,6 +1135,8 @@ local function refreshLoot(S)
     wantBtn:SetEnabled(wanted or not needSpec(S, item, me))
     rollBtn:SetShown(item.state == "rolling")
     rollBtn:SetEnabled(canRoll)
+    whyBtn.why, whyBtn.whyKey = Rules.WhyNot(S, item, me, myClass), item.key
+    whyBtn:SetShown(whyBtn.why ~= nil and not wantBtn:IsShown())
 
     -- Everyone who wants it, rolled, or may roll (reserve or tie), highest
     -- roll first.
@@ -1053,7 +1204,7 @@ local function refreshLoot(S)
     later(callWait)
     later(closeWait)
     if live then
-        later(Rules.INTEREST_MIN + 1 - upFor(S, item))
+        later(Rules.InterestWait(S) + 1 - upFor(S, item))
     end
     startBtn:SetEnabled(item.state == "pending" and not busy)
     callBtn:SetEnabled(callOK)
@@ -1073,7 +1224,7 @@ end
 -- is a heading. radio: one choice, closes after the pick. Otherwise ticks
 -- stay open, and buttons without `checked` close it.
 
-local FLY_W, FLY_H = 140, 18
+local FLY_W, FLY_H = 170, 18
 local flyout = CreateFrame("Frame", "RaidLootControllerFlyout", UIParent, "BackdropTemplate")
 flyout:SetFrameStrata("DIALOG") -- above the window (HIGH)
 flyout:SetToplevel(true)
@@ -1257,7 +1408,7 @@ local function showPlayerSpecMenu(owner, name)
     local me = NS.Me()
     local token = name == me and select(2, UnitClass("player")) or Rules.CLASS_TOKEN[NS.ClassOf(name) or 0]
     if not token then
-        NS.Print("Can't tell that player's class.")
+        NS.Notice("Can't tell that player's class.")
         return
     end
     local entries = { { text = NS.Short(name) .. " - spec" } }
@@ -1324,7 +1475,7 @@ beginBtn:SetPoint("LEFT", newBtn, "RIGHT", 6, 0)
 local endBtn = Button(rpg, "End raid", 90, function()
     NS.Act("PHASE", "ended")
 end)
-endBtn:SetPoint("LEFT", beginBtn, "RIGHT", 6, 0)
+endBtn:SetPoint("LEFT", newBtn, "RIGHT", 6, 0) -- Start raid's place: never both
 AddGlow(newBtn)
 AddGlow(beginBtn)
 local syncBtn = Button(rpg, "Resync", 80, function()
@@ -1346,7 +1497,7 @@ raidHelp:SetWordWrap(true)
 local resLabel = Text(rpg, "GameFontNormal")
 resLabel:SetPoint("TOPLEFT", 0, -62)
 resLabel:SetWidth(400)
-local resBox = InputBox(rpg, 220, "Shift-click an item, or type its ID")
+local resBox = InputBox(rpg, 180, "Shift-click an item or ID")
 resBox:SetPoint("TOPLEFT", 8, -84)
 local function doReserve()
     local text = resBox:GetText() or ""
@@ -1356,16 +1507,44 @@ local function doReserve()
         resBox:SetText("")
         resBox:ClearFocus()
     else
-        NS.Print("Shift-click an item into the box, or type its item ID.")
+        NS.Notice("Shift-click an item into the box, or type its item ID.")
     end
 end
 resBox:SetScript("OnEnterPressed", doReserve)
 local resBtn = Button(rpg, "Reserve", 80, doReserve)
 resBtn:SetPoint("LEFT", resBox, "RIGHT", 6, 0)
+-- Most items to reserve are not in your bags to shift-click: offer the
+-- wishlist, and the Catalogue to browse.
+local pickBtn = Button(rpg, "Pick...", 64, function(self)
+    local entries = {}
+    for id in pairs(NS.Wish()) do
+        if type(id) == "number" then
+            entries[#entries + 1] = {
+                text = NS.LinkOf("item:" .. id),
+                sort = itemKey("item:" .. id),
+                onClick = function()
+                    NS.Act("RES", id)
+                end,
+            }
+        end
+    end
+    table.sort(entries, function(a, b)
+        return a.sort < b.sort
+    end)
+    table.insert(entries, 1, { text = #entries > 0 and "From your wishlist:" or "Your wishlist is empty." })
+    entries[#entries + 1] = {
+        text = "Browse the Catalogue...",
+        onClick = function()
+            showPage("catalog")
+        end,
+    }
+    showFlyout(self, entries, true)
+end)
+pickBtn:SetPoint("LEFT", resBtn, "RIGHT", 4, 0)
 local unresBtn = Button(rpg, "Clear", 60, function()
     NS.Act("RES", 0)
 end)
-unresBtn:SetPoint("LEFT", resBtn, "RIGHT", 4, 0)
+unresBtn:SetPoint("LEFT", pickBtn, "RIGHT", 4, 0)
 -- A soft glow on the reserve box: reserving is a choice, not a must.
 local resGlow = CreateFrame("Frame", nil, rpg)
 resGlow:SetPoint("TOPLEFT", resBox, "TOPLEFT", -6, 2)
@@ -1409,16 +1588,20 @@ confirmSpecBtn:SetPoint("LEFT", mySpecBtn, "RIGHT", 6, 0)
 AddGlow(mySpecBtn)
 AddGlow(confirmSpecBtn)
 
--- Who rolls first tonight, and who is on the bench.
+-- Who rolls first tonight and who is on the bench (or, while reserving,
+-- who has no reserve yet), one wrapped line each. The list sits below.
 local firstText = Text(rpg)
 firstText:SetPoint("TOPLEFT", 0, -112)
 firstText:SetPoint("TOPRIGHT", 0, -112)
+firstText:SetWordWrap(true)
+firstText:SetMaxLines(6)
+firstText:SetSpacing(5) -- the Bench and Regulars lines read as two blocks
 
 local players = List(rpg, 690, 205, { 110, 90, 150, 50, 120, 70 }, false, function(name)
     raidSel = name
     NS.Refresh()
 end, { "Player", "Spec", "Reserve", "Won", "Status", "Role" })
-players.frame:SetPoint("TOPLEFT", 4, -142)
+players.frame:SetPoint("TOPLEFT", firstText, "BOTTOMLEFT", 4, -26)
 players.frame:SetPoint("BOTTOMLEFT", rpg, "BOTTOMLEFT", 4, 62)
 players.frame:SetPoint("BOTTOMRIGHT", rpg, "BOTTOMRIGHT", -26, 62)
 players.onEnter = function(row, name)
@@ -1426,10 +1609,11 @@ players.onEnter = function(row, name)
     local id = S and S.reserves[name]
     if id then
         ItemTooltip(row, "item:" .. id)
+        GameTooltip:AddLine(" ")
     else
         GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(NS.ColorName(name))
     end
+    GameTooltip:AddLine(NS.ColorName(name)) -- the full name: the list shows first names
     local v = name == NS.Me() and NS.VERSION or NS.versions[name]
     GameTooltip:AddLine("Addon: " .. (v or "not heard from yet"), 0.6, 0.6, 0.6)
     GameTooltip:Show()
@@ -1441,7 +1625,7 @@ local lockBtn = Button(rpg, "Unlock", 100, function()
         NS.Act("LOCK", raidSel, S.locks[raidSel] and 0 or 1)
     end
 end)
-lockBtn:SetPoint("BOTTOMLEFT", 0, 28)
+lockBtn:SetPoint("BOTTOMLEFT", 96, 28) -- after Bench...
 local offBtn = Button(rpg, "Make officer", 110, function()
     local S = NS.S()
     if raidSel and S then
@@ -1493,9 +1677,17 @@ local function showBenchMenu(owner)
         end
     end
     table.sort(names)
-    local entries = { { text = "Bench tonight" } }
+    local entries = {
+        { text = "Bench tonight" },
+        {
+            text = "|cff66ccffAdd by name...|r",
+            onClick = function()
+                StaticPopup_Show("RAIDLOOTCONTROLLER_BENCH")
+            end,
+        },
+    }
     if #names == 0 then
-        entries[2] = { text = "|cff999999Nobody from recent raids is missing.|r" }
+        entries[3] = { text = "|cff999999Nobody from recent raids is missing.|r" }
     end
     for i = 1, math.min(#names, BENCH_MAX) do
         local name = names[i]
@@ -1514,10 +1706,76 @@ local function showBenchMenu(owner)
     end
     showFlyout(owner, entries)
 end
+-- Add by name...: anyone, even a player who never raided with us.
+StaticPopupDialogs.RAIDLOOTCONTROLLER_BENCH = {
+    text = "Bench which player? Type their full name (First Surname). Guild members fill in as you type.",
+    button1 = OKAY,
+    button2 = CANCEL,
+    hasEditBox = 1,
+    maxLetters = 48,
+    OnShow = function(dialog)
+        local box = dialog:GetEditBox()
+        box.rlcTyped = 0
+        box:SetText("")
+        box:SetFocus()
+        if IsInGuild() then
+            C_GuildInfo.GuildRoster() -- ask the server for a fresh roster
+        end
+        NS.GuildClasses(true)
+    end,
+    -- Fills in the rest of a guild member's name, highlighted, while the
+    -- player adds letters (not while they delete: rlcTyped is what they typed).
+    EditBoxOnTextChanged = function(box)
+        if box.rlcFilling then
+            return
+        end
+        local text = box:GetText() or ""
+        local grew = #text > (box.rlcTyped or 0)
+        box.rlcTyped = #text
+        if not grew or #text < 2 then
+            return
+        end
+        local hit = Rules.GuildMatch(NS.GuildClasses(), text)
+        if hit and #hit > #text then
+            box.rlcFilling = true
+            box:SetText(hit)
+            box:HighlightText(#text, #hit)
+            box.rlcFilling = false
+        end
+    end,
+    OnAccept = function(dialog)
+        NS.BenchByName(dialog:GetEditBox():GetText())
+    end,
+    EditBoxOnEnterPressed = function(editBox)
+        editBox:GetParent():GetButton1():Click()
+    end,
+    EditBoxOnEscapePressed = StaticPopup_StandardEditBoxOnEscapePressed,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+}
 local benchBtn = Button(rpg, "Bench...", 90, function(self)
     showBenchMenu(self)
 end)
-benchBtn:SetPoint("LEFT", setSpecBtn, "RIGHT", 6, 0)
+benchBtn:SetPoint("BOTTOMLEFT", 0, 28)
+-- Until a player is picked, one hint instead of three greyed-out buttons.
+local pickHint = Text(rpg, "GameFontDisableSmall")
+pickHint:SetPoint("LEFT", benchBtn, "RIGHT", 10, 0)
+pickHint:SetText("Pick a player in the list to lock, make officer or set their spec.")
+-- Officers: how long the raid gets to say they want an item, and to roll.
+local TIMER_STEPS = { 15, 20, 30, 45, 60 }
+local timerBtn = Button(rpg, "Timer: 15s", 84, function()
+    local now = Rules.RollWait(NS.S())
+    local nextSecs = TIMER_STEPS[1]
+    for _, secs in ipairs(TIMER_STEPS) do
+        if secs > now then
+            nextSecs = secs
+            break
+        end
+    end
+    NS.Act("TIMER", nextSecs)
+end)
+timerBtn:SetPoint("RIGHT", announceBtn, "LEFT", -6, 0) -- with the other raid settings
 local owedText = Text(rpg)
 owedText:SetPoint("BOTTOMLEFT", 0, 4)
 owedText:SetWidth(600)
@@ -1536,12 +1794,14 @@ Tip(syncBtn, "Ask the host for the raid again, if your window looks out of date.
 Tip(announceBtn, "Announce items, rolls and winners in raid chat.")
 Tip(resBtn, "Reserve the item in the box.")
 Tip(unresBtn, "Take your reserve back.")
+Tip(pickBtn, "Reserve an item from your wishlist, or find one in the Catalogue (Reserve this).")
 Tip(mySpecBtn, "Pick the spec you want loot for.")
 Tip(confirmSpecBtn, "Confirm the spec read from your talents as your loot spec.")
 Tip(lockBtn, "A player who won an item is locked out of normal rolls. This sets or lifts that for the picked player.")
 Tip(offBtn, "Let the picked player run loot with you, or take that back.")
 Tip(setSpecBtn, "Set the picked player's loot spec for them.")
 Tip(benchBtn, "Mark players as on the bench. They count as there for attendance.")
+Tip(timerBtn, "Seconds the raid gets to say I want this, and then to roll. Click for the next step (15 to 60).")
 Tip(owedClearBtn, "Empty the list of items still to trade.")
 rpg:SetScript("OnSizeChanged", function(_, width)
     owedText:SetWidth(width - 70)
@@ -1559,14 +1819,10 @@ local function refreshRaid(S)
     if not S then
         raidHelp:SetText("No raid session. The raid leader or an assistant starts one with New raid.")
     elseif S.phase == "reserve" then
-        raidHelp:SetText(
-            "Reserve one item before the raid starts. If nobody else reserves it, it is yours when it drops. "
-                .. "If several players reserve it, only they roll."
-        )
+        raidHelp:SetText("Reserve one item. Only you reserved it: it is yours. Several did: only they roll.")
     else
         raidHelp:SetText(
-            "Everyone gets one item before anyone gets two. After you win an item you can only roll "
-                .. "when nobody without an item wants it, or an officer unlocks you."
+            "One item each before anyone gets two. After a win, you roll only if nobody without one wants it."
         )
     end
 
@@ -1579,9 +1835,32 @@ local function refreshRaid(S)
     resBox:SetShown(reserving)
     resBtn:SetShown(reserving)
     resBtn:SetEnabled(resOpen)
+    pickBtn:SetShown(reserving)
+    pickBtn:SetEnabled(resOpen)
     unresBtn:SetShown(reserving and mine ~= nil)
     unresBtn:SetEnabled(resOpen)
 
+    -- First names only, unless two players here share one: surnames make
+    -- every line twice as long. Hovering a row shows the full name.
+    local firstCount = {}
+    do
+        local all = {}
+        for name in pairs(NS.roster) do
+            all[name] = true
+        end
+        for _, set in ipairs(S and { S.reserves, S.locks, S.bench or {}, S.dry or {} } or {}) do
+            for name in pairs(set) do
+                all[name] = true
+            end
+        end
+        for name in pairs(all) do
+            local fn = NS.Short(name):match("^(%S+)")
+            firstCount[fn] = (firstCount[fn] or 0) + 1
+        end
+    end
+    local function nameOf(name)
+        return NS.ColorName(name, firstCount[NS.Short(name):match("^(%S+)")] == 1)
+    end
     local function colored(set)
         local out = {}
         for name in pairs(set or {}) do
@@ -1589,20 +1868,31 @@ local function refreshRaid(S)
         end
         table.sort(out)
         for i, name in ipairs(out) do
-            out[i] = NS.ColorName(name)
+            out[i] = nameOf(name)
         end
         return out
     end
     local first, bench = colored(S and S.dry), colored(S and S.bench)
-    local firstLine = ""
-    if S and S.phase ~= "reserve" then
-        firstLine = "Regulars roll first tonight: "
-            .. (#first > 0 and table.concat(first, ", ") or "|cff999999nobody yet (not enough past raids)|r")
-    end
+    local lines = {}
     if #bench > 0 then
-        firstLine = "Bench: " .. table.concat(bench, ", ") .. (firstLine ~= "" and ".  " or "") .. firstLine
+        lines[#lines + 1] = "|cff66ccffBench:|r " .. table.concat(bench, ", ")
     end
-    firstText:SetText(firstLine)
+    if S and S.phase ~= "reserve" then
+        lines[#lines + 1] = "|cffffd100Regulars roll first tonight:|r "
+            .. (#first > 0 and table.concat(first, ", ") or "|cff999999nobody yet (not enough past raids)|r")
+    elseif S then
+        -- Reserving: who in the group has not reserved yet.
+        local none = {}
+        for name in pairs(NS.roster) do
+            if not S.reserves[name] then
+                none[name] = true
+            end
+        end
+        local missing = colored(none)
+        lines[#lines + 1] = #missing > 0 and ("|cffffd100No reserve yet:|r " .. table.concat(missing, ", "))
+            or "|cff66ff66Everyone in the group has a reserve.|r"
+    end
+    firstText:SetText(table.concat(lines, "\n"))
 
     -- Everyone in the group plus anyone the session knows about.
     local names, seen = {}, {}
@@ -1656,8 +1946,8 @@ local function refreshRaid(S)
     players:Set(#names, function(r, i)
         local name = names[i]
         r.data = name
-        local away = (S and S.bench and S.bench[name]) and " |cff66ccff(bench)|r" or " |cff999999(left)|r"
-        r.cols[1]:SetText(NS.ColorName(name) .. (NS.roster[name] and "" or away))
+        -- Bench or gone: said in Status, where it has room (not after the name).
+        r.cols[1]:SetText(nameOf(name))
         local res = S and S.reserves[name]
         local spec = S and S.specs[name]
         r.cols[2]:SetText(spec and specName(spec) or "|cff999999-|r")
@@ -1665,7 +1955,13 @@ local function refreshRaid(S)
         r.cols[4]:SetText(won[name] and (won[name] .. " won") or "")
         local status = ""
         if S then
-            status = S.locks[name] and "|cffff8800Has an item|r" or "|cff00ff00Can roll|r"
+            if NS.roster[name] then
+                status = S.locks[name] and "|cffff8800Has an item|r" or "|cff00ff00Can roll|r"
+            elseif S.bench and S.bench[name] then
+                status = "|cff66ccffOn the bench|r" .. (S.locks[name] and ", |cffff8800has an item|r" or "")
+            else
+                status = "|cff999999Not in the group|r" .. (S.locks[name] and ", |cffff8800has an item|r" or "")
+            end
             if S.dry and S.dry[name] then
                 status = status .. ", |cff66ff66regular|r"
             end
@@ -1680,15 +1976,19 @@ local function refreshRaid(S)
 
     -- Locks and specs wait until an open roll is closed (the host refuses).
     local rolling = rollOpen(S)
-    lockBtn:SetShown(officer)
-    lockBtn:SetEnabled(raidSel ~= nil and not rolling)
+    local rowPicked = officer and raidSel ~= nil
+    lockBtn:SetShown(rowPicked)
+    lockBtn:SetEnabled(not rolling)
+    pickHint:SetShown(officer and raidSel == nil)
     benchBtn:SetShown(officer and S.phase ~= "ended")
+    timerBtn:SetShown(officer and S.phase ~= "ended")
+    timerBtn:SetText(("Timer: %ds"):format(Rules.RollWait(S)))
     lockBtn:SetText((S and raidSel and S.locks[raidSel]) and "Unlock" or "Lock")
-    offBtn:SetShown(NS.IsHost())
-    offBtn:SetEnabled(raidSel ~= nil and raidSel ~= me)
+    offBtn:SetShown(rowPicked and NS.IsHost())
+    offBtn:SetEnabled(raidSel ~= me)
     offBtn:SetText((S and raidSel and S.officers[raidSel]) and "Remove officer" or "Make officer")
-    setSpecBtn:SetShown(officer)
-    setSpecBtn:SetEnabled(raidSel ~= nil and not rolling)
+    setSpecBtn:SetShown(rowPicked)
+    setSpecBtn:SetEnabled(not rolling)
 
     -- Own spec: what we would report, and what the raid has on record.
     local mySpec, picked = NS.Specs.Mine()
@@ -1719,6 +2019,8 @@ local function refreshRaid(S)
     owedText:SetShown(#parts > 0)
     owedClearBtn:SetShown(#parts > 0)
     announceBtn:SetShown(NS.IsHost())
+    -- Next to Announce, or to Resync for an officer who is not the host.
+    timerBtn:SetPoint("RIGHT", NS.IsHost() and announceBtn or syncBtn, "LEFT", -6, 0)
     announceBtn:SetText(NS.DB.announce and "Announce: on" or "Announce: off")
     owedText:SetText("Still to trade: " .. table.concat(parts, ", "))
 
@@ -1726,7 +2028,8 @@ local function refreshRaid(S)
     -- officer buttons and nothing owed gets the whole height.
     local owed = #parts > 0
     local btnY = owed and 40 or 0
-    lockBtn:SetPoint("BOTTOMLEFT", 0, btnY)
+    benchBtn:SetPoint("BOTTOMLEFT", 0, btnY)
+    lockBtn:SetPoint("BOTTOMLEFT", benchBtn:IsShown() and 96 or 0, btnY)
     local top = officer and (btnY + 22) or owed and 22 or nil
     local listY = top and (top + 12) or 6
     players.frame:SetPoint("BOTTOMLEFT", rpg, "BOTTOMLEFT", 4, listY)
@@ -1847,11 +2150,73 @@ local function myStep(S)
                 id = "reserve",
                 tab = "raid",
                 soft = true,
-                text = "Next: reserve the one item you want most, if you like (optional).",
+                text = "Next (optional): reserve the one item you want most. Pick... lists your wishlist.",
             }
         end
     end
 end
+
+-- A notice (NS.Notice) takes the Next box for NOTICE_FOR seconds.
+local NOTICE_FOR = 8
+local notice -- { text, info, untilT }
+function NS.Notice(text, info)
+    if not f:IsShown() then
+        NS.Print(text)
+        return
+    end
+    notice = { text = text, info = info, untilT = GetTime() + NOTICE_FOR }
+    if not info then
+        PlaySound(SOUNDKIT.IG_QUEST_LOG_ABANDON_QUEST) -- a warning: the click's own sound is not enough
+    end
+    NS.Refresh()
+    C_Timer.After(NOTICE_FOR + 0.1, NS.Refresh)
+end
+
+local TAB_NAME = {
+    raid = "Raid",
+    loot = "Loot",
+    history = "History",
+    stats = "Stats",
+    catalog = "Catalogue",
+    versions = "Versions",
+    commands = "Commands",
+    help = "Help",
+}
+-- What this tab is for, when nothing waits on the player. S may be nil.
+local TAB_TIPS = {
+    raid = function(S)
+        if not S or S.phase == "ended" then
+            return "No raid running. The raid leader starts one here with New raid."
+        elseif S.phase == "reserve" then
+            return "Reserves are open. When the raid starts, loot shows on the Loot tab."
+        end
+        return "The raid is on. When a boss dies, its loot shows on the Loot tab."
+    end,
+    loot = function(S)
+        if S and S.phase == "live" then
+            return "Waiting for the next boss. Its items show up here, and you will be told when to click."
+        end
+        return "Items from each boss show here during a raid. Pick one to see who it suits."
+    end,
+    history = function()
+        return "Pick a raid on the left to see who won what. Copy as text gives it for Discord."
+    end,
+    stats = function()
+        return "Who came to how many raids, and how many items each player won."
+    end,
+    catalog = function()
+        return "Turn on My spec to see items for you, then Wish the ones you want."
+    end,
+    versions = function()
+        return "Who has the addon. Whisper link sends the download to group members without it."
+    end,
+    commands = function()
+        return "Every command. Run does it now, How shows what to type."
+    end,
+    help = function()
+        return "Search, or open a section. The two guides at the top walk through a raid night."
+    end,
+}
 
 -- Steps -> the button that glows when its tab is shown.
 local STEP_BUTTON = {
@@ -1914,6 +2279,7 @@ local function refreshNow()
         glowOnly(nil)
         return
     end
+    applyOpacity() -- again on every redraw: a skin addon may dress the window after it opened
     -- The step's button, or its item's row when another item is selected,
     -- or its tab when another tab is shown.
     local target
@@ -1926,7 +2292,29 @@ local function refreshNow()
         target = STEP_BUTTON[step.id]
     end
     glowOnly(target)
-    nextText:SetText(step and step.text or "")
+    if notice and GetTime() >= notice.untilT then
+        notice = nil
+    end
+    if notice then
+        local color = notice.info == "joke" and "|cffff3333" or notice.info and "|cffffffff" or "|cffff8800"
+        nextText:SetText(color .. notice.text .. "|r")
+        if notice.info == "joke" then
+            nextBox:SetBackdropBorderColor(1, 0.2, 0.2, 1)
+        elseif notice.info then
+            nextBox:SetBackdropBorderColor(0.4, 0.35, 0.25, 1)
+        else
+            nextBox:SetBackdropBorderColor(1, 0.3, 0.1, 1)
+        end
+    elseif step then
+        local where = step.tab ~= current and TAB_NAME[step.tab]
+        -- Gold in the text itself: a UI skin recolours the font, not escapes.
+        nextText:SetText("|cffffd100" .. step.text .. "|r" .. (where and ("  |cffffffff(" .. where .. " tab)|r") or ""))
+        nextBox:SetBackdropBorderColor(1, 0.82, 0, 0.9) -- a gold edge while something waits on you
+    else
+        local tip = TAB_TIPS[current]
+        nextText:SetText(tip and ("|cffaaaaaa" .. tip(S) .. "|r") or "")
+        nextBox:SetBackdropBorderColor(0.4, 0.35, 0.25, 1)
+    end
     -- The session's status lives in the title, so the tab row has room.
     if S then
         f:SetTitle("Raid Loot Controller - " .. (S.title or "") .. " - " .. (PHASE_TEXT[S.phase] or ""))

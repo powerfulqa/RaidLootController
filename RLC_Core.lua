@@ -21,6 +21,14 @@ local HISTORY_MAX = 100
 -- ---- chat output -----------------------------------------------------------
 
 NS.Print = NS.Kit.Printer("RaidLoot", "ff8800")
+-- A line for this player about something they just did (a refusal, a
+-- click's result). RLC_UI.lua shows it in the window's Next box while the
+-- window is open; until then, and with the window shut, it goes to chat.
+-- info: true for a plain result rather than a warning, "joke" for a
+-- Why can't I? joke (red, no sound).
+function NS.Notice(text, info) -- luacheck: ignore 212
+    NS.Print(text)
+end
 
 -- Whether every value given can be read (secret values): see RLC_Kit.lua.
 NS.CanRead = NS.Kit.CanRead
@@ -213,10 +221,13 @@ function NS.BugReport()
     add("Roster: %d known, %d not readable right now", known, stale)
     add("Demo: %s, debug: %s", tostring(NS.Demo and NS.Demo.active or false), tostring(NS.debug or false))
     add(
-        "Settings: min quality %s, announce %s, tooltip lines %s",
+        "Settings: min quality %s, announce %s, tooltip lines %s, DaylightUI %s, look %s, opacity %s",
         tostring(NS.DB.minQuality),
         tostring(NS.DB.announce),
-        tostring(NS.DB.tooltip ~= false)
+        tostring(NS.DB.tooltip ~= false),
+        C_AddOns.IsAddOnLoaded("DaylightUI") and "loaded" or "not loaded",
+        tostring(RaidLootControllerDB.daylightLook ~= false),
+        tostring(RaidLootControllerDB.opacity or 100)
     )
     -- A tab missing here is a file that failed to load.
     local tabs = {}
@@ -226,6 +237,7 @@ function NS.BugReport()
     table.sort(tabs)
     add("Tabs loaded: %s", table.concat(tabs, ", "))
     add("Net: %s", NS.Net.Status())
+    add("Dropped messages: %s", NS.Net.Dropped())
     add("Chat lockdown: %s", tostring(C_ChatInfo.InChatMessagingLockdown()))
     if S then
         local n, officers = 0, 0
@@ -422,7 +434,8 @@ end
 local function addAliases(canon, first)
     local display = canon:match("^(.+)%-[^%-]+$") or canon
     local r = canon:match("%-([^%-]+)$") or ""
-    for _, k in ipairs({ canon:lower(), display:lower() }) do
+    -- "First-Surname": some clients put a hyphen where the space is.
+    for _, k in ipairs({ canon:lower(), display:lower(), (display:gsub(" ", "-")):lower() }) do
         addAlias(aliases, k, canon)
         addAlias(fullAliases, k, canon)
     end
@@ -1066,7 +1079,7 @@ function NS.HandleRequest(who, req, quiet)
         end
         if note and to and not quiet then
             if to == NS.Me() then
-                NS.Print(note)
+                NS.Notice(note)
             elseif GetTime() - (lastErrTo[to] or -60) >= 5 then
                 -- At most one error line per player per 5 s: a spammed
                 -- /roll must not flood the raid's addon channel.
@@ -1088,7 +1101,7 @@ end
 function NS.Act(...)
     local req = { ... }
     if not NS.S() then
-        NS.Print("No raid session. The raid leader or an assistant starts one from the Raid tab.")
+        NS.Notice("No raid session. The raid leader or an assistant starts one from the Raid tab.")
         return
     end
     if NS.IsHost() then
@@ -1099,10 +1112,71 @@ function NS.Act(...)
     end
 end
 
+-- Guild members, "First Surname" -> class token, read at most every 30 s
+-- (`fresh` reads now). How Forever spells a guild roster name is not
+-- measured: "First Surname", "First Surname-Realm" and "First-Surname" are
+-- all taken.
+local guildClasses, guildAt = {}, -100
+function NS.GuildClasses(fresh)
+    if fresh or GetTime() - guildAt > 30 then
+        guildAt = GetTime()
+        wipe(guildClasses)
+        for i = 1, IsInGuild() and (GetNumGuildMembers() or 0) or 0 do
+            local name, _, _, _, _, _, _, _, _, _, token = GetGuildRosterInfo(i)
+            if NS.CanRead(name, token) and type(name) == "string" then
+                local display = name:find(" ", 1, true) and name:gsub("%-.*$", "") or name
+                local n = Rules.TypedName(display)
+                if n and Rules.CLASS_ID[token] then
+                    guildClasses[n] = token
+                end
+            end
+        end
+        if not next(guildClasses) then
+            guildAt = -100 -- the server may not have answered yet: read again next time
+        end
+    end
+    return guildClasses
+end
+
+-- Officers: bench a player by typed name, in the group's raid or not
+-- (Bench... lists only players from recent raids). A guild member's class
+-- is kept, so their name shows in class colour.
+function NS.BenchByName(text)
+    local name = Rules.TypedName(text)
+    if not name then
+        NS.Notice("Type the player's full name: First Surname.")
+        return
+    end
+    -- A guild member's own spelling, whatever case was typed.
+    local guild = NS.GuildClasses()
+    for g in pairs(guild) do
+        if g:lower() == name:lower() then
+            name = g
+            break
+        end
+    end
+    local canon = NS.Canon(name, true) or NS.Full(name)
+    if not canon then
+        NS.Notice("Your realm is not known yet. Try again in a moment.")
+        return
+    elseif NS.roster[canon] then
+        NS.Notice(name .. " is in the group, so they already count as there.")
+        return
+    end
+    local token = guild[name]
+    if token then
+        NS.DB.classes[canon] = token
+        NS.NoteClass(canon, token)
+    end
+    -- Said first: a refusal (a full bench) then takes the box over.
+    NS.Notice("Benched " .. name .. "." .. (token and "" or " Not in your guild list: check the spelling."), true)
+    NS.Act("BENCH", canon, 1)
+end
+
 -- Start a new raid session with us as host.
 function NS.NewSession(title)
     if IsInGroup() and not UnitIsGroupLeader("player") and not UnitIsGroupAssistant("player") then
-        NS.Print("Only the raid leader or an assistant can start a raid session.")
+        NS.Notice("Only the raid leader or an assistant can start a raid session.")
         return
     end
     local me = NS.Me()
@@ -1438,6 +1512,21 @@ NS.Commands = {
     },
     {
         section = "Everyone",
+        cmd = "opacity",
+        args = "<20-100>",
+        text = "How see-through the window background is (also the slider at its bottom)",
+        fn = function(rest)
+            local v = tonumber(rest)
+            if v and v >= 20 and v <= 100 then
+                NS.SetOpacity(math.floor(v))
+                NS.Print("Window opacity %d%%.", math.floor(v))
+            else
+                NS.Print("Usage: /rlc opacity <20-100>")
+            end
+        end,
+    },
+    {
+        section = "Everyone",
         cmd = "minimap",
         text = "Hide or show the minimap button",
         state = function()
@@ -1474,6 +1563,35 @@ NS.Commands = {
                 NS.Act("ADD", s)
             else
                 NS.Print("Usage: /rlc add <shift-click an item>")
+            end
+        end,
+    },
+    {
+        section = "Officers",
+        cmd = "bench",
+        args = "<First Surname>",
+        text = "Put a player who is not in the group on the bench (counts as there)",
+        when = function(S)
+            return S ~= nil and S.phase ~= "ended" and NS.IsOfficer()
+        end,
+        fn = function(rest)
+            NS.BenchByName(rest)
+        end,
+    },
+    {
+        section = "Officers",
+        cmd = "timer",
+        args = "<seconds>",
+        text = "Seconds to say I want this, and then to roll (15 to 60)",
+        when = function(S)
+            return S ~= nil and S.phase ~= "ended" and NS.IsOfficer()
+        end,
+        fn = function(rest)
+            local secs = tonumber(rest)
+            if secs then
+                NS.Act("TIMER", secs)
+            else
+                NS.Print("Roll timer: %d seconds. Usage: /rlc timer <15-60>", NS.Rules.RollWait(NS.S()))
             end
         end,
     },

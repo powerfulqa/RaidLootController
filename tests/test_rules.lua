@@ -1630,6 +1630,121 @@ do -- V5: only a named-players roll closes before ROLL_MIN, once all rolled
     ctx.rollingSince = nil
 end
 
+do -- T2: trade time left, in minutes, from the game's wording
+    check(R.TradeMinutes("1 hour 47 min") == 107, "T2: hours and minutes")
+    check(R.TradeMinutes("2 hours") == 120 and R.TradeMinutes("12 min") == 12, "T2: hours or minutes alone")
+    check(R.TradeMinutes("30 sec") == 0, "T2: seconds only is under a minute")
+    check(R.TradeMinutes("soon") == nil and R.TradeMinutes(nil) == nil, "T2: no time, no answer")
+end
+
+do -- N1: a typed name for the bench
+    check(R.TypedName("  ann   stub ") == "Ann Stub", "N1: spaces and case")
+    check(R.TypedName("Ann-Stub") == "Ann Stub", "N1: First-Surname")
+    check(
+        R.TypedName("Ann") == nil and R.TypedName("") == nil and R.TypedName(nil) == nil,
+        "N1: a first name alone is refused"
+    )
+    check(R.TypedName("ann mcDonald") == "Ann McDonald", "N1: capitals inside a name are kept")
+    check(R.TypedName("Ann Stub Third") == nil and R.TypedName("Ann |cffStub") == nil, "N1: junk refused")
+end
+
+do -- N2: guild names fill in from what was typed
+    local g = { ["Ann Stub"] = true, ["Anna Oak"] = true, ["Bob Pine"] = true }
+    check(R.GuildMatch(g, "bo") == "Bob Pine", "N2: one match, any case")
+    check(R.GuildMatch(g, "an") == nil, "N2: two matches: no guess")
+    check(R.GuildMatch(g, "Ann ") == "Ann Stub", "N2: the space tells them apart")
+    check(R.GuildMatch(g, "zz") == nil and R.GuildMatch(g, "") == nil, "N2: no match, nothing typed")
+end
+
+do -- B1: the bench has a cap (names can be typed in)
+    fresh()
+    for i = 1, R.MAX_BENCH do
+        act(HOST, { "BENCH", "P" .. i .. " Junk-Realm", 1 })
+    end
+    check(act(HOST, { "BENCH", "Late Real-Realm", 1 }) == nil, "B1: a full bench refuses one more")
+    check(act(HOST, { "BENCH", "P1 Junk-Realm", 0 }) ~= nil, "B1: taking one off still works")
+    check(act(HOST, { "BENCH", "Late Real-Realm", 1 }) ~= nil, "B1: and then there is room")
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "PHASE", "ended" })
+    check(act(HOST, { "TIMER", 20 }) == nil, "B1: no timer change after the raid ends")
+end
+
+do -- W1: Why can't I? names the one rule in the way
+    local function S0()
+        return { specs = { [A] = "WARRIOR_ARMS" }, locks = {}, dry = {}, reserves = {} }
+    end
+    local function it(t)
+        t.state = t.state or "interest"
+        t.mode = t.mode or "normal"
+        t.wants, t.rolls = t.wants or {}, t.rolls or {}
+        t.classMask = t.classMask or 0
+        return t
+    end
+    local S = S0()
+    check(R.WhyNot(S, it({}), A, 1) == nil, "W1: can ask: no reason")
+    check(R.WhyNot(S, it({ state = "pending" }), A, 1) == nil, "W1: not up yet: no button")
+    check(R.WhyNot(S, it({ state = "rolling", rolls = { [A] = 5 } }), A, 1) == nil, "W1: rolled already: no button")
+    check(R.WhyNot(S, it({ classMask = R.ClassBit(8) }), A, 1):find("class"), "W1: class")
+    check(R.WhyNot(S, it({ specs = { WARRIOR_PROT = true } }), A, 1):find("loot spec"), "W1: spec")
+    check(R.WhyNot(S, it({ specs = { WARRIOR_PROT = true } }), B, 1):find("Pick your loot spec"), "W1: no spec")
+    S.locks[A] = true
+    check(R.WhyNot(S, it({}), A, 1):find("already won"), "W1: locked")
+    check(R.WhyNot(S, it({ mode = "open" }), A, 1) == nil, "W1: open: a lock does not matter")
+    S = S0()
+    check(R.WhyNot(S, it({ mode = "reserve", restrict = { [B] = true } }), A, 1):find("reserved"), "W1: reserved")
+    S.dry[B] = true
+    check(R.WhyNot(S, it({ restrict = { [B] = true } }), A, 1):find("regulars first"), "W1: regulars first")
+    check(R.WhyNot(S, it({ restrict = { [C] = true } }), A, 1):find("tied"), "W1: a tie")
+end
+
+do -- T1: officers set the roll timer; it holds for both waits and survives a resync
+    fresh()
+    act(HOST, { "PHASE", "live" })
+    check(R.RollWait(client) == R.ROLL_MIN, "T1: default timer")
+    check(act(A, { "TIMER", 30 }) == nil, "T1: a raider can't set the timer")
+    check(act(HOST, { "TIMER", 14 }) == nil and act(HOST, { "TIMER", 61 }) == nil, "T1: out of range refused")
+    act(HOST, { "TIMER", 30 })
+    check(client.wait == 30 and R.InterestWait(client) == 30, "T1: client sees 30 s")
+    check(act(HOST, { "TIMER", 30 }) == nil, "T1: the same value is refused, with a note")
+    act(HOST, { "TIMER", 45 })
+    act(HOST, { "TIMER", 30 })
+    local timers = 0
+    for _, e in ipairs(client.log) do
+        timers = timers + (e.what == "timer" and 1 or 0)
+    end
+    check(timers == 1, "T1: only the latest timer line stays in the log")
+    act(HOST, { "ADD", "item:2" })
+    act(HOST, { "START", "1" })
+    act(A, { "WANT", "1", 1 })
+    local at = ctx.now
+    ctx.since = function()
+        return at
+    end
+    ctx.now = at + 20
+    act(HOST, { "CALL", "1" })
+    check(client.items["1"].state == "rolling", "T1 fixture: a normal roll (someone wanted it)")
+    ctx.rollingSince = function()
+        return at
+    end
+    act(HOST, { "ROLLSEEN", A, 40, 1, 100 })
+    check(act(HOST, { "CLOSE", "1" }) == nil, "T1: 20 s is under the 30 s timer: wait")
+    ctx.now = at + 30
+    check(act(HOST, { "CLOSE", "1" }) ~= nil, "T1: closes after 30 s")
+    ctx.since, ctx.rollingSince = nil, nil
+    -- A log that lost its timer entry still tells a new client the timer.
+    for i = #host.log, 1, -1 do
+        if host.log[i].what == "timer" then
+            table.remove(host.log, i)
+        end
+    end
+    local S2
+    for _, op in ipairs(R.Snapshot(host)) do
+        S2 = assert(R.Apply(S2, R.Decode(R.EncodeOp(op))[1]))
+    end
+    check(S2.wait == 30, "T1: a snapshot carries the timer")
+    check(R.Apply(S2, { "LOG2", 1, HOST, "timer", "", "999" }) == nil, "T1: a wire timer out of range is refused")
+end
+
 do -- V6, V8: who makes a raid count, and what is one night
     local function raid(day, present, bench, start)
         local att, b = {}, {}

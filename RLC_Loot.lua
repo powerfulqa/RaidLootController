@@ -551,7 +551,10 @@ function Loot.TradeTimeLeft(itemString)
             if C_Container.GetContainerItemID(bag, slot) == id then
                 local data = C_TooltipInfo.GetBagItem(bag, slot)
                 for _, line in ipairs(data and data.lines or {}) do
-                    local left = type(line.leftText) == "string" and line.leftText:match(tradeTimePattern)
+                    -- Tooltip text can be secret in a fight: matching it would throw.
+                    local left = NS.CanRead(line.leftText)
+                        and type(line.leftText) == "string"
+                        and line.leftText:match(tradeTimePattern)
                     if left then
                         tradeLeft[id] = left
                         return left
@@ -561,6 +564,33 @@ function Loot.TradeTimeLeft(itemString)
         end
     end
 end
+
+-- An owed item about to lose its trade time is lost to its winner: warn
+-- once per item when 20 minutes or less are left.
+local TRADE_WARN_MIN = 20
+local tradeWarned = {}
+C_Timer.NewTicker(60, function()
+    if not (NS.DB and NS.DB.owed and next(NS.DB.owed)) or C_InstanceEncounter.IsEncounterInProgress() then
+        return -- nothing owed, or a boss fight (tooltips may be secret): next minute
+    end
+    for winner, list in pairs(NS.DB.owed) do
+        for _, itemString in ipairs(list) do
+            local left = Loot.TradeTimeLeft(itemString)
+            local mins = Rules.TradeMinutes(left)
+            local key = winner .. "\t" .. itemString
+            if mins and mins <= TRADE_WARN_MIN and not tradeWarned[key] then
+                tradeWarned[key] = true
+                PlaySound(SOUNDKIT.RAID_WARNING)
+                NS.Print(
+                    "|cffff8800Trade %s to %s soon: %s left, then it can't be traded.|r",
+                    NS.LinkOf(itemString),
+                    NS.ColorName(winner),
+                    left
+                )
+            end
+        end
+    end
+end)
 
 -- ---- class restriction from the tooltip -------------------------------------
 

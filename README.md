@@ -71,6 +71,7 @@ The **Versions** tab shows who has the addon; **Copy list** gives that as text t
 - **Item tooltips:** who reserved an item, which boss drops it, whether it is on your wishlist, when you last won one.
 - **Versions:** who in your group or guild has the addon, and which version.
 - **Help** tab with search, and a **Commands** tab with a Run button for each command.
+- Takes the **DaylightUI** look when DaylightUI is installed (`/rlc daylight` turns it off).
 
 ## Try it
 
