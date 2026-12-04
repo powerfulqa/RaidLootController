@@ -86,7 +86,7 @@ Type `/rlc demo` to fill the window with a made-up raid and click around without
 One item each before anyone gets two. You can roll again on an item only when nobody without an item wants it: then it opens to everyone.
 
 **Does a free roll count as my item?**
-No. Winning an item that was open to everyone doesn't lock you and doesn't use your reserve. The exception: if you could have asked for it normally and stayed quiet so it would open, the win counts.
+No. Winning an item that was open to everyone doesn't lock you and doesn't use your reserve. The exception: if you could have asked for it normally and stayed quiet so it would open, the win counts. And in an open roll, players without an item it suits come first, whatever anyone else rolled.
 
 **My `/roll` didn't count. Why?**
 Only a plain `/roll` (1-100) counts, only after the officer clicks **Call roll**, and only your first roll on that item. Rolls from players outside the group are ignored. The addon tells you which one it was.
@@ -110,7 +110,7 @@ No. The item goes back up from the start and everyone who may roll rolls again, 
 A bow with agility suits all three classes. A bow with ranged attack power on it is for hunters alone. The item's **Best for** line shows who.
 
 **A boss was pulled while we were rolling.**
-Rolls can't be called during a boss fight, and a roll that was open at the pull is wiped after the fight. Everyone who could roll rolls again.
+Rolls can't be called or closed during a boss fight, and a roll that was open at the pull is wiped after the fight. Everyone who could roll rolls again.
 
 **Why did only some players get to roll?**
 Regulars who want an item roll first, on reserved items too. If none of them want it, everyone rolls. **Why can't I?** on the Loot tab or the roll card names the rule in one line.
@@ -124,7 +124,10 @@ Be at 6 of the last 8 raids in that instance. You count as at a raid if you were
 Only nights with 10 or more players there in person. Raids started within 12 hours of each other count as one night.
 
 **Does a short second raid the same night count?**
-Raids in the same instance within 12 hours count as one night, and you need 75% of the whole night. Ten minutes in a second session is ten minutes of the night.
+Raids in the same instance within 12 hours count as one night, and you need 75% of the whole night. Ten minutes in a second session is ten minutes of the night. A raid ended and started again tonight does not count toward tonight's regulars.
+
+**The raid was left running after most of us logged off. Does that cost me?**
+No. The attendance clock stops while fewer than half of the raid's recent players are online.
 
 **I'm a regular in my guild, but the addon says I'm not.**
 Regulars are worked out from the raid host's saved history. A host who missed earlier raids, or a new install, may not know you yet. Have the usual raid leader host the raid.
@@ -155,7 +158,7 @@ Your loot spec is the spec you want gear for, not the one you play tonight. Conf
 Between items, yes: the addon sends it once the item that is up is done. Until you have a spec, a free roll your class could have asked for counts as your item.
 
 **Who gets librams, idols and tier tokens?**
-Librams go to paladins, idols to druids, totems to shamans, all specs. Tier tokens follow their "Classes:" line. An item no spec takes shows **Best for: nobody** and is a free roll for everyone.
+Librams go to paladins, idols to druids, totems to shamans, all specs. Tier tokens follow their "Classes:" line. An item no spec takes shows **Best for: nobody** and is a free roll for everyone. An item with defense on it is a tank item, whatever else is on it.
 
 **Why can't a hunter roll on this sword, or a mage on this robe?**
 Items go to the specs that use them, by armour type, weapon type and stats. The item's **Best for** line shows who. If none of them want it, it opens to everyone. The full rules are in [Who an item is for](docs/SPECS.md).
@@ -166,9 +169,9 @@ Items go to the specs that use them, by armour type, weapon type and stats. The 
 - **The master looter needs the addon** to hand items out. Items are given automatically only when the raid host leads the group or is the master looter.
 - **Bound items can be traded only for a short time after the drop.** Anything the addon couldn't give goes on the "still to trade" list and glows in the giver's bags, and the giver gets a warning when 20 minutes of trade time are left.
 - **Players without the addon have no loot spec.** They roll only on items that suit every spec of their class. Set their spec with **Set spec** on the Raid tab.
-- **Mistakes can be undone.** **Undo win** puts the item back up and gives back any reserve it used. Everything an officer does by hand is in the officer log on the History tab.
+- **Mistakes can be undone.** **Undo win** puts the item back up and gives back any reserve it used. A player who asked for the item that is up keeps their spec and lock until it is done. Everything an officer does by hand is in the officer log on the History tab.
 - **A raid not hosted by the group leader** is marked (unverified) in History.
-- **End raid then New raid wipes every lock.** Everyone can win again, and reserves reopen. Only do it for a new night or when the host has to change.
+- **End raid then New raid wipes every lock.** Everyone can win again, and reserves reopen. Only do it for a new night or when the host has to change. Only the raid host can end the raid.
 - **The still-to-trade list lives on the giver's copy.** It survives a `/reload` and a disconnect, but it doesn't move to a new master looter. Use a master looter who is the host or an officer, so their gives are marked delivered.
 - **Start raid inside the instance** if you can. Started outside, the regulars are picked once the host is inside.
 

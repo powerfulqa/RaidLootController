@@ -95,10 +95,9 @@ local KEEP_LOGS = { award = true, undo = true, close = true, void = true, mlgive
 -- Players per name set (reserves, specs, wants, rolls...): a raid has 40,
 -- so a host cannot grow every client's saved data without end.
 Rules.MAX_NAMES = 200
--- Defaults; officers can set a longer wait for a raid (S.wait).
+-- Defaults; officers can set a longer wait for a raid (S.wait, the "timer" log entry).
 Rules.INTEREST_MIN = 15 -- seconds an item is up before a call can open it to everyone
 Rules.ROLL_MIN = 15 -- seconds a roll stays open before a close, unless every wanter rolled
--- Officers can set both waits for a raid (S.wait, the "timer" log entry).
 Rules.MAX_BENCH = 40 -- players on the bench at once (names can be typed in)
 Rules.WAIT_LO, Rules.WAIT_HI = 15, 60 -- never under 15: see FAIRNESS_AUDIT O4
 Rules.MAX_ITEMS = 500 -- per raid session; far above any real raid
@@ -169,8 +168,8 @@ end
 
 -- A player's name as an officer typed it ("ann stub", "Ann-Stub", extra
 -- spaces) -> "Ann Stub", or nil. Only first letters are raised; matching a
--- roster or guild name is case-blind (NS.Canon, Rules.GuildMatch). Forever names are "First Surname": a bare
--- first name is refused, it could be anyone.
+-- roster or guild name is case-blind (NS.Canon, Rules.GuildMatch). Forever
+-- names are "First Surname": a bare first name is refused, it could be anyone.
 function Rules.TypedName(s)
     if type(s) ~= "string" then
         return nil
@@ -428,10 +427,6 @@ function Rules.Decode(msg)
     return ops
 end
 
--- Turns a client format string such as RANDOM_ROLL_RESULT ("%s rolls %d
--- (%d-%d)") into a Lua pattern. Positional forms ("%1$s") used by some
--- languages are flattened; the captures still come out name, roll, low,
--- high in every shipped locale.
 -- Minutes in a trade-time text as the game words it ("1 hour 47 min",
 -- "12 min", "30 sec"), or nil when it holds no time at all.
 function Rules.TradeMinutes(text)
@@ -445,6 +440,10 @@ function Rules.TradeMinutes(text)
     return (tonumber(h) or 0) * 60 + (tonumber(m) or 0)
 end
 
+-- Turns a client format string such as RANDOM_ROLL_RESULT ("%s rolls %d
+-- (%d-%d)") into a Lua pattern. Positional forms ("%1$s") used by some
+-- languages are flattened; the captures still come out name, roll, low,
+-- high in every shipped locale.
 function Rules.FormatPattern(fmt)
     local p = fmt:gsub("%%%d+%$", "%%")
     p = p:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
@@ -483,8 +482,20 @@ function Rules.AcceptNew(S, op, sender, ctx)
     if S and S.id == op[2] and S.host == sender then
         -- The host resending its own session (a snapshot). Never once it
         -- ended: a former host could wipe the saved raid by resending. A raid
-        -- this client only ended for age at login is still the host's.
-        return S.phase ~= "ended" or S.autoEnded == true
+        -- this client only ended for age at login is still the host's, while
+        -- they lead or assist and nothing was won in it: a resend replaces
+        -- our copy, and a win in saved history is never replaced.
+        if S.phase ~= "ended" then
+            return true
+        elseif not S.autoEnded or not ctx.isLeadOrAssist(sender) then
+            return false
+        end
+        for _, it in pairs(S.items) do
+            if it.state == "done" then
+                return false
+            end
+        end
+        return true
     end
     if ctx.known and ctx.known(op[2]) then
         return false -- an old raid's id: a blank copy would replace its saved history
@@ -1079,10 +1090,15 @@ local function addItemOps(ops, item, state, mode, mask, restrict, specs)
     if #Rules.EncodeOp(op) <= Rules.OP_LIMIT then
         return ops
     end
+    -- The longer list first, then the other if the op is still too long:
+    -- two lists that each fit can be over the limit together.
     local lists = { { 6, "r", r }, { 7, "s", sp } }
+    if #sp > #r then
+        lists[1], lists[2] = lists[2], lists[1]
+    end
     for _, l in ipairs(lists) do
         local field, tag, csv = l[1], l[2], l[3]
-        if #csv > CHUNK then
+        if csv ~= "" and #Rules.EncodeOp(op) > Rules.OP_LIMIT then
             op[field] = "+"
             local chunk = ""
             for part in csv:gmatch("[^,]+") do
@@ -1138,6 +1154,14 @@ end
 local function rolling(S)
     local cur = S.active and S.items[S.active]
     return cur ~= nil and cur.state == "rolling"
+end
+
+-- Whether `name` asked for the item that is up. Their spec and lock stay
+-- as they are until it is done: a change between the ask and the roll
+-- would drop them from it as surely as one mid-roll.
+local function asked(S, name)
+    local cur = S.active and S.items[S.active]
+    return cur ~= nil and cur.state == "interest" and cur.wants[name] == true
 end
 
 -- The AWARD op, and a RES op when the win uses up a reserve: a reserve pays
@@ -1292,11 +1316,16 @@ function Rules.Intent(S, who, req, ctx)
         elseif name == item.winner then
             return {}
         end
-        -- One report per item: a drop is given once, and a flood of names
-        -- must not fill the log.
+        -- One report per item and player, three per item: the game can
+        -- refuse a give (full bags), so the first name reported may not be
+        -- who got it, and a flood of names must not fill the log.
+        local n = 0
         for _, e in ipairs(S.log or {}) do
             if e.what == "mlgive" and e.key == item.key then
-                return {}
+                n = n + 1
+                if e.name == name or n >= 3 then
+                    return {}
+                end
             end
         end
         return { logOp(now, who, "mlgive", name, item.key) }
@@ -1339,6 +1368,8 @@ function Rules.Intent(S, who, req, ctx)
         end
         if rolling(S) then
             return nil, "Wait until the roll is closed."
+        elseif asked(S, req[2]) then
+            return nil, "That player asked for this item. Wait until it is done."
         end
         if S.reserves[req[2]] and (S.phase ~= "reserve" or anyAdded(S)) and S.specs[req[2]] ~= req[3] then
             -- START checks a reserve against the spec: a change now would
@@ -1352,6 +1383,8 @@ function Rules.Intent(S, who, req, ctx)
         end
         if rolling(S) then
             return nil, "Wait until the roll is closed."
+        elseif asked(S, req[2]) then
+            return nil, "That player asked for this item. Wait until it is done."
         end
         local on = bool(req[3])
         if (S.locks[req[2]] == true) == on then
@@ -1370,11 +1403,7 @@ function Rules.Intent(S, who, req, ctx)
         end
         -- Names can be typed in: cap the bench, or one officer could fill it
         -- with junk until no real bench gets in.
-        local n = 0
-        for _ in pairs(S.bench or {}) do
-            n = n + 1
-        end
-        if on and n >= Rules.MAX_BENCH then
+        if on and count(S.bench or {}) >= Rules.MAX_BENCH then
             return nil, ("The bench is full (%d players)."):format(Rules.MAX_BENCH)
         end
         return { logOp(now, who, on and "bench" or "unbench", req[2]) }
@@ -1395,6 +1424,10 @@ function Rules.Intent(S, who, req, ctx)
     elseif kind == "PHASE" then
         if req[2] ~= "live" and req[2] ~= "ended" then
             return nil, "Bad phase."
+        elseif req[2] == "ended" and who ~= S.host then
+            -- Ending lets any assistant start a new raid, which wipes every
+            -- lock: an officer with assist could take the raid over.
+            return nil, "Only the raid host can end the raid."
         elseif req[2] == S.phase then
             -- Each start or end is a log line: repeats would flood the log.
             return nil, req[2] == "live" and "The raid has already started." or "The raid has already ended."
@@ -1529,6 +1562,10 @@ function Rules.Intent(S, who, req, ctx)
     elseif kind == "CLOSE" then
         if st ~= "rolling" then
             return nil, "Nobody is rolling for that item."
+        elseif ctx.inEncounter and ctx.inEncounter() then
+            -- Rolls made since the pull can't be read: closing now would
+            -- settle it on the ones seen before.
+            return nil, "Wait for the fight to end."
         end
         -- Give everyone time to roll: closing the second a friend rolls high
         -- would shut out the rest. Only a roll limited to named players
@@ -1558,6 +1595,25 @@ function Rules.Intent(S, who, req, ctx)
                 valid[name] = n
             end
         end
+        -- An open roll: players who could have asked for it normally (no
+        -- item yet, their spec) come before the rest, whatever was rolled.
+        -- Without the addon a /roll is the only way to ask.
+        local passed = false
+        if item.mode == "open" then
+            local first = {}
+            for name, n in pairs(valid) do
+                if normallyEligible(S, item, name, classOf(name)) then
+                    first[name] = n
+                else
+                    passed = true
+                end
+            end
+            if next(first) then
+                valid = first
+            else
+                passed = false
+            end
+        end
         local winner, tied, best = Rules.Top({ rolls = valid })
         if winner then
             local how = item.mode == "normal" and "roll" or item.mode
@@ -1567,10 +1623,8 @@ function Rules.Intent(S, who, req, ctx)
             local ops = { awardOps(S, item, winner, how, now) }
             -- Who closed it, and when: an officer closing the moment a friend
             -- rolls high shows in History. Their own win shows as an award.
-            if winner == who then
-                return audit(ops, now, who, "award", winner, item.key)
-            end
-            return audit(ops, now, who, "close", winner, item.key)
+            return audit(ops, now, who, winner == who and "award" or "close", winner, item.key),
+                passed and "Players without an item came first on this roll." or nil
         elseif tied then
             return { { "REROLL", item.key, Rules.SetToCSV(tied) } },
                 "Tie on " .. best .. ". The tied players roll again."
@@ -1589,7 +1643,8 @@ function Rules.Intent(S, who, req, ctx)
             if item.mode == "reserve" then
                 local all, wider = {}, false
                 for name in pairs(Rules.Reservers(S, item.itemID)) do
-                    if classOf(name) then
+                    -- Class and spec as START checked them.
+                    if classOf(name) and Rules.Suits(S, item, name, classOf(name)) then
                         all[name] = true
                         wider = wider or not item.restrict[name]
                     end
@@ -1616,11 +1671,16 @@ function Rules.Intent(S, who, req, ctx)
                     return nil, "A reserver is here. Roll it for them, or give it by hand."
                 end
             end
+            -- Nobody else could ask while it was reserved: Call sends it
+            -- to normal interest first.
+            if st == "interest" then
+                return nil, "The reserver is not here. Call the roll so others can ask for it first."
+            end
         end
         if item.mode == "normal" then
             -- A /roll counts as asking: players without the addon can't click
-            -- I want this.
-            for _, set in ipairs({ item.wants, item.rolls }) do
+            -- I want this. So does a tie: its rolls were wiped for the reroll.
+            for _, set in ipairs({ item.wants, item.rolls, item.restrict or {} }) do
                 for name in pairs(set) do
                     if classOf(name) and normallyEligible(S, item, name, classOf(name)) then
                         return nil, "Someone without an item wants this. Roll it normally, or give it by hand."
@@ -1692,7 +1752,8 @@ function Rules.Intent(S, who, req, ctx)
                 and it.state == "done"
                 and it.winner == winner
                 and it.how == "open"
-                and suitsNormally(S, it, winner, classOf(winner))
+                -- Out of the group their class is unknown: locked, to be safe.
+                and (not classOf(winner) or suitsNormally(S, it, winner, classOf(winner)))
             then
                 ops[#ops + 1] = { "LOCK", winner, 1 }
                 break
@@ -1881,6 +1942,30 @@ Rules.ATTEND_SHARE = 0.75 -- share of the raid you must be there for
 Rules.REGULAR_WINDOW, Rules.REGULAR_SHARE = 8, 0.75 -- in 75% of the last 8 raids
 Rules.NIGHT = 12 * 3600 -- raids this close together in one instance are one night
 
+-- Credit `dt` seconds of a live raid to the players in `online` (a set of
+-- names): S.att and S.attSpan. Not while under half the recent peak are
+-- online: the rest have gone home, and time after that must not count
+-- against them. The peak fades (half in PEAK_HALF seconds), so a raid
+-- picked from a bigger gathering starts counting again. Returns whether
+-- the time counted.
+Rules.PEAK_HALF = 1800
+function Rules.Attend(S, online, dt)
+    local n = count(online)
+    S.attPeak = math.max(n, (S.attPeak or 0) * 0.5 ^ (dt / Rules.PEAK_HALF))
+    if n * 2 < S.attPeak then
+        return false
+    end
+    S.att = S.att or {}
+    S.attSpan = (S.attSpan or 0) + dt
+    for name in pairs(online) do
+        -- A legacy `true` (whole night) stays as it is.
+        if S.att[name] ~= true then
+            S.att[name] = (S.att[name] or 0) + dt
+        end
+    end
+    return true
+end
+
 -- Whether `name` was there for raid `rec`. Older raids without att fall
 -- back to who wanted or rolled: a spec or a reserve alone does not count,
 -- both can be made before the raid.
@@ -1926,8 +2011,11 @@ end
 -- Regulars: present in at least REGULAR_SHARE of the last REGULAR_WINDOW
 -- raids in `history` (saved sessions by id), other than currentID. They
 -- roll first tonight. With `inst`, only raids in that instance count (or
--- older ones that never recorded it). Sorted names.
-function Rules.RegularsFrom(history, currentID, inst)
+-- older ones that never recorded it). With `tonight` (when this raid
+-- starts), raids started within NIGHT of it are left out: an End raid +
+-- New raid must not make the first minutes of tonight count as a night.
+-- Sorted names.
+function Rules.RegularsFrom(history, currentID, inst, tonight)
     local raids = {}
     for id, rec in pairs(history or {}) do
         -- An untrusted raid (hosted by someone who was not the group leader,
@@ -1935,6 +2023,7 @@ function Rules.RegularsFrom(history, currentID, inst)
         if
             id ~= currentID
             and rec.started
+            and not (tonight and math.abs(tonight - (tonumber(rec.started) or 0)) <= Rules.NIGHT)
             and not rec.untrusted
             and (not inst or rec.inst == inst or (rec.inst == nil and rec.attSpan == nil))
         then

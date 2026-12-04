@@ -129,7 +129,7 @@ local ENTRIES = {
     },
     {
         q = "8. After the raid",
-        a = "Click End raid on the Raid tab. On the History tab, Copy as text gives the results "
+        a = "The raid host clicks End raid on the Raid tab. On the History tab, Copy as text gives the results "
             .. "to paste into Discord.",
         tab = "history",
     },
@@ -229,7 +229,8 @@ local ENTRIES = {
             .. "For players who already won something, or for whom it is off-spec, this is a free roll: "
             .. "winning it does not count as your item and does not touch your reserve.\n\n"
             .. "If it was an item you could have asked for normally, winning it counts as your item. "
-            .. "Staying quiet on I want this does not get you a free first item.",
+            .. "Staying quiet on I want this does not get you a free first item. "
+            .. "Such a player also comes first in the open roll, whatever the others rolled.",
     },
     {
         q = "Can I see if an item is an upgrade?",
@@ -252,7 +253,7 @@ local ENTRIES = {
     {
         q = "A boss was pulled while we were rolling.",
         a = "The game can hide rolls during a boss fight. So when the fight ends, the roll is wiped "
-            .. "and everyone rolls again. Officers can't call a roll during a boss fight.",
+            .. "and everyone rolls again. Officers can't call or close a roll during a boss fight.",
     },
 
     { section = "regulars", title = "Regulars and attendance" },
@@ -273,7 +274,9 @@ local ENTRIES = {
         a = "The raid host's addon checks the group every minute while the raid is on. "
             .. "You count as at a raid if you were in the group and online for 75% of that time "
             .. "(of the whole night, if the raid was ended and started again). "
-            .. "Dropping in for 10 minutes does not count. A reserve alone does not count either.\n\n"
+            .. "Dropping in for 10 minutes does not count. A reserve alone does not count either. "
+            .. "The clock stops while fewer than half of the raid's recent players are online, "
+            .. "so a raid left running after most have gone costs nobody.\n\n"
             .. "Your attendance is on the Stats tab.",
         tab = "stats",
     },
@@ -394,11 +397,13 @@ local ENTRIES = {
             .. "- No Give to player or Undo win on another item while a roll is open.\n"
             .. "- No Close roll before the roll timer runs out (15 seconds or more), unless only some players may roll "
             .. "(reservers, regulars, a tie) and all of them have rolled.\n"
-            .. "- No Call roll during a boss fight.\n"
+            .. "- No Call roll or Close roll during a boss fight.\n"
             .. "- No Call roll the moment one regular asks: the other regulars get the wait to ask too.\n"
             .. "- No roll timer change while a roll is open.\n"
             .. "- No spec change for a player holding a reserve, once reserves close.\n"
-            .. "- No Open to all while someone without an item wants it or has rolled.\n"
+            .. "- No Open to all while someone without an item wants it, has rolled or is in a tie.\n"
+            .. "- No Lock or Set spec for a player who asked for the item that is up.\n"
+            .. "- Only the raid host can end the raid.\n"
             .. "- No giving items to players outside the group.\n\n"
             .. "Gives, undos, closes, removals and unlocks always stay in the officer log.",
     },

@@ -240,5 +240,28 @@ do
     check(ok and #Sp.LIST == 28, "spec list is complete and wire-safe")
 end
 
+-- The 28-spec exploit raid: items no spec took became a 40-player free roll.
+do
+    -- Mark of C'Thun: stamina, defense, hit.
+    local s = suits({ classID = 4, subclassID = 0, equipLoc = "INVTYPE_NECK", stats = { "STA", "DEF", "AP" } })
+    check(s["WARRIOR.PROT"] and s["PALADIN.PROT"] and s["DRUID.BEAR"], "defense with hit: every tank")
+    check(not s["WARRIOR.FURY"] and not s["ROGUE.COMBAT"] and not s["MAGE.FIRE"], "defense with hit: only tanks")
+    -- Belt of the Fallen Emperor: plate, strength, intellect, damage and healing.
+    s = suits({ classID = 4, subclassID = 4, equipLoc = "INVTYPE_WAIST", stats = { "STR", "INT", "SP", "HEAL" } })
+    check(s["PALADIN.HOLY"] and s["PALADIN.RET"] and s["PALADIN.PROT"], "hybrid plate: every paladin")
+    check(not s["MAGE.FIRE"] and not s["PRIEST.HOLY"] and not s["SHAMAN.RESTO"], "hybrid plate: plate wearers only")
+    -- The second pass is only for items the stat groups left to nobody.
+    s = suits({ classID = 4, subclassID = 1, equipLoc = "INVTYPE_CHEST", stats = { "INT", "HEAL" } })
+    check(s["PRIEST.HOLY"] and not s["MAGE.FIRE"], "healing cloth: still healers only")
+    -- Armor nobody wears at 60 stays with nobody.
+    s = suits({ classID = 4, subclassID = 3, equipLoc = "INVTYPE_CHEST", stats = { "SP", "STR" } })
+    local n = 0
+    for key in pairs(s) do
+        n = n + 1
+        check(key:match("^SHAMAN") or key:match("^HUNTER"), "odd mail: mail wearers only, got " .. key)
+    end
+    check(n > 0, "odd mail: goes to those who wear it")
+end
+
 print(string.format("test_specs: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

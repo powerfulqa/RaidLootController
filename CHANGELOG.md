@@ -4,6 +4,24 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### v0.9.9
+
+**A 28-player exploit test.** One raider per class and spec tried to cheat the loot rules. These gaps are closed.
+
+- In a roll open to everyone, players without an item it suits come first, whatever anyone else rolled. A locked player can no longer out-roll someone with nothing who has no addon or was slow to click.
+- Only the raid host can end the raid. An officer with assist could end it and start a new one, which wiped every lock.
+- A raid your game ended for age is no longer replaced by its old host's copy once an item was won in it.
+- Attendance: the clock stops while fewer than half of the raid's recent players are online, and a raid ended and started again tonight does not count toward tonight's regulars.
+- Best for: an item with defense is a tank item whatever else is on it (defense and hit necks suited nobody). Paladin plate with strength and healing goes to plate wearers instead of the whole raid.
+- Undo win keeps a free winner locked when they have left the group.
+- A reserve roll that widens after the timer checks class and spec again.
+- A roll with a long name list and a long spec list reached nobody. It is now split across messages.
+- No Close roll during a boss fight. No Lock or Set spec for a player who asked for the item that is up.
+- Open to all is refused during a tie, and on a reserved item whose reserver left until Call roll has let others ask.
+- A master loot give the game refused no longer hides the real one: each player is reported once, up to three per item.
+
+---
+
 ### v0.9.8
 
 **Fairer reserves, fewer loopholes.** Regulars come first among shared reserves, and a round of exploit testing closed gaps in specs, rolls and the officer log.

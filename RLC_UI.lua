@@ -1821,7 +1821,7 @@ local function refreshRaid(S)
     newBtn:SetShown(canStart)
     local officer = NS.IsOfficer()
     beginBtn:SetShown(officer and S and S.phase == "reserve")
-    endBtn:SetShown(officer and S and S.phase == "live")
+    endBtn:SetShown(NS.IsHost() and S.phase == "live")
 
     if not S then
         raidHelp:SetText("No raid session. The raid leader or an assistant starts one with New raid.")

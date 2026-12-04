@@ -46,6 +46,43 @@ items: A4, A7; partly fixed: F5, A2, A6, O6, O8; declined: S6.
 | Need/Greed | Fixed | Add warns when loot is not Master Looter and the item is not in your bags. |
 | Docs | Fixed | README reserve and officer log lines corrected. |
 
+## Class-and-spec exploit raid (2026-12-04)
+
+28 raider agents, one per class and spec, each attacked one surface with
+runnable Lua against the real rules; a second agent re-ran every claim and
+tried to refute it. 62 claims: 48 confirmed, 11 by design, 2 refuted, 1
+already known. No plain raider could take loot outright or forge a roll.
+Fixtures X1-X7, Y1-Y6 and V1 in `tests/test_rules.lua`, and the last block
+of `tests/test_specs.lua`.
+
+| ID | Status | What landed |
+|---|---|---|
+| X1 | Fixed | F7 bypass: UNDO with the winner out of the group (class unknown) re-locks a free winner. |
+| X2 | Fixed | F3 bypass: the "every reserver can roll now" widening checks `Rules.Suits`, as START does. |
+| X3 | Fixed | `addItemOps`: a name list and a spec list that each fit one message but not together were dropped by Pack; the longer one is now sent as ITEMADD. |
+| X4 | Fixed | F9 gap: CLOSE refused during an encounter. |
+| X5 | Fixed | O2 gap: SETSPEC and LOCK refused for a player who asked for the item in interest. |
+| X6 | Fixed | OPEN on a reserved item in interest whose reserver left is refused; CALL sends it to normal interest. |
+| X7 | Fixed | OPEN during a tie roll-off sees the tied players (`item.restrict`). |
+| V1 | Fixed | O6: MLGAVE once per item and player, three per item, so a refused give does not use up the report. |
+| Y1 | Fixed | Open roll: rollers who are `normallyEligible` come before the rest (CLOSE). Covers a no-addon or spec-less player whose only voice is a /roll, and Who can roll narrowed before CALL. |
+| Y4 | Fixed | PHASE ended is host-only: an officer with assist could end the raid and start a new one. |
+| Y5 | Fixed | `AcceptNew`: an auto-ended raid is taken back from its host only while they lead or assist and no item was won in it. Trade-off: a host who carries on a raid with wins after 12 h idle must start a new one. |
+| Y6 | Fixed | A1 again: `Rules.Attend` stops the clock under half the recent peak; `RegularsFrom` leaves out raids started within NIGHT of tonight. |
+| Y7 | Fixed | Classifier: DEF + hit is a tank item; when the stat groups leave nobody they are dropped (hybrid plate). |
+
+Open after this round:
+
+- Officer spec flip around a free-roll item (SETSPEC, open, give, SETSPEC back): a free main-spec win, logged as two `spec` lines without values.
+- Undo launders a lock: undo a small win when the big drop appears, then give the small item back as a free win.
+- Award/undo loops on a junk item push real `award` and `undo` lines out of the log; a second UNDO overwrites `item.undone`.
+- Reserves stay open on trash before the first boss and on world bosses (live only on `ENCOUNTER_START` in a raid instance).
+- Thin history: with one counting night, one attendance makes a regular.
+- An outsider "First-Realm" /roll may alias to raider "First Surname" (`fullAliases` hyphen spelling; needs checklist item 13 first).
+- A link-added item has no `src`, so a give from the game's menu is never reported.
+- One officer's unbench erases another officer's bench line.
+- A sole wanter who never rolls holds the item until Cancel or Give.
+
 ## Method
 
 Method: eight parallel auditors (lock and free rolls, soft reserves,

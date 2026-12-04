@@ -1002,7 +1002,15 @@ do -- an age-ended session is still taken from its host; stale needs idle time
             return false
         end,
     }
-    check(R.AcceptNew(S, { "NEW", "H-R-1", "H-R", "", "1" }, "H-R", nctx), "auto-ended: host snapshot taken")
+    local resend = { "NEW", "H-R-1", "H-R", "", "1" }
+    check(not R.AcceptNew(S, resend, "H-R", nctx), "auto-ended: not from a former host with no rank")
+    nctx.isLeadOrAssist = function()
+        return true
+    end
+    check(R.AcceptNew(S, resend, "H-R", nctx), "auto-ended: host snapshot taken")
+    S.items["1"] = { state = "done", winner = "A-R" }
+    check(not R.AcceptNew(S, resend, "H-R", nctx), "auto-ended: a raid with a win is never replaced")
+    S.items["1"] = nil
     S.autoEnded = nil
     check(not R.AcceptNew(S, { "NEW", "H-R-1", "H-R", "", "1" }, "H-R", nctx), "really ended: refused")
     local live = R.NewSession("H-R-2", "H-R", "", 0)
@@ -1588,7 +1596,12 @@ do -- V1: a flood of unlocks or master loot reports only pushes out itself
     check(why == "That player is not in the group.", "V1: MLGAVE names a group member")
     check(#act(C, { "MLGAVE", "1", A }) == 0, "V1: MLGAVE to the winner is no report")
     check(act(C, { "MLGAVE", "1", B }) and client.log[#client.log].what == "mlgive", "V1: MLGAVE to another")
-    check(#act(C, { "MLGAVE", "1", HOST }) == 0, "V1: one MLGAVE per item, whatever the name")
+    -- The game can refuse a give (full bags): the next name is reported too.
+    check(#act(C, { "MLGAVE", "1", B }) == 0, "V1: one MLGAVE per item and player")
+    check(#act(C, { "MLGAVE", "1", HOST }) == 1, "V1: a second player on the same item is reported")
+    CLASS["Dan-Realm"] = 1
+    check(#act(C, { "MLGAVE", "1", C }) == 1 and #act(C, { "MLGAVE", "1", "Dan-Realm" }) == 0, "V1: three per item")
+    CLASS["Dan-Realm"] = nil
     ctx.isMasterLooter = nil
 end
 
@@ -2080,6 +2093,226 @@ do -- E5: no log floods: unchanged specs, bench toggles, timer mid-roll
     act(A, { "WANT", "1", 1 })
     act(HOST, { "CALL", "1" })
     check(act(HOST, { "TIMER", 60 }) == nil, "E5: no timer change mid-roll")
+end
+
+-- ---- the 28-spec exploit raid (2026-12-04) -----------------------------------
+do -- X1: undo while the winner is out of the group keeps the free winner locked
+    fresh()
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:1" })
+    ctx.describe = function()
+        return R.ClassBit(1), "" -- warriors only
+    end
+    act(HOST, { "ADD", "item:2" })
+    ctx.describe = nil
+    act(HOST, { "START", "1" })
+    act(A, { "WANT", "1", 1 })
+    act(HOST, { "CALL", "1" })
+    act(HOST, { "ROLLSEEN", A, 60, 1, 100 })
+    act(HOST, { "CLOSE", "1" })
+    act(HOST, { "START", "2" })
+    act(HOST, { "CALL", "2" }) -- nobody asks: open
+    act(A, { "WANT", "2", 1 })
+    act(HOST, { "CALL", "2" })
+    act(HOST, { "ROLLSEEN", A, 80, 1, 100 })
+    act(HOST, { "CLOSE", "2" })
+    check(client.items["2"].how == "open", "X1 fixture: the class-limited win was free")
+    CLASS[A] = nil -- A leaves the group, then asks for the undo
+    act(HOST, { "UNDO", "1" })
+    CLASS[A] = 1
+    check(client.locks[A], "X1: undo with the winner out of the group keeps them locked")
+end
+
+do -- X2: the reserve widening checks class and spec, as START does
+    fresh()
+    for _, n in ipairs({ A, B, C }) do
+        act(n, { "RES", 9 })
+    end
+    act(HOST, { "PHASE", "live" })
+    ctx.describe = function()
+        return R.ClassBit(1) + R.ClassBit(2), "" -- not mages (C)
+    end
+    act(HOST, { "ADD", "item:9" })
+    ctx.describe = nil
+    act(HOST, { "START", "1" })
+    act(HOST, { "CALL", "1" })
+    check(client.items["1"].restrict[A] and not client.items["1"].restrict[C], "X2 fixture: C is not in the roll")
+    ctx.rollingSince = function()
+        return ctx.now - 100
+    end
+    act(HOST, { "CLOSE", "1" }) -- nobody rolled: it widens or falls back
+    ctx.rollingSince = nil
+    local it = client.items["1"]
+    check(not (it.restrict and it.restrict[C]), "X2: a wrong-class reserver is not let in by the widening")
+    check(it.mode == "normal" and it.classMask == 3, "X2: it falls back to normal interest, class limit kept")
+end
+
+do -- X3: a name list and a spec list that each fit one message but not together
+    fresh()
+    local names = {}
+    for i = 1, 7 do
+        names[i] = "Longreservername" .. string.char(96 + i) .. "-Realmx"
+        CLASS[names[i]] = 1
+        act(names[i], { "SPEC", "WARRIOR.FURY" })
+        act(names[i], { "RES", 9 })
+    end
+    act(HOST, { "PHASE", "live" })
+    ctx.describe = function()
+        return 0,
+            "DRUID.BEAR,DRUID.CAT,HUNTER.BM,HUNTER.MM,HUNTER.SV,PALADIN.PROT,PALADIN.RET,"
+                .. "ROGUE.ASSA,ROGUE.COMBAT,ROGUE.SUB,SHAMAN.ENH,WARRIOR.ARMS,WARRIOR.FURY,WARRIOR.PROT"
+    end
+    act(HOST, { "ADD", "item:9" })
+    ctx.describe = nil
+    act(HOST, { "START", "1" })
+    local n = 0
+    for _ in pairs(client.items["1"].restrict or {}) do
+        n = n + 1
+    end
+    check(host.items["1"].state == "interest", "X3 fixture: the host started the reserved item")
+    check(client.items["1"].state == "interest" and n == 7, "X3: the client got the ITEM op (not dropped as too long)")
+    check(snapshotMatches(), "X3: snapshot of two medium lists")
+    for _, name in ipairs(names) do
+        CLASS[name] = nil
+    end
+end
+
+do -- X4: no close during a boss fight; X5: an asker's spec and lock are frozen
+    fresh()
+    act(A, { "SPEC", "WARRIOR.FURY" })
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "START", "1" })
+    act(A, { "WANT", "1", 1 })
+    local _, why = act(HOST, { "SETSPEC", A, "WARRIOR.PROT" })
+    check(why == "That player asked for this item. Wait until it is done.", "X5: no spec change for an asker")
+    check(act(HOST, { "LOCK", A, 1 }) == nil, "X5: no lock for an asker")
+    check(act(HOST, { "LOCK", B, 1 }) and act(HOST, { "LOCK", B, 0 }), "X5: others can still be locked")
+    act(HOST, { "CALL", "1" })
+    act(HOST, { "ROLLSEEN", A, 60, 1, 100 })
+    ctx.inEncounter = function()
+        return true
+    end
+    _, why = act(HOST, { "CLOSE", "1" })
+    ctx.inEncounter = nil
+    check(why == "Wait for the fight to end." and client.items["1"].state == "rolling", "X4: no close in a fight")
+    check(act(HOST, { "CLOSE", "1" }) and client.items["1"].winner == A, "X4: it closes after the fight")
+end
+
+do -- X6: Open on a reserved item whose reserver left goes through Call
+    fresh()
+    act(C, { "RES", 9 })
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:9" })
+    act(HOST, { "START", "1" })
+    CLASS[C] = nil
+    check(act(HOST, { "OPEN", "1" }) == nil and client.items["1"].mode == "reserve", "X6: no Open past the normal tier")
+    act(HOST, { "CALL", "1" })
+    CLASS[C] = 8
+    check(client.items["1"].mode == "normal" and client.items["1"].state == "interest", "X6: Call lets others ask")
+    -- Already rolling when the reservers left (and the host reloaded, so
+    -- Close can't widen it): Open is the way out.
+    fresh()
+    act(B, { "RES", 9 })
+    act(C, { "RES", 9 })
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:9" })
+    act(HOST, { "START", "1" })
+    act(HOST, { "CALL", "1" })
+    CLASS[B], CLASS[C] = nil, nil
+    check(
+        client.items["1"].state == "rolling" and act(HOST, { "OPEN", "1" }),
+        "X6: a stuck reserve roll can still open"
+    )
+    CLASS[B], CLASS[C] = 2, 8
+end
+
+do -- X7: Open during a tie roll-off still sees the tied players
+    fresh()
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "START", "1" })
+    act(HOST, { "WANT", "1", 1 })
+    act(HOST, { "CALL", "1" })
+    act(HOST, { "ROLLSEEN", A, 90, 1, 100 }) -- A and B never clicked I want this
+    act(HOST, { "ROLLSEEN", B, 90, 1, 100 })
+    act(HOST, { "ROLLSEEN", HOST, 7, 1, 100 })
+    act(HOST, { "CLOSE", "1" })
+    check(client.items["1"].restrict[A] and client.items["1"].restrict[B], "X7 fixture: A and B tied")
+    act(HOST, { "WANT", "1", 0 })
+    check(act(HOST, { "OPEN", "1" }) == nil and client.items["1"].mode == "normal", "X7: no Open over a tie")
+end
+
+do -- Y1: in an open roll, players without an item come before locked ones
+    fresh()
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "LOCK", HOST, 1 })
+    act(HOST, { "LOCK", B, 1 })
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "ADD", "item:2" })
+    act(HOST, { "START", "1" })
+    act(HOST, { "CALL", "1" }) -- nobody clicked I want this: open
+    act(HOST, { "CALL", "1" })
+    act(HOST, { "ROLLSEEN", HOST, 97, 1, 100 })
+    act(HOST, { "ROLLSEEN", A, 40, 1, 100 }) -- no addon: the /roll is how A asks
+    local _, note = act(HOST, { "CLOSE", "1" })
+    local it = client.items["1"]
+    check(it.winner == A and it.how == "roll" and client.locks[A], "Y1: the player without an item wins, and it locks")
+    check(note == "Players without an item came first on this roll.", "Y1: the raid is told why")
+    check(it.rolls[HOST] == 97, "Y1: the higher roll stays on record")
+    act(HOST, { "START", "2" })
+    act(HOST, { "CALL", "2" })
+    act(HOST, { "CALL", "2" })
+    act(HOST, { "ROLLSEEN", HOST, 97, 1, 100 })
+    act(HOST, { "ROLLSEEN", B, 40, 1, 100 })
+    _, note = act(HOST, { "CLOSE", "2" })
+    check(
+        client.items["2"].winner == HOST and client.items["2"].how == "open",
+        "Y1: only locked rollers: top roll, free"
+    )
+    check(note == nil, "Y1: no note when nobody was passed over")
+end
+
+do -- Y4: only the host ends the raid
+    fresh()
+    act(HOST, { "OFF", A, 1 })
+    act(HOST, { "PHASE", "live" })
+    local _, why = act(A, { "PHASE", "ended" })
+    check(
+        why == "Only the raid host can end the raid." and client.phase == "live",
+        "Y4: an officer cannot end the raid"
+    )
+    check(act(HOST, { "PHASE", "ended" }) and client.phase == "ended", "Y4: the host can")
+end
+
+do -- Y6: tonight never counts toward tonight; the clock stops when most have left
+    local att = {}
+    for i = 1, 10 do
+        att["P" .. i .. "-R"] = 300
+    end
+    local H = { first = { started = 1000, created = 1000, inst = 409, att = att, attSpan = 300 } }
+    check(#R.RegularsFrom(H, "now", 409) == 10, "Y6 fixture: a 5-minute raid makes ten regulars")
+    check(#R.RegularsFrom(H, "now", 409, 1600) == 0, "Y6: not when it was the first minutes of tonight")
+    check(#R.RegularsFrom(H, "now", 409, 1000 + R.NIGHT + 1) == 10, "Y6: an earlier night still counts")
+    local function names(n)
+        local set = {}
+        for i = 1, n do
+            set["P" .. i .. "-R"] = true
+        end
+        return set
+    end
+    local S = { att = { ["P1-R"] = true } } -- P1: a legacy whole-night mark
+    for _ = 1, 180 do -- three hours, 40 online
+        R.Attend(S, names(40), 60)
+    end
+    check(S.attSpan == 10800 and S.att["P40-R"] == 10800 and S.att["P1-R"] == true, "Y6: a full raid counts")
+    check(R.Attend(S, names(20), 60), "Y6: half the raid is still a raid")
+    local counted = 0
+    for _ = 1, 70 do -- 10 stay on for 70 minutes after the raid
+        counted = counted + (R.Attend(S, names(10), 60) and 1 or 0)
+    end
+    check(S.att["P40-R"] >= 0.75 * S.attSpan, "Y6: staying on after the raid costs the leavers nothing")
+    check(counted > 0 and counted < 45, "Y6: the clock stops, then starts again for a smaller raid")
 end
 
 print(string.format("test_rules: %d passed, %d failed", passed, failed))

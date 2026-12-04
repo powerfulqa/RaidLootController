@@ -102,6 +102,11 @@ Skipped when the item has none of the kinds in step 1 (a stamina-only item, a tr
 | Ranged | Ranged attack power |
 | Feral | Feral attack power |
 
+Two exceptions:
+
+- **Defense makes it a tank item.** A spec that wants defense takes an item with defense whatever other groups it carries (hit or crit read as attack power). Without this, a defense and hit neck suited nobody.
+- **When the groups leave nobody, they are dropped.** Paladin plate with strength and healing carries the Physical and Spell groups, and no plate spec wants both. The item then goes to every spec that passes rule 1, the weapon rule and (a): here all paladins and warriors, instead of the whole raid.
+
 Intellect and spirit are in no group, so they never decide anything alone. This is what stops a hunter (who wants intellect) rolling on a spell damage staff: the staff carries the spell group, and hunters want nothing from it. It also stops a mage rolling on healing cloth.
 
 ## Step 3: the Classes line
@@ -123,6 +128,8 @@ Each line is real output of the addon's code, level 60 items unless marked.
 | Cloth helm, intellect + spirit | Priest, Mage, Warlock |
 | Plate chest, strength + stamina | Warrior, Paladin (Protection, Retribution) |
 | Plate chest, strength + defense | Warrior (Protection), Paladin (Protection) |
+| Neck, stamina + defense + hit | Warrior (Protection), Paladin (Protection), Druid (Feral bear) |
+| Plate belt, strength + intellect + damage and healing | Paladin, Warrior |
 | Plate chest, stamina only | Warrior, Paladin |
 | Mail chest, agility, level 30 | Warrior, Paladin (Retribution) |
 | Leather chest, agility, level 30 | Hunter, Rogue, Shaman (Enhancement), Druid (Feral cat, Feral bear) |
@@ -144,6 +151,7 @@ Each line is real output of the addon's code, level 60 items unless marked.
 - The Loot tab shows the list as **Best for**. Only those specs can click **I want this** and roll.
 - If none of them wants the item, it opens to everyone as a free roll.
 - If **no spec passes** (strength plate under level 40, strength or agility cloth), the list says **nobody** and the item opens to everyone as a free roll.
+- In an open roll, players without an item it suits come first, whatever anyone else rolled. That win counts as their item.
 - **Your loot spec** is the spec you want gear for, not the one you play tonight. The addon guesses it from your talents (the tree with the most points; the Feral tree guesses cat). Confirm it or change it on the Raid tab. It locks when the raid starts; after that only an officer can change it.
 - **Players without the addon** have no loot spec on record, so they can roll only on items that suit **every** spec of their class. An officer can set their spec with **Set spec**.
 

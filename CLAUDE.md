@@ -403,6 +403,21 @@ only from the session host (and `NEW` only from a leader or assistant).
       (`rollingAt` is set on the host); after a host `/reload` only a
       regulars-first roll widens.
 
+38. Class-and-spec exploit round (2026-12-04), unmeasured in game:
+    - End raid shows only for the host (`NS.IsHost()` in `refreshRaid`),
+      and an officer's `?PHASE ended` is answered with the refusal.
+    - Close roll during a fight is refused (`ctx.inEncounter`), and the
+      roll open at the pull is still voided at `ENCOUNTER_END`.
+    - Attendance clock (`Rules.Attend`): it stops under half the recent
+      peak and starts again as the peak fades (half in 30 minutes). Watch
+      `S.attSpan` and `S.attPeak` on a night where people leave early.
+    - Open roll: the "Players without an item came first" note reaches the
+      raid when a lower roll wins.
+    - A client that auto-ended a raid with wins refuses the host's resend
+      (`Rules.AcceptNew`): the host must start a new raid to carry on.
+    - Best for on real items: Mark of C'Thun (tanks), Belt of the Fallen
+      Emperor (paladins and warriors).
+
 ## Dev tooling
 
 Declared in `.claude/settings.json` (committed). On a new machine Claude Code

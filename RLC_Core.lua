@@ -547,7 +547,7 @@ local function markAttendance(ending)
         end)
     end
     S.att = S.att or {}
-    S.attSpan = (S.attSpan or 0) + dt
+    S.attSpan = S.attSpan or 0
     if dt == 0 then
         return
     end
@@ -562,11 +562,8 @@ local function markAttendance(ending)
             on = wasOn[name] == true
         end
         lastOn[name] = on or nil
-        -- A legacy `true` (whole night) stays as it is.
-        if on and S.att[name] ~= true then
-            S.att[name] = (S.att[name] or 0) + dt
-        end
     end
+    Rules.Attend(S, lastOn, dt)
 end
 C_Timer.NewTicker(TICK, function()
     markAttendance()
@@ -868,6 +865,7 @@ function NS.ApplyOps(ops, broadcast)
         if newS and prev then
             newS.att, newS.attSpan, newS.inst =
                 newS.att or prev.att, newS.attSpan or prev.attSpan, newS.inst or prev.inst
+            newS.attPeak = newS.attPeak or prev.attPeak
             newS.log = newS.log or {}
             for i = math.max(1, #(prev.log or {}) - Rules.MAX_LOG + 1), #(prev.log or {}) do
                 local e = prev.log[i]
@@ -1044,7 +1042,7 @@ end
 function NS.DryLastRaid()
     local S = NS.S()
     local inst = S and (S.inst or raidInstance())
-    return inst and Rules.RegularsFrom(NS.DB.history, S.id, inst) or {}
+    return inst and Rules.RegularsFrom(NS.DB.history, S.id, inst, S.started or GetServerTime()) or {}
 end
 
 local lastSyncFrom, lastErrTo = {}, {}

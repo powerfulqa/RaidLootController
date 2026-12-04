@@ -194,7 +194,8 @@ local CLASS_ID = Rules.CLASS_ID
 
 -- item = { classID, subclassID, equipLoc, reqLevel, stats = {KIND = true},
 --          classMask }. Returns the set of suited spec keys (possibly empty).
-function Specs.SuitedSpecs(item)
+-- loose: skip the stat groups. Only for the second try below.
+function Specs.SuitedSpecs(item, loose)
     local out = {}
     local telling = {}
     for kind in pairs(item.stats or {}) do
@@ -232,7 +233,9 @@ function Specs.SuitedSpecs(item)
             -- ...and one of the item's own stats from every stat group it
             -- carries, so intellect alone cannot pull a hunter onto a spell
             -- staff, nor intellect a mage onto healing cloth.
-            for _, group in ipairs(GROUPS) do
+            -- Defense makes it a tank item whatever else is on it (hit, crit).
+            local tank = telling.DEF and spec.wants.DEF
+            for _, group in ipairs((loose or tank) and {} or GROUPS) do
                 if ok then
                     local present, wanted = false, false
                     for kind in pairs(group) do
@@ -248,6 +251,12 @@ function Specs.SuitedSpecs(item)
         if ok then
             out[spec.key] = true
         end
+    end
+    -- The stat groups left nobody (paladin plate with strength and
+    -- healing): again without them. Armor and weapon rules still hold, so
+    -- it goes to those who can wear it, not to the whole raid.
+    if hasTelling and not loose and not next(out) then
+        return Specs.SuitedSpecs(item, true)
     end
     return out
 end
