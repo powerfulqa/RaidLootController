@@ -56,6 +56,51 @@ With DaylightUI installed, the window takes its look (`/rlc daylight` turns that
 
 The Commands tab in the window lists them all with a Run button, and the Help tab answers the usual questions, with a search box.
 
+## FAQ
+
+**I won an item. Why can't I roll on the next one?**
+One item each before anyone gets two. You can roll again only when nobody without an item wants it. Then it opens to everyone, and that free roll doesn't count as your item (unless you could have asked for it normally and stayed quiet). Players like that also come first in the open roll, whatever the others rolled.
+
+**My /roll didn't count.**
+Only a plain `/roll` (1-100) counts, only after the officer clicks Call roll, and only your first roll on that item. Rolled 1-1000 by mistake? Roll again.
+
+**Two of us rolled the same number.**
+Only the tied players roll again. If they don't, the roll opens up after the timer, so nobody can hold an item up.
+
+**A boss was pulled while we were rolling.**
+Rolls can't be called or closed during a fight, and a roll open at the pull is wiped afterwards. Everyone rolls again.
+
+**How do I become a regular?**
+Be at 6 of the last 8 raids in that instance, in the group and online for 75% of the night. Bench counts. Only nights with 10 or more players there count, and two sessions the same night count as one night. If most of the raid goes home, the clock stops, so staying late never costs you.
+
+**I'm a regular, but the addon says I'm not.**
+Regulars come from the raid host's saved history. Have your usual raid leader host the raid.
+
+**My reserve didn't pay out.**
+You have to be in the group, the item has to suit your loot spec, and the reserve must not be used up. Winning another item first uses it up, unless you're a regular. A free roll never does.
+
+**Three of us reserved the same item.**
+Only you three roll. Players without an item go first, then regulars. If that leaves one of you, it's theirs with no roll, and the Loot tab says so.
+
+**The addon picked the wrong spec for me.**
+Your loot spec is the spec you want gear for, not the one you play tonight. Fix it on the Raid tab before reserves close. After that only an officer can change it.
+
+**Why can warriors and rogues roll on my bow?**
+An agility bow suits all three classes. A bow with ranged attack power on it is for hunters alone. The item's Best for line shows who.
+
+**A win was undone. Does the second-highest roll get it?**
+No. The item goes back up and everyone rolls again.
+
+## For the raid leader: things to know
+
+- Use Master Looter. On group loot the game's own Need/Greed rolls come first.
+- The master looter needs the addon, and should be the host or an officer.
+- Bound items can be traded only for a short time after the drop. Anything not handed over goes on a still-to-trade list that glows in the giver's bags, with a warning when 20 minutes are left.
+- Players without the addon have no loot spec. Set theirs with Set spec on the Raid tab.
+- Only the raid host can end the raid. End raid then New raid wipes every lock and reopens reserves, so only do it for a new night.
+- Start the raid inside the instance if you can, so the right regulars are picked straight away.
+- Undo win puts an item back up. Everything officers do by hand is in the officer log on the History tab.
+
 ## As is
 
 I built Raid Loot Controller for my own guild, and that's who it's for. You're welcome to use it, but it comes as is: I don't offer support, and new features and updates follow what my guild needs.
