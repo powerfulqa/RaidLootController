@@ -59,7 +59,7 @@ No addon? You can still roll with `/roll`, and reserve by whispering the host `!
 5. Pick an item: **Start**, then **Call roll**, then **Close roll**. The addon works out who may roll and who won.
 6. The master looter's addon hands the item to the winner. Anything it can't hand over goes on a "still to trade" list.
 
-The **Versions** tab shows who has the addon; **Copy list** gives that as text to take attendance.
+**Versions** on the Raid tab shows who has the addon; **Copy list** gives that as text to take attendance.
 
 > Without Master Looter the game's own Need/Greed rolls come first, and the addon only gets an item if everyone passes.
 
@@ -71,7 +71,7 @@ The **Versions** tab shows who has the addon; **Copy list** gives that as text t
 - **Catalogue:** every drop the addon has seen, by instance and boss, in foldable 5-man to 40-man sections. Star items for a **wishlist** and get told when one drops.
 - **Item tooltips:** who reserved an item, which boss drops it, whether it is on your wishlist, when you last won one.
 - **Versions:** who in your group or guild has the addon, and which version.
-- **Help** tab with search, and a **Commands** tab with a Run button for each command.
+- **Help** tab with search, and **Commands** on it with a Run button for each command.
 - Takes the **DaylightUI** look when DaylightUI is installed (`/rlc daylight` turns it off).
 
 ## Try it

@@ -1,6 +1,7 @@
 -- RLC_UI_Versions.lua
--- The Versions tab. Loads after RLC_UI.lua, which owns the window and
--- the shared widgets (NS.UI), and hands its redraw to UI.refresh.
+-- The Versions page: no tab of its own, opened from the Raid tab's
+-- Versions button or /rlc versions. Loads after RLC_UI.lua, which owns the
+-- window and the shared widgets (NS.UI), and hands its redraw to UI.refresh.
 local _, NS = ...
 local Rules = NS.Rules
 local UI = NS.UI

@@ -93,7 +93,7 @@ function NS.NoteVersion(name, v)
     end
 end
 
--- Asking who has the addon (the Versions tab). "CV", version[, "?"] goes to
+-- Asking who has the addon (the Versions page). "CV", version[, "?"] goes to
 -- the group, or to the guild on a click; with the "?" everyone who hears it
 -- answers there with a plain CV. It rides the catalogue's message lane
 -- (RLC_Net.lua) so it never takes the send budget live rolls need. v0.7.0
@@ -137,7 +137,7 @@ function NS.AskVersions(guild)
 end
 
 -- The class a player's addon says they are, this session only: it colours
--- names of players outside the group (guildmates on the Versions tab),
+-- names of players outside the group (guildmates on the Versions page),
 -- whose class the game does not tell us. Only ever a colour: the roster's
 -- class is used for anything that matters.
 NS.classHeard = {} -- name -> class token
@@ -1445,7 +1445,7 @@ end)
 
 SLASH_RAIDLOOTCONTROLLER1 = "/rlc"
 SLASH_RAIDLOOTCONTROLLER2 = "/raidloot"
--- Your role in the current raid, for the Commands tab and /rlc help.
+-- Your role in the current raid, for the Commands page and /rlc help.
 function NS.RoleName()
     if NS.IsHost() then
         return "Raid host"
@@ -1455,7 +1455,7 @@ function NS.RoleName()
     return "Raider"
 end
 
--- Every /rlc command, in the order the Commands tab lists them. One table
+-- Every /rlc command, in the order the Commands page lists them. One table
 -- drives the slash handler, /rlc help and the tab's Run buttons.
 --   args: the command needs more typed (the tab's How prints what to type)
 --   state(): true/false for a toggle, shown as on/off
@@ -1556,6 +1556,14 @@ NS.Commands = {
         fn = function()
             NS.SetMinimapButton(NS.DB.minimapButton == false)
             NS.Print("Minimap button %s.", NS.DB.minimapButton == false and "hidden" or "shown")
+        end,
+    },
+    {
+        section = "Everyone",
+        cmd = "versions",
+        text = "See who in your group and guild has the addon",
+        fn = function()
+            NS.ShowPage("versions")
         end,
     },
     {
@@ -1691,7 +1699,7 @@ SlashCmdList.RAIDLOOTCONTROLLER = function(msg)
             NS.Print("/rlc %s%s - %s", c.cmd, c.args and (" " .. c.args) or "", c.text)
         end
     end
-    NS.Print("The Commands tab has a Run button for each.")
+    NS.Print("Commands, on the Help tab, has a Run button for each.")
 end
 
 function RaidLootController_OnAddonCompartmentClick()

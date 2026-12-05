@@ -109,7 +109,7 @@ Officers can:
 - **Upgrade info.** Hold Shift on an item to compare it with your own gear. When you click **I want this**, the addon sends what you wear in that slot, so officers can hover your name to see your item level and the stat change. No scores: officers judge.
 - **Raid history.** Every raid is saved: who got what and how (roll, open roll, reserve, given), every roll, who wanted it, removed items and wins taken back. **Copy as text** pastes a raid's results into Discord. A raid not hosted by the group leader is marked (unverified).
 - **Stats.** Every player from your saved raids: attendance, items won, free rolls and their last win.
-- **Versions.** Every player known to have the addon, with their version and whether they are in your group. **Check again** asks your group and your guild, and every copy from this version on answers. **Copy list** gives the group's as text, to take attendance. **Whisper link** (leader and assistants) whispers the download link to group members without the addon, five per click, each player once a day.
+- **Versions** (top right of the Raid tab, or `/rlc versions`). Every player known to have the addon, with their version and whether they are in your group. **Check again** asks your group and your guild, and every copy from this version on answers. **Copy list** gives the group's as text, to take attendance. **Whisper link** (leader and assistants) whispers the download link to group members without the addon, five per click, each player once a day.
 - **Roll card.** A small card for the item up for rolls, with a countdown and the live list of rolls: see [The roll card](#the-roll-card).
 - **Loot catalogue.** Every notable drop the addon has seen, by instance and boss.
 - **Item tooltips** show who reserved an item, who you owe it to, which boss drops it and when you last won one.
@@ -168,7 +168,7 @@ The **Catalogue** tab is a loot browser built from real drops. Search it, shift-
 
 ## The window
 
-- **Commands** tab: the commands you can use right now, each with a **Run** button (commands that need an item have a **How** button that says what to type). It follows your role: raiders, officers and the raid host each see their own set.
+- **Commands** (on the Help tab): the commands you can use right now, each with a **Run** button (commands that need an item have a **How** button that says what to type). It follows your role: raiders, officers and the raid host each see their own set.
 - **Raid** tab: the host's announce toggle and the "still to trade" **Clear** button are here too.
 - **Help** tab: answers to the common questions, with a search box.
 - Click any column name to sort a list by it; click again to reverse.

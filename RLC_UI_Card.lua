@@ -135,17 +135,19 @@ barText:SetPoint("CENTER", bar, "CENTER", 0, 0)
 local timer = { total = 0, endAt = 0, during = "", after = "" }
 local function drawTimer()
     local left = timer.endAt - GetTime()
-    local text
+    -- What the text shows: whole seconds left, or the after text. The
+    -- string is built only when that changes, not every frame.
+    local key
     if timer.total > 0 and left > 0 then
         bar:SetValue(left / timer.total)
-        text = timer.during:format(math.ceil(left))
+        key = math.ceil(left)
     else
         bar:SetValue(timer.full and 1 or 0)
-        text = timer.after
+        key = timer.after
     end
-    if text ~= timer.shown then
-        timer.shown = text
-        barText:SetText(text)
+    if key ~= timer.shown then
+        timer.shown = key
+        barText:SetText(type(key) == "number" and timer.during:format(key) or key)
     end
 end
 
@@ -375,6 +377,7 @@ function UI.card(S)
     -- Timer: from when this client saw the item go up or its roll open.
     local up, open = UI.upFor(S, item)
     timer.full = item.state == "done"
+    timer.shown = nil -- the wording may change with the same seconds left
     if item.state == "interest" then
         timer.total = item.mode == "reserve" and 0 or Rules.InterestWait(S)
         timer.endAt = GetTime() + (timer.total - up)

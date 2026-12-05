@@ -665,7 +665,12 @@ local function lastWon(id)
 end
 
 local function annotate(tooltip)
-    if not NS.DB or NS.DB.tooltip == false or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then
+    if
+        not NS.DB
+        or NS.DB.tooltip == false
+        or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip)
+        or tooltip:IsForbidden()
+    then
         return
     end
     local _, link = tooltip:GetItem()
@@ -747,12 +752,16 @@ end
 -- Bag marks. Forever's bags are Mainline container frames: hook each
 -- frame's UpdateItems (ContainerFrame_Update does not exist here; measured
 -- by WoWClearance 2026-09-19). GetSlotAndBagID returns slot first.
+-- Our marks, kept here and not as fields on Blizzard's bag frames and
+-- buttons: we never write to frames we do not own.
+local markOf = setmetatable({}, { __mode = "k" }) -- item button -> our texture
+local frameMarked = setmetatable({}, { __mode = "k" }) -- bag frame -> true while any mark shows
 local function paintFrame(frame)
-    if not (NS.DB and frame and frame.EnumerateItems) then
+    if not (NS.DB and frame and frame.EnumerateItems) or frame:IsForbidden() then
         return
     end
     local owed = owedMap()
-    if not next(owed) and not frame.rlcMarked then
+    if not next(owed) and not frameMarked[frame] then
         return -- nothing owed and nothing to clear: the usual case
     end
     local any = false
@@ -763,20 +772,20 @@ local function paintFrame(frame)
         end
         local id = bag and slot and C_Container.GetContainerItemID(bag, slot)
         local on = id ~= nil and owed[id] ~= nil
-        if on and not button.rlcOwed then
+        if on and not markOf[button] then
             local t = button:CreateTexture(nil, "OVERLAY")
             t:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
             t:SetBlendMode("ADD")
             t:SetVertexColor(0.2, 1, 0.2)
             t:SetAllPoints()
-            button.rlcOwed = t
+            markOf[button] = t
         end
-        if button.rlcOwed then
-            button.rlcOwed:SetShown(on)
+        if markOf[button] then
+            markOf[button]:SetShown(on)
         end
         any = any or on
     end
-    frame.rlcMarked = any
+    frameMarked[frame] = any or nil
 end
 
 local frames -- built on first use: the bag frames exist by then

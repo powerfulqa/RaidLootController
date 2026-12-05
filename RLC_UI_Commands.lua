@@ -1,6 +1,7 @@
 -- RLC_UI_Commands.lua
--- The Commands tab. Loads after RLC_UI.lua, which owns the window and
--- the shared widgets (NS.UI), and hands its redraw to UI.refresh.
+-- The Commands page: no tab of its own, opened from the Help tab's
+-- Commands button. Loads after RLC_UI.lua, which owns the window and the
+-- shared widgets (NS.UI), and hands its redraw to UI.refresh.
 local _, NS = ...
 local UI = NS.UI
 local Text, Button, page = UI.Text, UI.Button, UI.page

@@ -22,14 +22,12 @@ The tabs are in the order you use them on a raid night.
 
 | | Tab | What you do there |
 |---|---|---|
-| 1 | **Raid** | Before the raid: check your spec, reserve one item. The leader starts the raid here. |
+| 1 | **Raid** | Before the raid: check your spec, reserve one item. The leader starts the raid here, and **Versions** shows who has the addon. |
 | 2 | **Loot** | During the raid: items from each boss show here. Say you want one, then roll. |
 | 3 | **History** | After the raid: who won what, every roll. |
 | 4 | **Stats** | Who came to how many raids and how many items each player won. |
 | 5 | **Catalogue** | Every item seen dropping, boss by boss. Star items for your wishlist. |
-| 6 | **Versions** | Who in the group has the addon. |
-| 7 | **Commands** | Every command, with a Run button. |
-| 8 | **Help** | Questions and answers, with a search box. |
+| 6 | **Help** | Questions and answers, with a search box. **Commands** lists every command with a Run button. |
 
 ## For raiders: 4 steps
 

@@ -25,7 +25,7 @@ the end as open until someone ticks it off in a real group.
 | `RLC_Demo.lua` | `/rlc demo`: swaps `NS.DB` for an in-memory fake raid, history and catalogue; `RLC_Net` sends nothing while it is on. `tests/test_demo.lua` builds it. |
 | `RLC_Daylight.lua` | DaylightUI look, through its public API only (`DaylightUI/API.md` in the game's AddOns folder; `API.major == 1`). Loads last and returns at once without DaylightUI. Skins the window, flyout and copy window (`Kit.Window`, `Kit.Auto` after each `NS.Refresh`), leaves `UI.nextBox` its own border, and adds `/rlc daylight` to `NS.Commands` (`RaidLootControllerDB.daylightLook`, on unless false). |
 | `RLC_UI.lua` | The window (resizable, size saved in `RaidLootControllerDB.window`), the shared widgets (`NS.UI`: `Text`, `Button`, `List`, `InputBox`, `ItemTooltip`, `page`, `itemKey`), the redraw dispatch (`UI.refresh[tab](S)`, for every tab including Loot, Raid and Help), the Loot and Raid pages, the next-step glow that ties those two together, the copy window (`NS.ShowCopy`), the spec menus and the minimap button. |
-| `RLC_UI_History.lua`, `RLC_UI_Stats.lua`, `RLC_UI_Catalog.lua`, `RLC_UI_Versions.lua`, `RLC_UI_Commands.lua` | One tab each, loaded after `RLC_UI.lua`. Each builds its page from `NS.UI` and sets `UI.refresh[tab key]` to its redraw. A new tab is a new file like these (plus its line in the `.toc` and in `TABS`). The Commands tab renders `NS.Commands` (in `RLC_Core.lua`, the single list behind `/rlc`, `/rlc help` and the Run buttons; `when(S)` filters by role). Add a slash command there, never as a new `if` in the handler. |
+| `RLC_UI_History.lua`, `RLC_UI_Stats.lua`, `RLC_UI_Catalog.lua`, `RLC_UI_Versions.lua`, `RLC_UI_Commands.lua` | One page each, loaded after `RLC_UI.lua`. Each builds its page from `NS.UI` and sets `UI.refresh[page key]` to its redraw. A new tab is a new file like these (plus its line in the `.toc` and in `TABS`). Versions and Commands have no tab: `PARENT_TAB` in `RLC_UI.lua` lights Raid / Help for them, and buttons on those pages open them. The Commands page renders `NS.Commands` (in `RLC_Core.lua`, the single list behind `/rlc`, `/rlc help` and the Run buttons; `when(S)` filters by role). Add a slash command there, never as a new `if` in the handler. |
 | `RLC_UI_Card.lua` | The roll card: a small movable window that pops up when an item goes up (window closed too) and stays 8 s after the win. Item, a timer bar for `Rules.INTEREST_MIN` / `ROLL_MIN` (from `UI.upFor`), a summary line, the players best roll first with roll bars, the winner lit, I want this and Roll. `RLC_UI.lua`'s `refreshNow` calls `UI.card(S)` before its hidden-window return. `/rlc card` (`DB.rollCard`) turns it off. |
 | `tools/install/` | One-click installers, release assets: `Install-RaidLootController.bat` (cmd stub; the release build appends `Install-RaidLootController.ps1` below a `#RLCPAYLOAD#` marker, CRLF) and `install-raidlootcontroller.command` (Mac/Linux bash). Both find the Forever folder (`.flavor.info` = `wowf`, else `_forever_`, else `_classic_beta_`), download the latest zip, replace `Interface/AddOns/RaidLootController`, never touch `WTF`. Built and attached by `release.yml`. |
 
@@ -36,6 +36,10 @@ only from the session host (and `NEW` only from a leader or assistant).
 
 ## Rules for working here
 
+- Before adding a feature or a UI element, read `docs/DESIGN.md`: the one
+  sentence, what the addon refuses to do, the UI and performance rules, and
+  the hard code rules (no writes to Blizzard frames, `IsForbidden()` first).
+  An idea that only an AI suggested is not a reason to build it.
 - Lazy senior dev: reuse what is here, then Lua 5.1 stdlib, then the client
   API. No libraries are embedded and none should be added.
 - **New rule behaviour lands with a fixture in `tests/test_rules.lua`.**
@@ -271,7 +275,7 @@ only from the session host (and `NEW` only from a leader or assistant).
       again; every v0.8.0+ client answers with a plain `CV` within about 5 s
       (10 s apart at most), and the tab fills in.
     - v0.7.0 clients ignore `CV` and show only once they send anything.
-    - Eight tabs (84 px) fit the minimum window width with readable labels.
+    - ~~Eight tabs (84 px) fit~~ Six tabs since 2026-12-05 (item 40).
     - "offline" shows for a disconnected raid member (`UnitIsConnected`).
     - The list holds only players heard from (group or guild); Copy list
       gives the ones in the group as text.
@@ -417,6 +421,24 @@ only from the session host (and `NEW` only from a leader or assistant).
       (`Rules.AcceptNew`): the host must start a new raid to carry on.
     - Best for on real items: Mark of C'Thun (tanks), Belt of the Fallen
       Emperor (paladins and warriors).
+
+39. Performance (2026-12-05), unmeasured. Probes:
+    [docs/probes.md](docs/probes.md#performance). `C_AddOnProfiler` numbers
+    for this addon idle, with the roll card up, with bags open and an owed
+    item, and after a raid boss (`EncounterAverageTime`); memory twice a
+    minute apart. Targets in `docs/DESIGN.md`.
+
+40. Six tabs (2026-12-05), unmeasured: the six 113 px tabs fill the row at
+    the minimum width; Versions (top right of the Raid tab, for the leader,
+    assistants and officers) opens its page with Raid still lit, and the
+    rules line beside it wraps without hitting the reserve label; Commands
+    beside Help's search box opens its page with Help lit; Help's "Open
+    Versions" / "Open Commands" buttons and `/rlc versions` work. Bag marks
+    (now in weak tables) still show and clear. Our own Yes/No box
+    (`NS.Confirm`): shows over the page centre, Yes / No work, closing the
+    window closes it; Whisper link still sends from its Yes click; Bench...
+    > Add by name: the field has focus, guild names fill in while typing and
+    not while deleting, Enter is OK, Escape cancels.
 
 ## Dev tooling
 

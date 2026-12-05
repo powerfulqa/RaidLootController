@@ -22,14 +22,12 @@ local ENTRIES = {
     {
         q = "2. The tabs, left to right",
         a = "They are in the order a raid night uses them:\n"
-            .. "- Raid: check your spec and reserve an item, before the raid.\n"
+            .. "- Raid: check your spec and reserve an item, before the raid. Versions, top right, shows who has the addon.\n"
             .. "- Loot: the boss loot. Say you want an item and roll.\n"
             .. "- History: who won what, every roll.\n"
             .. "- Stats: raids attended and items won per player.\n"
             .. "- Catalogue: every item seen dropping, boss by boss. Star items for your wishlist.\n"
-            .. "- Versions: who has the addon.\n"
-            .. "- Commands: every command, with a Run button.\n"
-            .. "- Help: this page.",
+            .. "- Help: this page. Commands, beside the search box, lists every command with a Run button.",
     },
     {
         q = "3. Check your loot spec (Raid tab)",
@@ -81,7 +79,7 @@ local ENTRIES = {
     {
         q = "1. Before the raid",
         a = "Set loot to Master Looter, with yourself or an officer who has the addon as master looter.\n\n"
-            .. "The Versions tab shows who in the group has the addon.",
+            .. "Versions on the Raid tab shows who in the group has the addon.",
         tab = "versions",
     },
     {
@@ -516,7 +514,7 @@ local ENTRIES = {
     },
     {
         q = "Who in the raid or guild has the addon?",
-        a = "The Versions tab lists every player known to have the addon, with their version and "
+        a = "Versions (top right of the Raid tab) lists every player known to have the addon, with their version and "
             .. "whether they are in your group. Players without it are not listed. "
             .. "Copy list gives the ones in your group as text, to take attendance.\n\n"
             .. "Players answer when you join the group. Check again asks your group and your guild, "
@@ -531,7 +529,7 @@ local ENTRIES = {
         q = "What are the RaidLoot lines on item tooltips?",
         a = "What the addon knows about that item: who reserved it tonight, who you still need to "
             .. "trade it to, which boss it drops from (from the Catalogue), and when you last won one. "
-            .. "They are on by default; /rlc tooltip (or Run on the Commands tab) turns them off or on.",
+            .. "They are on by default; /rlc tooltip (or its Run button under Commands on this tab) turns them off or on.",
         tab = "commands",
     },
 
@@ -547,7 +545,7 @@ local ENTRIES = {
     },
     {
         q = "How do I report a bug?",
-        a = "Type /rlc report (or Run it on the Commands tab). It opens a short report about your "
+        a = "Type /rlc report (or its Run button under Commands on this tab). It opens a short report about your "
             .. "addon, game and raid. Copy it and give it to your raid leader with what happened. "
             .. "The addon comes as is, with no support outside the guild it was made for.",
         tab = "commands",
@@ -563,7 +561,7 @@ local ENTRIES = {
     {
         q = "Does it work with DaylightUI?",
         a = "Yes. With DaylightUI installed (and its Skins module on), the window, the spec menu and the "
-            .. "copy window take DaylightUI's look. /rlc daylight (or its Run button on the Commands tab) "
+            .. "copy window take DaylightUI's look. /rlc daylight (or its Run button under Commands on this tab) "
             .. "turns that off or on; switching it off takes a /reload. Without DaylightUI nothing changes.",
     },
     {
@@ -574,7 +572,7 @@ local ENTRIES = {
     },
     {
         q = "Slash commands",
-        a = "Open the Commands tab: it lists the /rlc commands you can use right now, each with a "
+        a = "Click Commands at the top of this tab: it lists the /rlc commands you can use right now, each with a "
             .. "Run button. The list follows your role: officers and the raid host see more.\n\n"
             .. "Type /rlc help in chat for the same list. /rlc on its own opens or closes the window.",
         tab = "commands",
@@ -609,14 +607,15 @@ local ENTRIES = {
     },
 }
 
-local TAB_NAMES = {
-    loot = "Loot",
-    raid = "Raid",
-    history = "History",
-    stats = "Stats",
-    catalog = "Catalogue",
-    versions = "Versions",
-    commands = "Commands",
+-- The Open button's label for each page an entry points to.
+local OPEN_LABEL = {
+    loot = "Open Loot tab",
+    raid = "Open Raid tab",
+    history = "Open History tab",
+    stats = "Open Stats tab",
+    catalog = "Open Catalogue tab",
+    versions = "Open Versions",
+    commands = "Open Commands",
 }
 
 -- ---- page ---------------------------------------------------------------------
@@ -638,6 +637,12 @@ local search = NS.UI.InputBox(p, 230, "Search help", function()
     refreshHelp()
 end)
 search:SetPoint("TOPLEFT", 8, -2)
+-- The Commands page has no tab: it opens from here.
+local cmdBtn = NS.UI.Button(p, "Commands", 90, function()
+    NS.ShowPage("commands")
+end)
+cmdBtn:SetPoint("LEFT", search, "RIGHT", 10, 0)
+NS.UI.Tip(cmdBtn, "Every /rlc command you can use right now, each with a Run button.")
 
 local sf = CreateFrame("ScrollFrame", nil, p, "UIPanelScrollFrameTemplate")
 sf:SetPoint("TOPLEFT", 4, -30)
@@ -710,7 +715,7 @@ local function build()
             if e.tab then
                 e.button = CreateFrame("Button", nil, child, "UIPanelButtonTemplate")
                 e.button:SetSize(130, 20)
-                e.button:SetText("Open " .. TAB_NAMES[e.tab] .. " tab")
+                e.button:SetText(OPEN_LABEL[e.tab])
                 e.button:SetScript("OnClick", function()
                     NS.ShowPage(e.tab)
                 end)

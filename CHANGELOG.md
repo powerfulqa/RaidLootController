@@ -4,6 +4,12 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### Unreleased
+
+- **Six tabs instead of eight.** Versions now opens from a button on the Raid tab (or `/rlc versions`), and Commands from a button on the Help tab.
+- The roll card's countdown does less work while it runs.
+- Bag marks, tooltip lines and the Yes/No boxes no longer touch Blizzard's own frames in ways that could cause errors. The Yes/No and Bench by name boxes now sit in the middle of the window and close with it.
+
 ### v0.9.9
 
 **A 28-player exploit test.** One raider per class and spec tried to cheat the loot rules. These gaps are closed.

@@ -1919,7 +1919,7 @@ end
 Rules.ValidVersion = function(v)
     return type(v) == "string" and #v <= 16 and versionParts(v) ~= nil
 end
--- How another player's addon compares with ours (the Versions tab): nil
+-- How another player's addon compares with ours (the Versions page): nil
 -- when we never heard from them, "unknown" when they have the addon but
 -- one of the two versions cannot be read, else "older", "newer" or "same".
 function Rules.VersionState(theirs, mine)

@@ -1,9 +1,9 @@
-# In-game probes (checklist items 22 and 24)
+# In-game probes (checklist items 22, 24 and 39)
 
 Paste each line into chat (or queue it through Mechanic's `lua-queue`, minus
 the `/run`). All names are checked against Forever's API docs
 (`Blizzard_APIDocumentationGenerated`, build 1.60.1). Write the result and the
-date into the CLAUDE.md item it belongs to (22 or 24).
+date into the CLAUDE.md item it belongs to (22, 24 or 39).
 
 ## (a) Cross-realm identity
 
@@ -176,3 +176,30 @@ trinket, then:
 - Other wording, or stat keys such as `ITEM_MOD_HIT_RATING_SHORT` with no
   melee or spell part: add them to `LINE_PHRASES` / `STAT_KEYS` in
   `RLC_Specs.lua`.
+
+## Performance
+
+Checklist item 39. `C_AddOnProfiler` and `Enum.AddOnProfilerMetric` are in
+Forever's API docs (checked 2026-12-05). Times are ms per frame.
+
+This addon's cost (`EncounterAverageTime` is the average over the last boss fight):
+
+```
+/run local M,n=Enum.AddOnProfilerMetric,"RaidLootController" for _,k in ipairs({"RecentAverageTime","SessionAverageTime","EncounterAverageTime","PeakTime","CountTimeOver5Ms"}) do print(k,C_AddOnProfiler.GetAddOnMetric(n,M[k])) end
+```
+
+All addons against the game:
+
+```
+/run local M=Enum.AddOnProfilerMetric.RecentAverageTime print("addons",C_AddOnProfiler.GetOverallMetric(M),"game",C_AddOnProfiler.GetApplicationMetric(M))
+```
+
+Memory, run twice a minute apart (KB; a number that keeps climbing is garbage made all the time):
+
+```
+/run UpdateAddOnMemoryUsage() print(format("RLC %.0f KB",GetAddOnMemoryUsage("RaidLootController")))
+```
+
+When to run: idle in a city, with the roll card counting down, with bags
+open and an owed item in them, and right after a raid boss with a loot
+window. Write the numbers into item 39.

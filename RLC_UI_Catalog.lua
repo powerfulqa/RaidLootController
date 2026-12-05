@@ -224,7 +224,7 @@ local catAsk = Button(cp, "Ask guild for updates", 150, function()
     if IsInGroup() then
         Catalog.Ask("GROUP", true)
     end
-    NS.AskVersions(true) -- so everyone with the addon shows on the Versions tab
+    NS.AskVersions(true) -- so everyone with the addon shows on the Versions page
     NS.Notice("Asked your guild and group for loot they have seen.", true)
 end)
 catAsk:SetPoint("LEFT", catReserve, "RIGHT", 6, 0)

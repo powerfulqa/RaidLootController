@@ -657,20 +657,74 @@ function NS.ShowCopy(title, text, w, h)
     NS.Kit.ShowCopy("RaidLootControllerCopy", title, text, w, h)
 end
 
--- Yes/No before anything that cannot be taken back. fn runs on Yes.
-StaticPopupDialogs.RAIDLOOTCONTROLLER_CONFIRM = {
-    text = "%s",
-    button1 = YES,
-    button2 = NO,
-    OnAccept = function(_, fn)
-        fn()
-    end,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-}
-function NS.Confirm(text, fn)
-    StaticPopup_Show("RAIDLOOTCONTROLLER_CONFIRM", text, nil, fn)
+-- Yes/No before anything that cannot be taken back. fn runs on Yes. Our
+-- own box, not StaticPopup (Blizzard's table and state, a taint path). A
+-- child of the window: every caller is on a page, and closing the window
+-- (Escape too) closes it as No.
+-- With onType (a function, or true) it asks for a line of text instead:
+-- OK / Cancel, fn(text) on OK, and onType(edit) after each typed change.
+do
+    local box = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    box:SetSize(360, 100)
+    box:SetPoint("CENTER")
+    box:SetFrameStrata("DIALOG")
+    box:EnableMouse(true) -- clicks stop here, not on the page under it
+    box:SetBackdrop(BACKDROP)
+    box:SetBackdropColor(0, 0, 0, 0.95)
+    box:Hide()
+    local text = Text(box, "GameFontHighlight", "CENTER")
+    text:SetPoint("TOPLEFT", 16, -16)
+    text:SetPoint("TOPRIGHT", -16, -16)
+    text:SetWordWrap(true)
+    local edit = CreateFrame("EditBox", nil, box, "InputBoxTemplate")
+    edit:SetSize(240, 20)
+    edit:SetPoint("BOTTOM", 0, 42)
+    edit:SetAutoFocus(false)
+    edit:SetMaxLetters(48)
+    local onYes, onType
+    local yes = Button(box, YES, 90, function()
+        local fn = onYes
+        onYes = nil
+        local typed = edit:IsShown() and edit:GetText() or nil
+        box:Hide()
+        if fn then
+            fn(typed)
+        end
+    end)
+    edit:SetScript("OnEnterPressed", function()
+        yes:Click()
+    end)
+    edit:SetScript("OnEscapePressed", function()
+        box:Hide()
+    end)
+    edit:SetScript("OnTextChanged", function(self, userInput)
+        if userInput and type(onType) == "function" then
+            onType(self)
+        end
+    end)
+    yes:SetPoint("BOTTOMRIGHT", box, "BOTTOM", -4, 12)
+    local no = Button(box, NO, 90, function()
+        box:Hide()
+    end)
+    no:SetPoint("BOTTOMLEFT", box, "BOTTOM", 4, 12)
+    box:SetScript("OnHide", function()
+        onYes, onType = nil, nil
+        edit:ClearFocus()
+    end)
+    function NS.Confirm(msg, fn, typeFn)
+        onYes, onType = fn, typeFn
+        text:SetText(msg)
+        edit:SetShown(typeFn ~= nil)
+        edit:SetText("")
+        yes:SetText(typeFn and OKAY or YES)
+        no:SetText(typeFn and CANCEL or NO)
+        box:SetHeight(text:GetStringHeight() + (typeFn and 94 or 64))
+        box:Show()
+        if typeFn then
+            edit:SetFocus()
+        end
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPEN)
+    end
 end
 
 local function page(key)
@@ -682,18 +736,23 @@ local function page(key)
     return p
 end
 
+-- Pages without a tab of their own, opened from a button on their parent
+-- tab's page; the parent tab stays lit while they are shown.
+local PARENT_TAB = { versions = "raid", commands = "help" }
+
 local function showPage(key)
     current = key
     for k, p in pairs(pages) do
         p:SetShown(k == key)
     end
+    local lit = PARENT_TAB[key] or key
     for k, b in pairs(tabs) do
-        if k == key then
+        if k == lit then
             b:LockHighlight()
         else
             b:UnlockHighlight()
         end
-        b.mark:SetShown(k == key)
+        b.mark:SetShown(k == lit)
     end
     NS.Refresh()
 end
@@ -706,15 +765,13 @@ local TABS = {
     { "history", "History" },
     { "stats", "Stats" },
     { "catalog", "Catalogue" },
-    { "versions", "Versions" },
-    { "commands", "Commands" },
     { "help", "Help" },
 }
 for i, def in ipairs(TABS) do
-    local b = Button(f, def[2], 84, function()
+    local b = Button(f, def[2], 113, function()
         showPage(def[1])
     end)
-    b:SetPoint("TOPLEFT", 12 + (i - 1) * 87, -30) -- 8 tabs across the minimum width
+    b:SetPoint("TOPLEFT", 12 + (i - 1) * 116, -30) -- 6 tabs across the minimum width
     AddGlow(b)
     -- A gold bar under the open tab: the locked highlight alone is too
     -- faint to tell, and a UI skin addon can flatten it away.
@@ -1489,7 +1546,7 @@ local syncBtn = Button(rpg, "Resync", 80, function()
     NS.RequestSync(0)
 end)
 syncBtn:SetPoint("TOPRIGHT", 0, 0)
--- Host settings live where the host runs the raid (also on the Commands tab).
+-- Host settings live where the host runs the raid (also on the Commands page).
 local announceBtn = Button(rpg, "Announce: off", 110, function()
     SlashCmdList.RAIDLOOTCONTROLLER("announce")
 end)
@@ -1499,6 +1556,11 @@ local raidHelp = Text(rpg)
 raidHelp:SetPoint("TOPLEFT", 0, -30)
 raidHelp:SetPoint("TOPRIGHT", 0, -30)
 raidHelp:SetWordWrap(true)
+-- Who has the addon, for whoever runs the raid (a page without a tab).
+local versionsBtn = Button(rpg, "Versions", 80, function()
+    NS.ShowPage("versions")
+end)
+versionsBtn:SetPoint("TOPRIGHT", 0, -26)
 
 -- Reserve controls.
 local resLabel = Text(rpg, "GameFontNormal")
@@ -1647,6 +1709,34 @@ local setSpecBtn = Button(rpg, "Set spec", 90, function(self)
 end)
 setSpecBtn:SetPoint("LEFT", offBtn, "RIGHT", 6, 0)
 
+-- Add by name...: anyone, even a player who never raided with us. Fills
+-- in the rest of a guild member's name, highlighted, while the player adds
+-- letters (not while they delete: typedLen is the length they typed).
+local function askBenchName()
+    if IsInGuild() then
+        C_GuildInfo.GuildRoster() -- ask the server for a fresh roster
+    end
+    NS.GuildClasses(true)
+    local typedLen = 0
+    NS.Confirm(
+        "Bench which player? Type their full name (First Surname). Guild members fill in as you type.",
+        NS.BenchByName,
+        function(edit)
+            local text = edit:GetText() or ""
+            local grew = #text > typedLen
+            typedLen = #text
+            if not grew or #text < 2 then
+                return
+            end
+            local hit = Rules.GuildMatch(NS.GuildClasses(), text)
+            if hit and #hit > #text then
+                edit:SetText(hit) -- not user input: this does not call back
+                edit:HighlightText(#text, #hit)
+            end
+        end
+    )
+end
+
 -- Officers: mark players from recent raids who are not in the group as
 -- bench (standby) tonight. Bench counts as being there for attendance.
 local BENCH_RAIDS, BENCH_MAX = 8, 45
@@ -1688,9 +1778,7 @@ local function showBenchMenu(owner)
         { text = "Bench tonight" },
         {
             text = "|cff66ccffAdd by name...|r",
-            onClick = function()
-                StaticPopup_Show("RAIDLOOTCONTROLLER_BENCH")
-            end,
+            onClick = askBenchName,
         },
     }
     if #names == 0 then
@@ -1713,54 +1801,6 @@ local function showBenchMenu(owner)
     end
     showFlyout(owner, entries)
 end
--- Add by name...: anyone, even a player who never raided with us.
-StaticPopupDialogs.RAIDLOOTCONTROLLER_BENCH = {
-    text = "Bench which player? Type their full name (First Surname). Guild members fill in as you type.",
-    button1 = OKAY,
-    button2 = CANCEL,
-    hasEditBox = 1,
-    maxLetters = 48,
-    OnShow = function(dialog)
-        local box = dialog:GetEditBox()
-        box.rlcTyped = 0
-        box:SetText("")
-        box:SetFocus()
-        if IsInGuild() then
-            C_GuildInfo.GuildRoster() -- ask the server for a fresh roster
-        end
-        NS.GuildClasses(true)
-    end,
-    -- Fills in the rest of a guild member's name, highlighted, while the
-    -- player adds letters (not while they delete: rlcTyped is what they typed).
-    EditBoxOnTextChanged = function(box)
-        if box.rlcFilling then
-            return
-        end
-        local text = box:GetText() or ""
-        local grew = #text > (box.rlcTyped or 0)
-        box.rlcTyped = #text
-        if not grew or #text < 2 then
-            return
-        end
-        local hit = Rules.GuildMatch(NS.GuildClasses(), text)
-        if hit and #hit > #text then
-            box.rlcFilling = true
-            box:SetText(hit)
-            box:HighlightText(#text, #hit)
-            box.rlcFilling = false
-        end
-    end,
-    OnAccept = function(dialog)
-        NS.BenchByName(dialog:GetEditBox():GetText())
-    end,
-    EditBoxOnEnterPressed = function(editBox)
-        editBox:GetParent():GetButton1():Click()
-    end,
-    EditBoxOnEscapePressed = StaticPopup_StandardEditBoxOnEscapePressed,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-}
 local benchBtn = Button(rpg, "Bench...", 90, function(self)
     showBenchMenu(self)
 end)
@@ -1797,6 +1837,7 @@ owedText:SetMaxLines(2)
 Tip(newBtn, "Start a new raid and open it for reserves. For the group leader and assistants.")
 Tip(beginBtn, "Close reserves and start handing out loot.")
 Tip(endBtn, "End the raid. It stays in History.")
+Tip(versionsBtn, "See who in your group and guild has the addon, and on which version.")
 Tip(syncBtn, "Ask the host for the raid again, if your window looks out of date.")
 Tip(announceBtn, "Announce items, rolls and winners in raid chat.")
 Tip(resBtn, "Reserve the item in the box.")
@@ -1821,6 +1862,8 @@ local function refreshRaid(S)
     newBtn:SetShown(canStart)
     local officer = NS.IsOfficer()
     beginBtn:SetShown(officer and S and S.phase == "reserve")
+    versionsBtn:SetShown(canStart or officer)
+    raidHelp:SetPoint("TOPRIGHT", versionsBtn:IsShown() and -86 or 0, -30)
     endBtn:SetShown(NS.IsHost() and S.phase == "live")
 
     if not S then

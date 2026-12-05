@@ -112,7 +112,7 @@ me.RegisterSkin("RaidLootController", function(Kit)
     end
 end)
 
--- /rlc daylight: the option, listed on the Commands tab beside "minimap".
+-- /rlc daylight: the option, listed on the Commands page beside "minimap".
 local at = #NS.Commands + 1
 for i, c in ipairs(NS.Commands) do
     if c.cmd == "minimap" then

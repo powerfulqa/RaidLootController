@@ -54,7 +54,7 @@ With DaylightUI installed, the window takes its look (`/rlc daylight` turns that
 | `/rlc bench <First Surname>` | Officers: bench a player who sits out |
 | `/rlc report` | Copy a summary of your setup and the raid, for troubleshooting |
 
-The Commands tab in the window lists them all with a Run button, and the Help tab answers the usual questions, with a search box.
+The Help tab answers the usual questions, with a search box, and its Commands button lists every command with a Run button.
 
 ## FAQ
 

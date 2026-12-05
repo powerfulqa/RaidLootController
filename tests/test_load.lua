@@ -196,7 +196,6 @@ local G = {
     TradeFrame = newFrame(),
     DEFAULT_CHAT_FRAME = newFrame(),
     UISpecialFrames = {},
-    StaticPopupDialogs = {},
     SlashCmdList = {},
     SOUNDKIT = {},
     Enum = { LootMethod = { Masterlooter = 2, Group = 3 }, ItemQuality = {}, TooltipDataType = { Item = 0 } },
@@ -338,7 +337,6 @@ local G = {
     PlaySound = function() end,
     ClearCursor = function() end,
     ClickTradeButton = function() end,
-    StaticPopup_Show = function() end,
     GameTooltip_Hide = function() end,
     ButtonFrameTemplate_HidePortrait = function() end,
     HandleModifiedItemClick = function() end,
@@ -677,6 +675,34 @@ try("version ping", function()
 end)
 
 -- Whisper link: only to raiders never heard from, never twice, never in the demo.
+-- Our own Yes/No box (NS.Confirm): fn runs on Yes only, with the typed
+-- text when it asks for some.
+local function clickButton(label)
+    for _, b in ipairs(frames) do
+        if b.text == label and b.scripts.OnClick then
+            b.scripts.OnClick(b)
+            return
+        end
+    end
+    error("no button " .. label)
+end
+reset()
+try("confirm box", function()
+    local ran = 0
+    NS.Confirm("Sure?", function()
+        ran = ran + 1
+    end)
+    clickButton("No")
+    check(ran == 0, "No does not run it")
+    NS.Confirm("Sure?", function()
+        ran = ran + 1
+    end)
+    clickButton("Yes")
+    check(ran == 1, "Yes runs it")
+    clickButton("Yes")
+    check(ran == 1, "and only once")
+end)
+
 reset()
 try("whisper link", function()
     group[3] = { "Bob", "Stub" }
@@ -689,9 +715,6 @@ try("whisper link", function()
     G.UnitIsGroupLeader = function(unit)
         return unit == "raid1"
     end
-    G.StaticPopup_Show = function(which, _, _, fn)
-        StaticPopupDialogs[which].OnAccept(nil, fn) -- the player clicks Yes
-    end
     fire("GROUP_ROSTER_UPDATE")
     NS.ShowPage("versions")
     runTimers()
@@ -702,6 +725,8 @@ try("whisper link", function()
         end
     end
     button.scripts.OnClick(button)
+    check(#whispers == 0, "nothing is sent before the Yes click")
+    clickButton("Yes")
     -- Ann answered the ping above, so only Bob has no addon.
     check(#whispers == 1 and whispers[1] == "WHISPER Bob Stub", "the link goes to the raider without the addon")
     button.scripts.OnClick(button)
