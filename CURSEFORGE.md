@@ -50,6 +50,7 @@ With DaylightUI installed, the window takes its look (`/rlc daylight` turns that
 | `/rlc` | Open the window |
 | `/rlc demo` | Look around a made-up raid (nothing is sent or saved) |
 | `/rlc reserve <item>` | Reserve an item before the raid starts |
+| `/rlc versions` | See who in your group and guild has the addon |
 | `/rlc timer <15-60>` | Officers: seconds to say I want this, then to roll |
 | `/rlc bench <First Surname>` | Officers: bench a player who sits out |
 | `/rlc report` | Copy a summary of your setup and the raid, for troubleshooting |
@@ -79,6 +80,9 @@ Regulars come from the raid host's saved history. Have your usual raid leader ho
 **My reserve didn't pay out.**
 You have to be in the group, the item has to suit your loot spec, and the reserve must not be used up. Winning another item first uses it up, unless you're a regular. A free roll never does.
 
+**My reserve was refused: "No item has that ID."**
+The number you typed isn't a real item. Shift-click the item into the box, pick it from your wishlist with Pick..., or find it in the Catalogue and click Reserve this.
+
 **Three of us reserved the same item.**
 Only you three roll. Players without an item go first, then regulars. If that leaves one of you, it's theirs with no roll, and the Loot tab says so.
 
@@ -95,6 +99,7 @@ No. The item goes back up and everyone rolls again.
 
 - Use Master Looter. On group loot the game's own Need/Greed rolls come first.
 - The master looter needs the addon, and should be the host or an officer.
+- Versions, top right of the Raid tab, shows who in the group has the addon. Whisper link sends the download to the ones who don't.
 - Bound items can be traded only for a short time after the drop. Anything not handed over goes on a still-to-trade list that glows in the giver's bags, with a warning when 20 minutes are left.
 - Players without the addon have no loot spec. Set theirs with Set spec on the Raid tab.
 - Only the raid host can end the raid. End raid then New raid wipes every lock and reopens reserves, so only do it for a new night.
