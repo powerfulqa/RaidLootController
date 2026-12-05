@@ -4,7 +4,9 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
-### Unreleased
+### v0.10.0
+
+**Less to look at, fewer surprises.** Two tabs folded away, clearer screens when there is nothing to show, and safer behind the scenes.
 
 - **Six tabs instead of eight.** Versions now opens from a button on the Raid tab (or `/rlc versions`), and Commands from a button on the Help tab.
 - A reserve or an added item with an ID that is not a real item is refused ("No item has that ID.").
