@@ -920,6 +920,19 @@ do -- reserves close once a drop is on the list, unchanged reserves send nothing
     check(act(B, { "RES", 18814 }) == nil, "no reserve after a drop is added")
 end
 
+do -- an item ID the game does not know is refused, for a reserve and an add
+    fresh()
+    ctx.itemKnown = function(id)
+        return id ~= 295132
+    end
+    local ok, why = act(A, { "RES", 295132 })
+    check(ok == nil and why == "No item has that ID.", "no reserve on a made-up item ID")
+    check(act(A, { "RES", 19019 }), "a real one is fine")
+    check(act(A, { "RES", 0 }), "and clearing needs no item")
+    check(act(HOST, { "ADD", "item:295132" }) == nil, "no add of a made-up item ID")
+    ctx.itemKnown = nil
+end
+
 do -- a reserve must suit the class and loot spec when the host knows the item
     fresh()
     ctx.describe = function(s)

@@ -7,6 +7,9 @@ Per-release notes. For what the addon does, see the [README](README.md).
 ### Unreleased
 
 - **Six tabs instead of eight.** Versions now opens from a button on the Raid tab (or `/rlc versions`), and Commands from a button on the Help tab.
+- A reserve or an added item with an ID that is not a real item is refused ("No item has that ID.").
+- An ended raid no longer looks like it is still running: the Raid tab says it ended, shows your reserve as last raid's, and hides the officer buttons.
+- Catalogue: clicking a boss turns Wishlist off, so its drops show, and an empty list now says why (empty wishlist, no match, nothing for your spec, no drops yet).
 - The roll card's countdown does less work while it runs.
 - Bag marks, tooltip lines and the Yes/No boxes no longer touch Blizzard's own frames in ways that could cause errors. The Yes/No and Bench by name boxes now sit in the middle of the window and close with it.
 

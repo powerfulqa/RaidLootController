@@ -1056,6 +1056,11 @@ local intentCtx = {
     describe = function(itemString) -- RLC_Specs.lua loads after this file
         return NS.Specs.DescribeItem(itemString)
     end,
+    -- The client's item table, cached or not (RLC_Catalog.lua drops
+    -- unknown ids the same way).
+    itemKnown = function(id)
+        return id ~= nil and C_Item.GetItemInfoInstant(id) ~= nil
+    end,
     dry = NS.DryLastRaid,
     since = function(key)
         local up = interestAt[NS.S().id .. "\t" .. key]

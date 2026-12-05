@@ -178,8 +178,13 @@ only from the session host (and `NEW` only from a leader or assistant).
     - Name collisions: whether two group members can share a spelling (if
       so, `NS.Canon` now refuses it).
     - `C_Item.GetItemInfoInstant` knows every real raid item uncached
-      (catalogue merges drop items it does not know):
-      `/dump C_Item.GetItemInfoInstant(16800)` on a fresh login.
+      (catalogue merges drop items it does not know, and since 2026-12-05
+      the host refuses a reserve or ADD of an unknown id, `ctx.itemKnown`):
+      `/dump C_Item.GetItemInfoInstant(16800)` on a fresh login. If a real
+      Forever item (new content, high ids) comes back nil, real reserves are
+      refused: drop `itemKnown` from `intentCtx`.
+      *Seen in game 2026-12-05 (solo):* a made-up id (295132) is refused
+      with "No item has that ID.", a real one is accepted.
 
 21. New after the 2026-10-26 audit, all unmeasured:
     - The home-made spec flyout (`showFlyout` in `RLC_UI.lua`, replacing
@@ -439,6 +444,9 @@ only from the session host (and `NEW` only from a leader or assistant).
     window closes it; Whisper link still sends from its Yes click; Bench...
     > Add by name: the field has focus, guild names fill in while typing and
     not while deleting, Enter is OK, Escape cancels.
+    *Seen in game 2026-12-05 (solo):* an ended raid's Raid tab (ended line,
+    "Your reserve last raid", no officer buttons) and the Catalogue (boss
+    click turns Wishlist off, empty-list reasons) look right.
 
 ## Dev tooling
 

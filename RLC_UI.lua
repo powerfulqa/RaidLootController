@@ -1870,6 +1870,8 @@ local function refreshRaid(S)
         raidHelp:SetText("No raid session. The raid leader or an assistant starts one with New raid.")
     elseif S.phase == "reserve" then
         raidHelp:SetText("Reserve one item. Only you reserved it: it is yours. Several did: only they roll.")
+    elseif S.phase == "ended" then
+        raidHelp:SetText("This raid has ended. Who won what is kept on the History tab.")
     else
         raidHelp:SetText(
             "One item each before anyone gets two. After a win, you roll only if nobody without one wants it."
@@ -1878,7 +1880,10 @@ local function refreshRaid(S)
 
     local reserving = S ~= nil and S.phase == "reserve"
     local mine = S and S.reserves[me]
-    resLabel:SetText("Your reserve: " .. (mine and NS.LinkOf("item:" .. mine) or "none"))
+    resLabel:SetText(
+        (S and S.phase == "ended" and "Your reserve last raid: " or "Your reserve: ")
+            .. (mine and NS.LinkOf("item:" .. mine) or "none")
+    )
     resLabel:SetShown(S ~= nil)
     -- Reserves close at the first item on the list.
     local resOpen = reserving and next(S.items) == nil
@@ -2026,10 +2031,12 @@ local function refreshRaid(S)
 
     -- Locks and specs wait until an open roll is closed (the host refuses).
     local rolling = rollOpen(S)
-    local rowPicked = officer and raidSel ~= nil
+    -- Officer tools are for a raid still running, not one that has ended.
+    local running = S ~= nil and S.phase ~= "ended"
+    local rowPicked = officer and running and raidSel ~= nil
     lockBtn:SetShown(rowPicked)
     lockBtn:SetEnabled(not rolling)
-    pickHint:SetShown(officer and raidSel == nil)
+    pickHint:SetShown(officer and running and raidSel == nil)
     benchBtn:SetShown(officer and S.phase ~= "ended")
     timerBtn:SetShown(officer and S.phase ~= "ended")
     timerBtn:SetText(("Timer: %ds"):format(Rules.RollWait(S)))
@@ -2080,7 +2087,7 @@ local function refreshRaid(S)
     local btnY = owed and 40 or 0
     benchBtn:SetPoint("BOTTOMLEFT", 0, btnY)
     lockBtn:SetPoint("BOTTOMLEFT", benchBtn:IsShown() and 96 or 0, btnY)
-    local top = officer and (btnY + 22) or owed and 22 or nil
+    local top = (officer and S and S.phase ~= "ended") and (btnY + 22) or owed and 22 or nil
     local listY = top and (top + 12) or 6
     players.frame:SetPoint("BOTTOMLEFT", rpg, "BOTTOMLEFT", 4, listY)
     players.frame:SetPoint("BOTTOMRIGHT", rpg, "BOTTOMRIGHT", -26, listY)

@@ -1059,7 +1059,7 @@ end
 --
 -- ctx = { classOf = fn(name) -> classID|nil, now = number }, and optional
 -- since(key), rollingSince(key), inEncounter(), isMasterLooter(name),
--- describe(itemString), dry().
+-- describe(itemString), dry(), itemKnown(itemID) (false: no such item).
 -- Requests anyone may make:      WANT key 0|1, RES itemID, SPEC specKey
 -- Master looter or officer:      MLGAVE key name
 -- Officer requests:              ADD itemString, START key, CALL key, DELIV key,
@@ -1231,6 +1231,9 @@ function Rules.Intent(S, who, req, ctx)
         if (S.reserves[who] or 0) == id then
             return {} -- nothing changed: send nothing
         end
+        if id > 0 and ctx.itemKnown and not ctx.itemKnown(id) then
+            return nil, "No item has that ID."
+        end
         if id > 0 and ctx.describe then
             -- Only gear your class and loot spec can use (when the host
             -- knows the item; an unknown one reads as fitting everyone).
@@ -1338,6 +1341,9 @@ function Rules.Intent(S, who, req, ctx)
     if kind == "ADD" then
         if not Rules.ValidItemString(req[2]) then
             return nil, "Not an item."
+        end
+        if ctx.itemKnown and not ctx.itemKnown(Rules.ItemIDOf(req[2])) then
+            return nil, "No item has that ID."
         end
         -- req[3]: where it came from (corpse + loot slot). The same slot
         -- added twice, after a reload or by a second officer, is refused.

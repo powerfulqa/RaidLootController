@@ -118,7 +118,9 @@ local tree = List(cp, 260, 330, { 220 }, false, function(row)
         expanded[row.instID] = not expanded[row.instID] or nil
         expandRev = expandRev + 1
     else
-        catBoss, catItem = row, nil
+        -- A boss click means "show me this boss": the search and the
+        -- wishlist filter would hide its drops.
+        catBoss, catItem, catWish = row, nil, false
         search:SetText("")
     end
     NS.Refresh()
@@ -171,6 +173,11 @@ end
 catItems.frame:SetPoint("TOPLEFT", 270, -46)
 catItems.frame:SetPoint("BOTTOMLEFT", cp, "BOTTOMLEFT", 270, 58)
 catItems.frame:SetPoint("BOTTOMRIGHT", cp, "BOTTOMRIGHT", -26, 58)
+-- Why the list is empty, in the middle of it, so a blank list never just looks broken.
+local catEmpty = Text(catItems.frame, "GameFontDisable", "CENTER")
+catEmpty:SetPoint("LEFT", 20, 0)
+catEmpty:SetPoint("RIGHT", -20, 0)
+catEmpty:SetWordWrap(true)
 -- Who saw an item drop: "You" when we did, then the players heard from.
 -- `first`: first names only, for the narrow column.
 local function seenBy(rec, first)
@@ -448,6 +455,22 @@ local function drawLists()
             return #seenBy(e.rec)
         end,
     })
+    local why
+    if #shown == 0 then
+        if catWish and not next(wish) then
+            why = "Your wishlist is empty. Pick an item and click Wish to star it."
+        elseif query ~= "" or catWish then
+            why = catWish and "None of your starred items match." or "Nothing matches your search."
+        elseif catSpec and (catBoss or next(cat)) then
+            why = "Nothing here suits your loot spec. Turn My spec off to see everything."
+        elseif catBoss then
+            why = "No drops recorded for this boss yet."
+        else
+            why = "Pick a boss on the left to see what it drops."
+        end
+    end
+    catEmpty:SetText(why or "")
+    catEmpty:SetShown(why ~= nil)
     catItems:Set(#shown, function(r, i)
         local e = shown[i]
         r.data = e.rec
