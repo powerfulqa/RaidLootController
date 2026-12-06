@@ -4,6 +4,13 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### v0.10.1
+
+**Two groups, one raid.** A small release ahead of the next raid night.
+
+- When two groups join into one raid, each kept running its own raid without a word. The host and the group leader now get a line in chat, and the leader is told to click New raid so everyone is in one. Help explains what carries over (nothing: wins and reserves start fresh).
+- `/rlc report` now lists the last roll lines the host saw, and whether each could be read. Paste it after a raid night if rolls went missing.
+
 ### v0.10.0
 
 **Less to look at, fewer surprises.** Two tabs folded away, clearer screens when there is nothing to show, and safer behind the scenes.
