@@ -18,6 +18,7 @@ RLC_Loot.lua
 RLC_Catalog.lua
 RLC_Specs.lua
 RLC_UI.lua
+RLC_UI_Raid.lua
 RLC_UI_History.lua
 RLC_UI_Stats.lua
 RLC_UI_Catalog.lua
