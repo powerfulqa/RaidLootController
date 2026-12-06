@@ -903,5 +903,22 @@ try("secret values", function()
     runTimers()
     check(#sent == 0 or sentOn("WHISPER") == "", "a secret whisper gets no answer")
 end)
+
+-- Two raids in one group: the other host's updates are kept out, and our
+-- host (or the leader) is told once.
+reset()
+try("second host", function()
+    check(NS.IsHost(), "we still host the raid from above")
+    local function fromAnn(op)
+        fire("CHAT_MSG_ADDON", "RLC1", Rules.EncodeOp(op), "RAID", "Ann Stub")
+    end
+    fromAnn({ "PHASE", "ended" })
+    check(#printed == 0, "another raid ending is not a warning")
+    fromAnn({ "PHASE", "live" })
+    check(#printed == 1 and printed[1]:find("second raid", 1, true), "another host's update warns")
+    fromAnn({ "PHASE", "live" })
+    check(#printed == 1, "once per raid and sender")
+    check(NS.S().host == NS.Me(), "our raid is untouched")
+end)
 print(string.format("test_load: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

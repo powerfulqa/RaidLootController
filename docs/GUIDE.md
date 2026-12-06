@@ -19,6 +19,7 @@ Notes:
 - If loot is not on Master Looter and an added item is not in the adder's bags, the addon warns that whoever looted it must trade it.
 - If a boss is pulled during a roll, the rolls are wiped after the fight and everyone rolls again.
 - The addon gives items by master loot only when the raid host leads the group or is the master looter.
+- When two groups join into one raid, each keeps its own raid until the group leader clicks **New raid**. Until then the host and the leader get a warning in chat. Wins and reserves from before the merge do not carry over.
 
 ## The rules
 

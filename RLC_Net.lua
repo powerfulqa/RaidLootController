@@ -380,6 +380,9 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
             if not acceptNew(S, op, sender) then
                 drop("new raid refused")
                 refusedNew[sender] = true -- its later ops are not a missed NEW
+                if op[3] == sender then
+                    NS.OtherHost(sender) -- their own raid, which we keep out
+                end
             else
                 S = Rules.Apply(nil, op)
                 -- Not started by the group leader: never trusted for the
@@ -405,6 +408,10 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
             wantSync = true
         else
             drop("not from the host")
+            -- A host's last word on an ended raid is not a second raid.
+            if not (kind == "PHASE" and op[2] == "ended") then
+                NS.OtherHost(sender)
+            end
         end
     end
     -- An op from the host that does not fit our copy means we missed

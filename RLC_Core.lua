@@ -757,6 +757,34 @@ function NS.IsHost()
     return S ~= nil and S.host == NS.Me() and S.phase ~= "ended"
 end
 
+-- A group member other than our host sends raid updates: they host a raid
+-- of their own (two groups merged, or two players clicked New raid). Ops
+-- count only from our host, so both raids run side by side until the
+-- leader starts one for everyone. Told once per raid and sender, to our
+-- host and the group leader only: they are the ones who can fix it.
+local toldOtherHost = {} -- our session id .. " " .. sender -> true
+function NS.OtherHost(sender)
+    local S, me = NS.S(), NS.Me()
+    local mine = roster[me]
+    if not S or S.phase == "ended" or sender == S.host or not roster[sender] then
+        return
+    end
+    if not NS.IsHost() and not (mine and mine.lead) then
+        return
+    end
+    local key = S.id .. " " .. sender
+    if toldOtherHost[key] then
+        return
+    end
+    toldOtherHost[key] = true
+    NS.Print(
+        "%s is running a second raid in this group, so loot is split between two raids. %s",
+        NS.ColorName(sender),
+        (mine and mine.lead) and "Click New raid on the Raid tab so everyone is in one."
+            or "Ask the group leader to click New raid so everyone is in one."
+    )
+end
+
 function NS.IsOfficer()
     local S = NS.S()
     return S ~= nil and Rules.IsOfficer(S, NS.Me())

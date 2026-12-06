@@ -442,6 +442,14 @@ local ENTRIES = {
             .. "has to loot it and trade it on. Raid drops are bind on pickup, so that also needs the "
             .. "game to allow trading bound loot to the people at the kill.",
     },
+    {
+        q = "Two groups joined into one raid. What now?",
+        a = "Each group keeps its own raid until the group leader clicks New raid on the Raid tab. "
+            .. "Until then loot is split between two raids, and the host and the leader see a warning "
+            .. "in chat. Wins and reserves from the earlier raids don't carry over: everyone reserves "
+            .. "again, and a win before the merge does not lock you in the new raid.",
+        tab = "raid",
+    },
 
     { section = "catalog", title = "Catalogue, history and stats" },
     {
