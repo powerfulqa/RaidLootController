@@ -295,6 +295,18 @@ function NS.BugReport()
     table.sort(seen)
     add("Versions heard in the group: %s", #seen > 0 and table.concat(seen, ", ") or "none")
     add("Versions heard outside the group: %d players", others)
+    -- Roll lines seen as host: read, outside group, no match, or secret.
+    local rolls = RaidLootControllerDB.rollLog or {}
+    add("Roll lines seen as host (last %d): %s", NS.Loot.ROLL_LOG_MAX, #rolls > 0 and "" or "none")
+    for _, e in ipairs(rolls) do
+        add(
+            "  %s%s %s%s",
+            date("%m-%d %H:%M:%S", e.t or 0),
+            e.fight and " (fight)" or "",
+            e.what == "secret" and ("secret x" .. (e.n or 1)) or tostring(e.what),
+            e.text and (": " .. e.text) or ""
+        )
+    end
     add("")
     add("What happened, and what did you expect?")
     return table.concat(lines, "\n")
@@ -1246,6 +1258,7 @@ NS.On("ADDON_LOADED", function(name)
     DB.classes = type(DB.classes) == "table" and DB.classes or {}
     DB.owed = type(DB.owed) == "table" and DB.owed or {}
     DB.catalog = type(DB.catalog) == "table" and DB.catalog or {}
+    DB.rollLog = type(DB.rollLog) == "table" and DB.rollLog or {} -- roll lines the host saw (RLC_Loot.lua)
     DB.mySpec = type(DB.mySpec) == "table" and DB.mySpec or {} -- "Name-Realm" -> spec picked by hand
     -- "Name-Realm" -> itemID -> true: each character's Catalogue wishlist (NS.Wish).
     DB.wish = type(DB.wish) == "table" and DB.wish or {}

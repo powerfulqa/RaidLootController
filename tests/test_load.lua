@@ -344,8 +344,10 @@ local G = {
     geterrorhandler = function()
         return error
     end,
-    canaccessvalue = function()
-        return true
+    -- The game's secret values: the string "SECRET" stands for one, so the
+    -- NS.CanRead refusals run (RCLootCouncil's test stubs do the same).
+    canaccessvalue = function(v)
+        return v ~= "SECRET"
     end,
     TooltipDataProcessor = {
         AddTooltipPostCall = function(_, fn)
@@ -858,5 +860,48 @@ do
     check(g["Ann Stub"] == "MAGE" and g["Bob Pine"] == "PRIEST", "guild names with a realm or a hyphen are read")
     check(g["Cat"] == nil and g["Dee Oak"] == nil, "a bare first name or an unknown class is left out")
 end
+
+-- Secret values: every guarded path refuses them without an error, and the
+-- host's roll log (for /rlc report) keeps what it saw.
+reset()
+try("secret values", function()
+    local me, t = NS.Me(), tostring(GetServerTime())
+    NS.ApplyOps({ { "NEW", me .. "-" .. t, me, "Molten Core", t } })
+    check(NS.IsHost(), "we host a raid")
+    local log = RaidLootControllerDB.rollLog
+    for i = #log, 1, -1 do
+        log[i] = nil
+    end
+    fire("CHAT_MSG_SYSTEM", "SECRET")
+    fire("CHAT_MSG_SYSTEM", "SECRET")
+    check(#printed == 1 and printed[1]:find("can't be read", 1, true), "a secret roll line is told once")
+    check(#log == 1 and log[1].what == "secret" and log[1].n == 2, "a run of secret lines is one log entry")
+    fire("CHAT_MSG_SYSTEM", "Ann Stub rolls 42 (1-100)")
+    fire("CHAT_MSG_SYSTEM", "Stranger Stub rolls 7 (1-100)")
+    fire("CHAT_MSG_SYSTEM", "Ann Stub rolls a die (1-100)")
+    fire("CHAT_MSG_SYSTEM", "You are now away.")
+    check(#log == 4, "only roll-like lines are logged")
+    check(log[2].what == "read" and log[3].what == "outside group" and log[4].what == "no match", "each marked")
+    local report = NS.BugReport()
+    check(
+        report:find("secret x2", 1, true) and report:find("outside group: Stranger", 1, true),
+        "the report lists them"
+    )
+    for i = 1, NS.Loot.ROLL_LOG_MAX + 5 do
+        fire("CHAT_MSG_SYSTEM", "Ann Stub rolls " .. i .. " (1-100)")
+    end
+    check(#log == NS.Loot.ROLL_LOG_MAX, "the log keeps only the last lines")
+    -- The other guarded reads: none may throw on a secret.
+    fire("UI_INFO_MESSAGE", 0, "SECRET")
+    fire("UI_ERROR_MESSAGE", 0, "SECRET")
+    fire("CHAT_MSG_WHISPER", "SECRET", "Ann Stub")
+    fire("CHAT_MSG_WHISPER", "!rlc reserve 16800", "SECRET")
+    fire("CHAT_MSG_ADDON", "RLC1", "SECRET", "RAID", "Ann Stub")
+    fire("CHAT_MSG_ADDON", "RLC1", "x", "RAID", "SECRET")
+    fire("ENCOUNTER_END", "SECRET", "SECRET", 1, 40, 1)
+    fire("ENCOUNTER_LOOT_RECEIVED", 663, 16800, "SECRET", 1, "Ann Stub")
+    runTimers()
+    check(#sent == 0 or sentOn("WHISPER") == "", "a secret whisper gets no answer")
+end)
 print(string.format("test_load: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

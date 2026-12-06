@@ -80,6 +80,34 @@ local function resetHidden()
 end
 NS.On("ENCOUNTER_END", resetHidden)
 NS.On("PLAYER_ENTERING_WORLD", resetHidden)
+
+-- The last roll-like system lines the host saw, for /rlc report (saved, so
+-- a /reload keeps them). One real raid then shows whether rolls read inside
+-- a raid instance and whether a roll from outside the group reaches us.
+-- Secret lines carry no text: a run of them is one entry with a count.
+Loot.ROLL_LOG_MAX = 30
+local function logRoll(what, text)
+    local log = RaidLootControllerDB and RaidLootControllerDB.rollLog
+    if not log or (NS.Demo and NS.Demo.active) then
+        return
+    end
+    local last = log[#log]
+    if what == "secret" and last and last.what == "secret" then
+        last.n = last.n + 1
+        return
+    end
+    log[#log + 1] = {
+        t = GetServerTime(),
+        what = what,
+        text = text and text:sub(1, 120),
+        n = 1,
+        fight = C_InstanceEncounter.IsEncounterInProgress() == true,
+    }
+    while #log > Loot.ROLL_LOG_MAX do
+        table.remove(log, 1)
+    end
+end
+
 NS.On("CHAT_MSG_SYSTEM", function(text)
     if not NS.IsHost() and not NS.debug then
         return
@@ -88,6 +116,7 @@ NS.On("CHAT_MSG_SYSTEM", function(text)
     -- instances); reading one would throw. The host hears it once per
     -- fight or zone.
     if not NS.CanRead(text) then
+        logRoll("secret")
         if not toldHidden then
             toldHidden = true
             NS.Print("Rolls can't be read right now (usually during a boss fight). Ask for them again later.")
@@ -96,6 +125,11 @@ NS.On("CHAT_MSG_SYSTEM", function(text)
     end
     rollPattern = rollPattern or Rules.FormatPattern(RANDOM_ROLL_RESULT or "%s rolls %d (%d-%d)")
     local name, roll, low, high = Rules.ParseRoll(text, rollPattern)
+    if name then
+        logRoll(NS.roster[NS.Canon(name, true) or ""] and "read" or "outside group", text)
+    elseif text:find("%(%d+%-%d+%)") then
+        logRoll("no match", text)
+    end
     if NS.debug and (name or text:find("%(%d+%-%d+%)")) then
         NS.Print("debug: %q -> %s", text, name and (name .. " rolled " .. roll) or ("no match for " .. rollPattern))
     end

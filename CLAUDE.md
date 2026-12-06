@@ -83,6 +83,10 @@ only from the session host (and `NEW` only from a leader or assistant).
    instance, and `RANDOM_ROLL_RESULT` parses on this client.
    *Measured 2026-10-09 (Mechanic probe, solo):* `RANDOM_ROLL_RESULT` is
    `%s rolls %d (%d-%d)`. Readability inside a raid instance is still open.
+   *Since 2026-12-06:* the host's `/rlc report` lists the last 30 roll-like
+   system lines (read / outside group / no match / secret xN, with "(fight)"),
+   saved in `RaidLootControllerDB.rollLog`. One raid night's report answers
+   this item and item 13.
 3. Master loot is offered by the server: `GetMasterLootCandidate` /
    `GiveMasterLoot` work. If not, the trade path is the only delivery.
 4. Trade auto-fill: `UnitFullName("npc")` names the trade partner, and
