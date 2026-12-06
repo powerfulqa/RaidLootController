@@ -345,7 +345,7 @@ local G = {
         return error
     end,
     -- The game's secret values: the string "SECRET" stands for one, so the
-    -- NS.CanRead refusals run (RCLootCouncil's test stubs do the same).
+    -- NS.CanRead refusals run.
     canaccessvalue = function(v)
         return v ~= "SECRET"
     end,
@@ -635,7 +635,7 @@ try("joins a raid", function()
     runTimers()
 end)
 check(NS.roster["Ann Stub-Realm"] ~= nil, "the roster knows Ann")
--- Some clients spell a sender "First-Surname" (Gargul handles both on Forever).
+-- A sender can also be spelled "First-Surname".
 check(NS.Canon("Ann Stub") == "Ann Stub-Realm", "First Surname is Ann")
 check(NS.Canon("Ann-Stub", true) == "Ann Stub-Realm", "so is First-Surname, even strictly")
 

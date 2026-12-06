@@ -18,18 +18,17 @@ In a raid with someone from another underlying realm:
   spell that player differently. If `RegionalUniqueNamesEnabled()` is true,
   drop the realm from `NS.Canon`.
 
-Gargul v8.1.4 (a loot addon with a Forever build) treats `GetRealmName()` as
-a server label, not a realm, and stores players as "First Surname" with no
-realm. Its Comm code also says a sender can arrive as "First-Surname"
-(`NS.Canon` maps that spelling from the release after v0.9.6). Check the label against what
-groupmates' `UnitFullName` returns:
+`GetRealmName()` may be a server label, not a realm, and a sender can
+arrive as "First-Surname" (`NS.Canon` maps that spelling from the release
+after v0.9.6). Check the label against what groupmates' `UnitFullName`
+returns:
 
 ```
 /run print("label", GetRealmName(), GetNormalizedRealmName(), "me", UnitFullName("player"))
 ```
 
 - If the label never matches anyone's `UnitFullName` realm and every full
-  name is unique, drop the realm from the canonical name, as Gargul does.
+  name is unique, drop the realm from the canonical name.
 
 ## (b) SendChatMessage outside a click
 

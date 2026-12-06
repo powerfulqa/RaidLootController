@@ -122,7 +122,7 @@ New:
 
 Removed:
 
-- The built-in DaylightUI look and `/rlc daylight`. To dress the window, the spec menu and the copy window, use DaylightAddonSkins' Auto Skinner.
+- The built-in DaylightUI look and `/rlc daylight`. To dress the window, the spec menu and the copy window, use a UI skin addon.
 
 Fixed:
 
@@ -170,8 +170,8 @@ New:
 
 Fixed:
 
-- Fast-loot addons (Leatrix Plus) emptying the loot window early no longer hide drops from the raid or the catalogue.
-- Minimap button collectors (Leatrix Plus and others) no longer replace the button's tooltip with a "custom button" notice.
+- Fast-loot addons emptying the loot window early no longer hide drops from the raid or the catalogue.
+- Minimap button collectors no longer replace the button's tooltip with a "custom button" notice.
 
 ### v0.7.0
 
@@ -299,7 +299,7 @@ Looks:
 
 ### v0.5.0
 
-**Tighter and lighter.** An audit against the Forever API, a performance pass, and ideas from RCLootCouncil, Gargul and RollFor.
+**Tighter and lighter.** An audit against the Forever API, a performance pass.
 
 - **No addon? Reserve by whisper.** Players without the addon whisper the raid host `!rlc reserve <item or ID>`, and the host's addon whispers back. Same rules as the Reserve button.
 - **Master loot is confirmed.** An item only counts as delivered once it leaves the loot window. If the give fails (full bags, a unique item, out of range), it goes on the "still to trade" list instead of being lost.

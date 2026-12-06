@@ -14,7 +14,7 @@ Against the neighbours:
 - DKP / EPGP addons: nothing to save up, nothing to spend, no ledger to argue over.
 - Loot council addons: nobody votes. Officers follow the same rules, and what
   they do by hand goes in an officer log.
-- Soft-reserve tools and Gargul: the rules are enforced in the addon, not
+- Soft-reserve tools: the rules are enforced in the addon, not
   read out in voice. A player who cannot roll is told which rule says so.
 
 ## The choice it puts to a guild
@@ -38,7 +38,7 @@ information a raider needs to decide "do I want this" (who it suits, the
 upgrade, the catalogue of what drops, the wishlist).
 
 Out: anything a raider does outside loot. No auto-accept, no auto-invite, no
-DBM / boss timers, no gear advice beyond "suits your spec", no quest or bag
+boss timers, no gear advice beyond "suits your spec", no quest or bag
 features. A request from players can reopen this; an idea from an AI cannot.
 
 ## UI rules
@@ -113,9 +113,9 @@ Also from that file:
 - **ASCII only** in code and strings. Already a rule here (no em dashes).
 - **Only read code you may read.** Never study, or let an AI read, another
   addon's code unless it has an open-source licence or its author said yes.
-  This addon's own licence asks the same of others. Comments that cite
-  other addons (RCLootCouncil, Gargul, Need, BetterBags) should be checked
-  against their licences.
+  This addon's own licence asks the same of others. Code, comments and
+  docs do not name other addons as a source or comparison; a name appears
+  only where our code works with that addon (BetterBags, DaylightUI).
 
 ## Learning references
 

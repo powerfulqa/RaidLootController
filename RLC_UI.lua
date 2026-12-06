@@ -2416,8 +2416,8 @@ end
 -- it round the minimap edge. /rlc minimap hides or shows it. Same shape as
 -- the WoWClearance button, which is measured working on this client.
 
--- The standard minimap-button library, when another addon (Leatrix Plus,
--- a button bag) has loaded it. RLC ships no libraries, but such collectors
+-- The standard minimap-button library, when another addon (a button
+-- bag) has loaded it. RLC ships no libraries, but such collectors
 -- wrap any other button with a "custom button" notice in place of our
 -- tooltip. So with the library present the button is registered through
 -- it (the WoWClearance pattern), and the kit button is the fallback.

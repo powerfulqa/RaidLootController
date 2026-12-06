@@ -293,8 +293,8 @@ only from the session host (and `NEW` only from a leader or assistant).
     removed after v0.9.1, back 2026-12-02 as a toggle (`/rlc daylight`) on
     request. Unmeasured with DaylightUI 2.5.6: the window, tabs, lists,
     flyout and copy window are dressed; the Next box keeps its gold / orange
-    border; the opacity slider fades the shell; it and DaylightAddonSkins'
-    Auto Skinner on together do not double-dress (both use `Kit.Window`'s
+    border; the opacity slider fades the shell; it and a UI skin addon's
+    auto skinner on together do not double-dress (both use `Kit.Window`'s
     once guard); without DaylightUI nothing changes.
 
 27. Catalogue "Seen by" (2026-11-15), unmeasured: the fourth column fits at
@@ -374,7 +374,7 @@ only from the session host (and `NEW` only from a leader or assistant).
     hidden until rolls are called; the dragged spot survives a reload
     (`RaidLootControllerDB.card`); I want this and Roll on the card work like
     the Loot tab's; a UI skin addon dresses it or leaves it readable.
-35. Roll card polish (2026-11-23, ideas from the Need addon), unmeasured:
+35. Roll card polish (2026-11-23), unmeasured:
     the border takes the item's quality colour (`C_Item.GetItemQualityByID`
     / `GetItemQualityColor`, grey until the item loads); the timer is a
     `StatusBar` on `Interface\TargetingFrame\UI-StatusBar`; rows show
@@ -382,7 +382,7 @@ only from the session host (and `NEW` only from a leader or assistant).
     at half alpha; the card fades in, and fades out after the 8 s linger; a
     card dragged to the lower half grows upward (saved by `BOTTOMLEFT`).
 
-36. Gargul round (2026-12-02), all unmeasured in game:
+36. Officer tools round (2026-12-02), all unmeasured in game:
     - Opacity: `f.Bg`, `f.TopTileStreaks` and `f.Inset.Bg` exist on Forever's
       `ButtonFrameTemplate` and fading them leaves text and border solid; the
       `UISliderTemplate` slider in the bottom bar drags in steps of 5 and the

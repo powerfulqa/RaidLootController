@@ -147,7 +147,7 @@ local added = {}
 
 -- The open loot window's items at or above the quality setting:
 -- { slot, itemString, source (corpse GUID), key }. The catalogue reads it too.
--- Fast-loot addons (Leatrix Plus, GW2_UI) take slots on LOOT_READY, before
+-- Fast-loot addons take slots on LOOT_READY, before
 -- LOOT_OPENED, so every read adds to a snapshot kept until LOOT_CLOSED: a
 -- slot looted away still counts. Keyed by source + slot, so a slot read on
 -- both events is one entry.
@@ -504,8 +504,7 @@ NS.On("TRADE_SHOW", function()
             picks[#picks + 1] = bagSlots[at]
         end
     end
-    -- One item per 0.1 s, as RCLootCouncil and Gargul do: placing them all
-    -- at once can fail. Stop if the trade closed or changed partner.
+    -- One item per 0.1 s: placing them all at once can fail. Stop if the trade closed or changed partner.
     for k, b in ipairs(picks) do
         C_Timer.After(0.1 * k, function()
             if tradeWho ~= who or not TradeFrame:IsShown() then

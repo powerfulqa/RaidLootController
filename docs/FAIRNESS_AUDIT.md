@@ -211,7 +211,7 @@ sandbagger or dry-farmer profit. Neither closes the sniper edge on its own
 ## Bad gear vs effort
 
 External research (DKP, EPGP, Loot Council, Suicide Kings, softres SR+,
-TMB, Gargul) agrees on one point. No-points guilds rarely weight loot by
+TMB) agrees on one point. No-points guilds rarely weight loot by
 gear or performance numbers. That becomes Loot Council politics, and it
 starves the players who most need gear, which is what fixes "contributes
 less". They gate *effort* with yes/no minimums instead:
@@ -235,7 +235,6 @@ All officer marks must be logged and visible, because favouritism is the
 known failure of every judgement-based system.
 
 Sources: [SK FAQ](https://www.wowace.com/projects/skg/pages/faq),
-[Gargul](https://www.curseforge.com/wow/addons/gargul),
 [TMB FAQ](https://thatsmybis.com/faq),
 [Method softres guide](https://www.method.gg/wow-classic/how-to-use-softres-it-for-your-raids-in-wow-classic-soft-reserve-hard-reserve-explained),
 [Guild Order Forever loot systems](https://guildorder.com/hi/games/wow_forever/wiki/loot-systems-for-a-10-and-a-20),
