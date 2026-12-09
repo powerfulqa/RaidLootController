@@ -175,7 +175,7 @@ local function refreshStats()
         r.cols[4]:SetText(regulars[name] and "|cff66ff66yes|r" or "")
         r.cols[5]:SetText(e.won)
         r.cols[6]:SetText(e.free > 0 and e.free or "")
-        r.cols[7]:SetText(string.format("%.1f", perRaid(name)))
+        r.cols[7]:SetText(string.format("%.2f", perRaid(name)))
         r.cols[8]:SetText(e.last > 0 and date("%d %b %y", e.last) or "|cff999999never|r")
     end)
 end

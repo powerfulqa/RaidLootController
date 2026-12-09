@@ -7,6 +7,7 @@ Per-release notes. For what the addon does, see the [README](README.md).
 ### Unreleased
 
 - The addon list and the minimap button use the Raid Loot Controller logo in place of the bag icon.
+- While an item is up and nothing waits on you, the line under the tabs says so, in place of "When a boss dies...".
 - Once rolls are called, the Loot tab and the roll card show only Roll. I want this is for before the roll; you never needed it to roll. The card now says "You can roll too" when you can roll but weren't one of the players it counts.
 - While a raid is running, the Raid tab no longer shows the raid name box and New raid. End raid takes their place and asks first.
 - Remove item and Undo win ask before they act.
@@ -15,7 +16,7 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - Catalogue: opens on a boss (the instance you are in, else the latest one) instead of an empty pane. Forget heard moved down beside Forget boss; Ask guild for updates is now Ask guild.
 - The roll card's buttons, X and timer bar take the DaylightUI look, and its X is smaller.
 - Dates read the same everywhere (09 Dec 26).
-- Stats: Per raid shows one decimal, and hovering a heading says what it counts.
+- Stats: Per raid shows two decimals (0.25, not 0.2), and hovering a heading says what it counts.
 - History: Delete raid moved to the end of the row.
 
 ### v0.10.1

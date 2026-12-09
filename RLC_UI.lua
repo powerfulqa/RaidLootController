@@ -1712,6 +1712,15 @@ local TAB_NAME = {
     commands = "Commands",
     help = "Help",
 }
+-- While an item is up and nothing waits on the player.
+local UP_TIPS = {
+    interest = function()
+        return "An item is up. Players say if they want it, then rolls are called. (Loot tab)"
+    end,
+    rolling = function()
+        return "Rolls are open. The roll closes when the timer ends. (Loot tab)"
+    end,
+}
 -- What this tab is for, when nothing waits on the player. S may be nil.
 local TAB_TIPS = {
     raid = function(S)
@@ -1837,7 +1846,10 @@ local function refreshNow()
         nextText:SetText("|cffffd100" .. step.text .. "|r" .. (where and ("  |cffffffff(" .. where .. " tab)|r") or ""))
         nextBox:SetBackdropBorderColor(1, 0.82, 0, 0.9) -- a gold edge while something waits on you
     else
-        local tip = TAB_TIPS[current]
+        -- An item up for interest or rolls says so on every tab, not the
+        -- tab's own "waiting for a boss" line.
+        local up = S and S.phase ~= "ended" and S.active and S.items[S.active]
+        local tip = up and UP_TIPS[up.state] or TAB_TIPS[current]
         nextText:SetText(tip and ("|cffaaaaaa" .. tip(S) .. "|r") or "")
         nextBox:SetBackdropBorderColor(0.4, 0.35, 0.25, 1)
     end
