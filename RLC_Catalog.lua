@@ -838,16 +838,17 @@ local function killKey(encID)
     return "E" .. encID .. ":" .. math.floor(GetServerTime() / 600)
 end
 
-NS.On("ENCOUNTER_END", function(encID, encName, _, _, success)
+-- A boss kill. ENCOUNTER_END and BOSS_KILL can both report one kill:
+-- the second within KILL_ECHO seconds is the same kill.
+local KILL_ECHO = 60
+local function onKill(encID, encName)
     if NS.Demo and NS.Demo.active then
         return -- NS.DB is the fake raid's: a real kill would be lost with it
     end
-    -- Checked before any comparison: comparing a secret value throws.
-    if not NS.CanRead(encID, encName, success) or success ~= 1 then
-        return
-    end
     local instID, instName, size = where()
     if not instID then
+        return
+    elseif lastKill and lastKill.encID == encID and GetTime() - lastKill.at < KILL_ECHO then
         return
     end
     lastKill = { instID = instID, encID = encID, name = encName, key = killKey(encID), at = GetTime() }
@@ -865,6 +866,19 @@ NS.On("ENCOUNTER_END", function(encID, encName, _, _, success)
     Catalog.CountKill(cat(), instID, instName, encID, encName, lastKill.key, GetServerTime())
     sized(instID, size)
     NS.Refresh()
+end
+
+NS.On("ENCOUNTER_END", function(encID, encName, _, _, success)
+    -- Checked before any comparison: comparing a secret value throws.
+    if NS.CanRead(encID, encName, success) and success == 1 then
+        onKill(encID, encName)
+    end
+end)
+-- A second report of the kill, in case ENCOUNTER_END is missing or unreadable.
+NS.On("BOSS_KILL", function(encID, encName)
+    if NS.CanRead(encID, encName) and type(encID) == "number" then
+        onKill(encID, encName)
+    end
 end)
 
 -- Boss key, boss name and kill id that loot opened now belongs to.

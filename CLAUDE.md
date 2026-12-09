@@ -89,6 +89,18 @@ only from the session host (and `NEW` only from a leader or assistant).
    this item and item 13.
 3. Master loot is offered by the server: `GetMasterLootCandidate` /
    `GiveMasterLoot` work. If not, the trade path is the only delivery.
+   *Read 2026-12-09 (players on the Forever forum, 2026-12-01, no Blizzard
+   reply: us.forums.blizzard.com/en/wow/t/2434268):* Master Looter is in use
+   and gives by hand. Forever's loot window also has a release-to-roll
+   option that gives the item to the highest need/greed roll by itself,
+   reportedly buggy (roll timer). It bypasses our rules: the master looter
+   must not use it on an item the addon runs. `/loot` shows loot history.
+   *Read from source 2026-12-09 (build 1.60.1.71346, unchanged since 70291):*
+   the master loot menu (`GroupLootFrame.lua`) has Assign Loot (ends in
+   `GiveMasterLoot`, which our hook sees) and Request Roll
+   (`DoMasterLootRoll(slot)`, the need/greed roll above). The server decides
+   which methods are offered: `C_PartyInfo.IsLootMethodAvailable(2)` /
+   `GetAvailableLootMethods()` answer item 3 before anyone sets the method.
 4. Trade auto-fill: `UnitFullName("npc")` names the trade partner, and
    `ClickTradeButton` after `PickupContainerItem` places the item.
 5. `ChatFrameUtil.InsertLink` fires on shift-click while the reserve box has
@@ -113,6 +125,9 @@ only from the session host (and `NEW` only from a leader or assistant).
    *Read from source 2026-10-26:* `ENCOUNTER_END` success is a number (not a
    bool), `ENCOUNTER_LOOT_RECEIVED` carries itemLink 3rd, and instanceID is
    `GetInstanceInfo()`'s 8th return. Readability after a kill is still open.
+   *Since 2026-12-09:* `BOSS_KILL` (encounterID, encounterName) also counts
+   a catalogue kill; the same boss within 60 s is one kill. Measure which of
+   the two fires on Forever.
 9. `GUILD` addon messages reach guildmates who were not in the raid, and the
    catalogue answer election keeps it to one responder per instance.
 10. Spec detection: `C_SpecializationInfo.GetCombatConfigIDForSpecGroup` ->

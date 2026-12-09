@@ -750,6 +750,16 @@ try("catalogue messages", function()
     fire("ENCOUNTER_END", 663, "Lucifron", 1, 40, 1)
     local inst = NS.DB.catalog[409]
     check(inst and inst.b[663].kills == 1 and inst.size == 40, "a kill is counted and the instance gets its size")
+    local serverTime = GetServerTime
+    GetServerTime = function()
+        return serverTime() + 600 -- the echo lands in the next kill-id bucket
+    end
+    fire("BOSS_KILL", 663, "Lucifron")
+    GetServerTime = serverTime
+    check(inst.b[663].kills == 1, "BOSS_KILL after ENCOUNTER_END is the same kill")
+    fire("BOSS_KILL", 664, "Magmadar")
+    check(inst.b[664] and inst.b[664].kills == 1, "BOSS_KILL alone counts a kill")
+    fire("ENCOUNTER_END", 663, "Lucifron", 1, 40, 1)
     NS.Wish()[16800] = true
     local cd = { "CD", 409, "Molten Core", 663, "Lucifron", "item:16800", "E663:1", 100 }
     hear(cd, "GUILD", "Ann Stub")

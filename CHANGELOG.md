@@ -4,6 +4,10 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### v0.11.1
+
+- The Catalogue reads boss kills from a second game event too, so drops are filed under the right boss more reliably. A kill reported by both counts once.
+
 ### v0.11.0
 
 **Clearer rolls, a calmer Raid tab, and a new icon.**
