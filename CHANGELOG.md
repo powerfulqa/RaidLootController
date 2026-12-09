@@ -4,7 +4,9 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
-### Unreleased
+### v0.11.0
+
+**Clearer rolls, a calmer Raid tab, and a new icon.**
 
 - The addon list and the minimap button use the Raid Loot Controller logo in place of the bag icon.
 - While an item is up and nothing waits on you, the line under the tabs says so, in place of "When a boss dies...".
