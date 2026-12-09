@@ -1,4 +1,4 @@
--- RLC_Daylight.lua: when DaylightUI is installed, the window, its flyout and the
+-- RLC_Daylight.lua: when DaylightUI is installed, the window, its flyout, the roll card and the
 -- copy window adopt its look (through its public API only). Turn it off with
 -- /rlc daylight (saved as RaidLootControllerDB.daylightLook); that takes a
 -- /reload to switch back. Without DaylightUI this file does nothing.
@@ -77,6 +77,13 @@ local function skinMain()
         fly:HookScript("OnShow", function()
             schedule(fly)
         end)
+    end
+
+    -- The roll card keeps its own shell (its edge is the item's quality
+    -- colour); only its buttons, X and timer bar take the look.
+    local card = NS.UI.cardFrame
+    if card then
+        kit.Auto(card, { controlsOnly = true })
     end
 
     -- The copy window is made on first use by NS.Kit.ShowCopy.

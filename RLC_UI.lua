@@ -772,7 +772,41 @@ for i, def in ipairs(TABS) do
         showPage(def[1])
     end)
     b:SetPoint("TOPLEFT", 12 + (i - 1) * 116, -30) -- 6 tabs across the minimum width
-    AddGlow(b)
+    -- "Go to this tab": a pulsing gold outline. The button glow (a soft
+    -- wash) reads as a smudge on a dark tab, and a bar would look like the
+    -- open tab's mark.
+    local cue = CreateFrame("Frame", nil, b)
+    cue:SetAllPoints()
+    cue:SetFrameLevel(b:GetFrameLevel() + 2)
+    for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" } }) do
+        local t = cue:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(1, 0.82, 0, 1)
+        t:SetHeight(2)
+        t:SetPoint(e[1])
+        t:SetPoint(e[2])
+    end
+    for _, e in ipairs({ { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local t = cue:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(1, 0.82, 0, 1)
+        t:SetWidth(2)
+        t:SetPoint(e[1])
+        t:SetPoint(e[2])
+    end
+    cue:Hide()
+    local pulse = cue:CreateAnimationGroup()
+    pulse:SetLooping("BOUNCE")
+    local a = pulse:CreateAnimation("Alpha")
+    a:SetFromAlpha(0.3)
+    a:SetToAlpha(1)
+    a:SetDuration(0.6)
+    function b.SetGlow(on)
+        cue:SetShown(on)
+        if on then
+            pulse:Play()
+        else
+            pulse:Stop()
+        end
+    end
     -- A gold bar under the open tab: the locked highlight alone is too
     -- faint to tell, and a UI skin addon can flatten it away.
     b.mark = b:CreateTexture(nil, "OVERLAY")
@@ -989,7 +1023,7 @@ wantBtn:SetPoint("TOPLEFT", myInfo, "BOTTOMLEFT", 0, -6)
 local rollBtn = Button(rp, "Roll (1-100)", 110, function()
     RandomRoll(1, 100)
 end)
-rollBtn:SetPoint("LEFT", wantBtn, "RIGHT", 6, 0)
+rollBtn:SetPoint("TOPLEFT", wantBtn, "TOPLEFT") -- I want this is gone by then
 -- In I want this's place when you can't: the one rule stopping you.
 local whyBtn = UI.WhyButton(rp)
 whyBtn:SetPoint("TOPLEFT", wantBtn, "TOPLEFT")
@@ -1055,8 +1089,20 @@ local awardBtn = adminButton("Give to player", BW, BX, 0, function()
         NS.Act("AWARD", selKey, selPlayer)
     end
 end)
-local cancelBtn = adminButton("Remove item", BW, BX * 2, 0, onSel("CANCEL"))
-local undoBtn = adminButton("Undo win", BW, BX * 3, 0, onSel("UNDO"))
+-- One click from Give to player: ask first.
+local function confirmSel(kind, msg)
+    return function()
+        if selKey then
+            local key = selKey
+            NS.Confirm(msg, function()
+                NS.Act(kind, key)
+            end)
+        end
+    end
+end
+local cancelBtn = adminButton("Remove item", BW, BX * 2, 0, confirmSel("CANCEL", "Remove this item? Nobody gets it."))
+local undoBtn =
+    adminButton("Undo win", BW, BX * 3, 0, confirmSel("UNDO", "Take this win back? The item goes back to waiting."))
 AddGlow(startBtn)
 AddGlow(callBtn)
 AddGlow(closeBtn)
@@ -1195,14 +1241,20 @@ local function refreshLoot(S)
     else
         myInfo:SetText("|cff999999You can't roll for this item.|r")
     end
-    local live = item.state == "interest" or item.state == "rolling"
-    wantBtn:SetShown(live and (canWant or wanted))
+    -- Once rolls are open, Roll is all a player needs: wanting changes nothing.
+    wantBtn:SetShown(item.state == "interest" and (canWant or wanted))
     wantBtn:SetText(wanted and "Not interested" or "I want this")
     wantBtn:SetEnabled(wanted or not needSpec(S, item, me))
     rollBtn:SetShown(item.state == "rolling")
     rollBtn:SetEnabled(canRoll)
     whyBtn.why, whyBtn.whyKey = Rules.WhyNot(S, item, me, myClass), item.key
     whyBtn:SetShown(whyBtn.why ~= nil and not wantBtn:IsShown())
+    rollBtn:ClearAllPoints()
+    if whyBtn:IsShown() then
+        rollBtn:SetPoint("LEFT", whyBtn, "RIGHT", 6, 0)
+    else
+        rollBtn:SetPoint("TOPLEFT", wantBtn, "TOPLEFT")
+    end
 
     -- Everyone who wants it, rolled, or may roll (reserve or tie), highest
     -- roll first.
@@ -1269,7 +1321,7 @@ local function refreshLoot(S)
     local closeOK, closeWait = closeState(S, item)
     later(callWait)
     later(closeWait)
-    if live then
+    if item.state == "interest" or item.state == "rolling" then
         later(Rules.InterestWait(S) + 1 - upFor(S, item))
     end
     startBtn:SetEnabled(item.state == "pending" and not busy)

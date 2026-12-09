@@ -4,6 +4,19 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### Unreleased
+
+- Once rolls are called, the Loot tab and the roll card show only Roll. I want this is for before the roll; you never needed it to roll. The card now says "You can roll too" when you can roll but weren't one of the players it counts.
+- While a raid is running, the Raid tab no longer shows the raid name box and New raid. End raid takes their place and asks first.
+- Remove item and Undo win ask before they act.
+- The tab to go to next has a pulsing gold outline, not a faint glow.
+- Raid tab: "Regulars roll first tonight" gives a count; the list marks each regular. Status shows only what sets a player apart (has an item, regular, bench, host, officer); the Role column is gone. Versions moved to the bottom right.
+- Catalogue: opens on a boss (the instance you are in, else the latest one) instead of an empty pane. Forget heard moved down beside Forget boss; Ask guild for updates is now Ask guild.
+- The roll card's buttons, X and timer bar take the DaylightUI look, and its X is smaller.
+- Dates read the same everywhere (09 Dec 26).
+- Stats: Per raid shows one decimal, and hovering a heading says what it counts.
+- History: Delete raid moved to the end of the row.
+
 ### v0.10.1
 
 **Two groups, one raid.** A small release ahead of the next raid night.

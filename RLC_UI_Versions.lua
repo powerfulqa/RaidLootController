@@ -80,7 +80,7 @@ local verCopy = Button(vp, "Copy list", 100, function()
         lines,
         1,
         ("Raid Loot Controller installed, %s: %d %s"):format(
-            date("%Y-%m-%d %H:%M"),
+            date("%d %b %y %H:%M"),
             #lines,
             grouped and "in the group" or "players"
         )

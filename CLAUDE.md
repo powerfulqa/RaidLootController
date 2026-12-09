@@ -452,6 +452,15 @@ only from the session host (and `NEW` only from a leader or assistant).
     "Your reserve last raid", no officer buttons) and the Catalogue (boss
     click turns Wishlist off, empty-list reasons) look right.
 
+41. UI review round (2026-12-09), unmeasured: the tab cue (a pulsing gold
+    outline, `b.SetGlow` in the `TABS` loop) shows on a dark skinned tab and
+    stops on the click; Roll alone in I want this's place once rolls are
+    called, and beside Why can't I? when you can't roll; End raid at the
+    Raid tab's top left with its confirm; Versions at the bottom right does
+    not cover the officer buttons; the Catalogue opens on a boss; the card's
+    buttons, 22 px X and timer bar under DaylightUI (`kit.Auto` with
+    `controlsOnly`) keep the quality-coloured edge; Stats heading tooltips.
+
 ## Dev tooling
 
 Declared in `.claude/settings.json` (committed). On a new machine Claude Code

@@ -226,7 +226,7 @@ local catReserve = Button(cp, "Reserve this", 110, function()
     end
 end)
 catReserve:SetPoint("BOTTOMLEFT", 266, 22)
-local catAsk = Button(cp, "Ask guild for updates", 150, function()
+local catAsk = Button(cp, "Ask guild", 90, function()
     Catalog.Ask("GUILD", true)
     if IsInGroup() then
         Catalog.Ask("GROUP", true)
@@ -234,7 +234,6 @@ local catAsk = Button(cp, "Ask guild for updates", 150, function()
     NS.AskVersions(true) -- so everyone with the addon shows on the Versions page
     NS.Notice("Asked your guild and group for loot they have seen.", true)
 end)
-catAsk:SetPoint("LEFT", catReserve, "RIGHT", 6, 0)
 -- boss: a tree row { instID, bossKey }. Also Alt + right-click on the row.
 local function forgetBoss(boss)
     local inst = boss and NS.DB.catalog[boss.instID]
@@ -276,7 +275,7 @@ local catForgetHeard = Button(cp, "Forget heard", 100, function()
         end)
     end
 end)
-catForgetHeard:SetPoint("TOPRIGHT", -26, -2)
+catForgetHeard:SetPoint("LEFT", catForget, "RIGHT", 6, 0) -- rare and destructive: not up top
 catForgetHeard:SetShown(Catalog.ForgetHeard ~= nil)
 Tip(
     specBtn,
@@ -293,8 +292,8 @@ catHelp:SetPoint("BOTTOMLEFT", 270, 4)
 catHelp:SetPoint("BOTTOMRIGHT", 0, 4)
 catHelp:SetWordWrap(true)
 catHelp:SetMaxLines(2) -- the buttons sit right above it
-local CAT_HELP = "Grey (heard): seen by another player's addon, not yours. Hover: who saw and won it. "
-    .. "Shift-click: link. Alt + right-click an item or boss: remove."
+local CAT_HELP = "Grey: seen by another player, not you. Hover: who saw and won it. "
+    .. "Shift-click: link. Alt + right-click: remove."
 local CAT_MORE = "Showing the first " .. CAT_SHOWN_MAX .. " matches. Type more to narrow it."
 
 local function sortedBosses(inst)
@@ -492,6 +491,37 @@ end
 -- roster change. So they redraw at once for anything clicked or typed here,
 -- and for anything else (drops, kills, names, item loads) at most once a
 -- second, with a redraw queued for the last change.
+-- The first time the tab has something to show, open on a boss instead of
+-- an empty pane: the instance we are in, else the one with the latest drop.
+local autoPicked = false
+local function autoPick()
+    autoPicked = true
+    local cat = NS.DB.catalog
+    if catBoss or catSpec or catWish or (search:GetText() or "") ~= "" then
+        return
+    end
+    local here = select(8, GetInstanceInfo())
+    local pick = here and cat[here] and here
+    if not pick then
+        local latest = -1
+        for instID, inst in pairs(cat) do
+            for _, boss in pairs(inst.b) do
+                for _, rec in pairs(boss.i or {}) do
+                    if (rec.t or 0) > latest then
+                        latest, pick = rec.t or 0, instID
+                    end
+                end
+            end
+        end
+    end
+    local key = pick and sortedBosses(cat[pick])[1]
+    if key then
+        expanded[pick] = true
+        expandRev = expandRev + 1
+        catBoss = { instID = pick, bossKey = key }
+    end
+end
+
 local catSig, catDrawn, catQueued = nil, 0, false
 local function refreshCatalog()
     if catSpec == nil then
@@ -499,6 +529,9 @@ local function refreshCatalog()
     end
     if catSpec and NS.Specs.Mine() == nil then
         catSpec = nil -- off until the spec is known (talents load late), then the saved choice again
+    end
+    if not autoPicked and next(NS.DB.catalog) then
+        autoPick()
     end
     local sig = table.concat({
         tostring(NS.DB.catalog),
@@ -531,6 +564,12 @@ local function refreshCatalog()
     local wish = NS.Wish()
     local S = NS.S()
     catReserve:SetShown(S ~= nil and S.phase == "reserve")
+    catAsk:ClearAllPoints()
+    if catReserve:IsShown() then
+        catAsk:SetPoint("LEFT", catReserve, "RIGHT", 6, 0)
+    else
+        catAsk:SetPoint("BOTTOMLEFT", 266, 22)
+    end
     catReserve:SetEnabled(catItem ~= nil and S ~= nil and next(S.items) == nil) -- closed at the first item
     catForget:SetEnabled(catBoss ~= nil)
     specBtn:SetText(catSpec and "My spec: on" or "My spec: off")

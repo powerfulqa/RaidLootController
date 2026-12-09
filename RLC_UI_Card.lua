@@ -106,7 +106,8 @@ stateLine:SetPoint("RIGHT", card, "RIGHT", -PAD, 0)
 local dismissed = {}
 local shownFor -- the dismiss key of what the card shows
 local close = CreateFrame("Button", nil, card, "UIPanelCloseButton")
-close:SetPoint("TOPRIGHT", 2, 2)
+close:SetSize(22, 22) -- the template's 32 px X dwarfs a card this small
+close:SetPoint("TOPRIGHT", 0, 0)
 close:SetScript("OnClick", function()
     if shownFor then
         dismissed[shownFor] = true
@@ -322,7 +323,8 @@ local function summaryText(S, item, me, canRoll)
         text = rolled .. " of " .. total .. " rolled. Waiting on " .. (total - rolled) .. "."
     end
     if canRoll then
-        return text .. " |cff00ff00You can roll now.|r"
+        -- The count is only the players named or asking; anyone allowed may roll.
+        return text .. (expected[me] and " |cff00ff00You can roll now.|r" or " |cff00ff00You can roll too.|r")
     elseif item.rolls[me] then
         return text .. " You rolled " .. item.rolls[me] .. "."
     end
@@ -435,9 +437,9 @@ function UI.card(S)
     more:SetText(#names > ROWS and ("and " .. (#names - ROWS) .. " more") or "")
 
     -- Buttons: the same rules as the Loot tab's.
-    local live = item.state == "interest" or item.state == "rolling"
+    -- Once rolls are open, Roll is all a player needs: wanting changes nothing.
     local wanted = item.wants[me] ~= nil
-    local showWant = live and (wanted or Rules.CanWant(S, item, me, myClass)) and true or false
+    local showWant = item.state == "interest" and (wanted or Rules.CanWant(S, item, me, myClass)) and true or false
     local showRoll = item.state == "rolling"
     wantBtn:SetShown(showWant)
     wantBtn:SetText(wanted and "Not interested" or "I want this")

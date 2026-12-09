@@ -13,12 +13,7 @@ local statsHelp = Text(sp, "GameFontDisableSmall")
 statsHelp:SetPoint("BOTTOMLEFT", 0, 4)
 statsHelp:SetPoint("BOTTOMRIGHT", 0, 4)
 statsHelp:SetWordWrap(true)
-statsHelp:SetText(
-    "Raids: raids a player was there for (most of the raid, or on the bench), out of raids with "
-        .. Rules.MIN_ATTEND
-        .. " or more players. Regulars came to most recent raids and roll first. "
-        .. "Items leaves out free rolls. Hover a player to see what they won."
-)
+statsHelp:SetText("Hover a player to see what they won, or a heading to see what it counts.")
 local statsList = List(sp, 696, 360, { 140, 45, 45, 60, 45, 60, 55, 90 }, false, nil, {
     "Player",
     "Raids",
@@ -29,6 +24,30 @@ local statsList = List(sp, 696, 360, { 140, 45, 45, 60, 45, 60, 55, 90 }, false,
     "Per raid",
     "Last item",
 })
+-- What each heading counts, on hover (it was a paragraph under the list).
+local HEADER_TIPS = {
+    "Raids the player was there for (most of the raid, or on the bench), out of raids with "
+        .. Rules.MIN_ATTEND
+        .. " or more players.",
+    "Share of those raids the player was there for.",
+    "Came to most recent raids. Regulars roll first.",
+    "Items won. Free rolls are not counted.",
+    "Items won in a roll open to everyone: leftovers nobody needed.",
+    "Items per raid the player was there for.",
+    "When the player last won an item.",
+}
+for c, tip in ipairs(HEADER_TIPS) do
+    local hdr = statsList.headers[c + 1]
+    if hdr then
+        hdr:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(self.text:GetText())
+            GameTooltip:AddLine(tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        hdr:SetScript("OnLeave", GameTooltip_Hide)
+    end
+end
 
 -- Attendance over saved raids: name -> raids present (Rules.Present, bench
 -- counts), and how many raids count at all (started, trusted, MIN_ATTEND
@@ -71,7 +90,7 @@ statsList.onEnter = function(row, name)
         local w = wins[i]
         GameTooltip:AddDoubleLine(
             NS.LinkOf(w.s) .. (w.how == "open" and " |cff999999(free)|r" or ""),
-            date("%d %b", w.t),
+            date("%d %b %y", w.t),
             1,
             1,
             1,
@@ -156,8 +175,8 @@ local function refreshStats()
         r.cols[4]:SetText(regulars[name] and "|cff66ff66yes|r" or "")
         r.cols[5]:SetText(e.won)
         r.cols[6]:SetText(e.free > 0 and e.free or "")
-        r.cols[7]:SetText(string.format("%.2f", perRaid(name)))
-        r.cols[8]:SetText(e.last > 0 and date("%d %b %Y", e.last) or "|cff999999never|r")
+        r.cols[7]:SetText(string.format("%.1f", perRaid(name)))
+        r.cols[8]:SetText(e.last > 0 and date("%d %b %y", e.last) or "|cff999999never|r")
     end)
 end
 

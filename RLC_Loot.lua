@@ -771,7 +771,7 @@ local function annotate(tooltip)
     end
     local last = lastWon(id)
     if last then
-        lines[#lines + 1] = "You won this on " .. date("%d %b %Y", last)
+        lines[#lines + 1] = "You won this on " .. date("%d %b %y", last)
     end
     for i, text in ipairs(lines) do
         tooltip:AddLine((i == 1 and "|cffff8800RaidLoot:|r " or "    ") .. text, 1, 1, 1)

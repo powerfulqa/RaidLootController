@@ -153,18 +153,18 @@ local delBtn = Button(hp, "Delete raid", 100, function()
         end)
     end
 end)
-delBtn:SetPoint("BOTTOMLEFT", 246, 0)
-logBtn:SetPoint("LEFT", delBtn, "RIGHT", 6, 0)
+logBtn:SetPoint("BOTTOMLEFT", 246, 0)
 local copyBtn = Button(hp, "Copy as text", 110, function()
     local rec = histSel and NS.DB.history[histSel]
     if rec then
-        local text = Rules.HistoryText(rec, date("%d %b %Y", rec.created or 0), function(s)
+        local text = Rules.HistoryText(rec, date("%d %b %y", rec.created or 0), function(s)
             return C_Item.GetItemInfo(s) or ("item " .. (Rules.ItemIDOf(s) or "?"))
         end, NS.Short)
         NS.ShowCopy("Raid results", text)
     end
 end)
 copyBtn:SetPoint("LEFT", logBtn, "RIGHT", 6, 0)
+delBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0) -- the one that deletes, last
 Tip(delBtn, "Delete the picked raid from History. Stats change too.")
 Tip(copyBtn, "Open the picked raid's results as text you can copy.")
 

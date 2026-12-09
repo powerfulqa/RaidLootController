@@ -490,7 +490,7 @@ local ENTRIES = {
     {
         q = "I missed a raid. Do I get its drops in my Catalogue?",
         a = "Yes. When you log in, the addon asks your guild for anything you're missing, "
-            .. "and someone who was there sends it. You can also click Ask guild for updates.",
+            .. "and someone who was there sends it. You can also click Ask guild.",
         tab = "catalog",
     },
     {
@@ -526,7 +526,7 @@ local ENTRIES = {
             .. "whether they are in your group. Players without it are not listed. "
             .. "Copy list gives the ones in your group as text, to take attendance.\n\n"
             .. "Players answer when you join the group. Check again asks your group and your guild, "
-            .. "and so does Ask guild for updates on the Catalogue tab. "
+            .. "and so does Ask guild on the Catalogue tab. "
             .. "A v0.8.0 or older copy in the guild shows only after it sends something.\n\n"
             .. "Whisper link (leader and assistants) whispers the download link to group members "
             .. "without the addon: five per click, each player once a day.\n\n"

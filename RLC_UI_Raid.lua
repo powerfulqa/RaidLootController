@@ -37,9 +37,11 @@ local beginBtn = Button(rpg, "Start raid", 90, function()
 end)
 beginBtn:SetPoint("LEFT", newBtn, "RIGHT", 6, 0)
 local endBtn = Button(rpg, "End raid", 90, function()
-    NS.Act("PHASE", "ended")
+    NS.Confirm("End the raid for everyone? It stays in History.", function()
+        NS.Act("PHASE", "ended")
+    end)
 end)
-endBtn:SetPoint("LEFT", newBtn, "RIGHT", 6, 0) -- Start raid's place: never both
+endBtn:SetPoint("TOPLEFT", 0, 0) -- New raid's row is hidden while live: never both
 AddGlow(newBtn)
 AddGlow(beginBtn)
 local syncBtn = Button(rpg, "Resync", 80, function()
@@ -60,7 +62,7 @@ raidHelp:SetWordWrap(true)
 local versionsBtn = Button(rpg, "Versions", 80, function()
     NS.ShowPage("versions")
 end)
-versionsBtn:SetPoint("TOPRIGHT", 0, -26)
+-- Bottom right, on the officer tools' row (placed in refreshRaid).
 
 -- Reserve controls.
 local resLabel = Text(rpg, "GameFontNormal")
@@ -166,10 +168,10 @@ firstText:SetWordWrap(true)
 firstText:SetMaxLines(6)
 firstText:SetSpacing(5) -- the Bench and Regulars lines read as two blocks
 
-local players = List(rpg, 690, 205, { 110, 90, 150, 50, 120, 70 }, false, function(name)
+local players = List(rpg, 690, 205, { 110, 100, 170, 60, 200 }, false, function(name)
     raidSel = name
     NS.Refresh()
-end, { "Player", "Spec", "Reserve", "Won", "Status", "Role" })
+end, { "Player", "Spec", "Reserve", "Won", "Status" })
 players.frame:SetPoint("TOPLEFT", firstText, "BOTTOMLEFT", 4, -26)
 players.frame:SetPoint("BOTTOMLEFT", rpg, "BOTTOMLEFT", 4, 62)
 players.frame:SetPoint("BOTTOMRIGHT", rpg, "BOTTOMRIGHT", -26, 62)
@@ -357,13 +359,14 @@ end)
 
 local function refreshRaid(S)
     local me = NS.Me()
-    local canStart = not IsInGroup() or UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")
+    -- Setting up a raid has no place while one runs (New raid would end it).
+    local lead = not IsInGroup() or UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")
+    local canStart = lead and not (S and S.phase == "live")
     titleBox:SetShown(canStart)
     newBtn:SetShown(canStart)
     local officer = NS.IsOfficer()
     beginBtn:SetShown(officer and S and S.phase == "reserve")
-    versionsBtn:SetShown(canStart or officer)
-    raidHelp:SetPoint("TOPRIGHT", versionsBtn:IsShown() and -86 or 0, -30)
+    versionsBtn:SetShown(lead or officer)
     endBtn:SetShown(NS.IsHost() and S.phase == "live")
 
     if not S then
@@ -433,8 +436,12 @@ local function refreshRaid(S)
         lines[#lines + 1] = "|cff66ccffBench:|r " .. table.concat(bench, ", ")
     end
     if S and S.phase ~= "reserve" then
+        -- A count, not the names: the list below marks each regular.
         lines[#lines + 1] = "|cffffd100Regulars roll first tonight:|r "
-            .. (#first > 0 and table.concat(first, ", ") or "|cff999999nobody yet (not enough past raids)|r")
+            .. (
+                #first > 0 and (#first .. (#first == 1 and " player" or " players") .. ", marked Regular below.")
+                or "|cff999999nobody yet (not enough past raids)|r"
+            )
     elseif S then
         -- Reserving: who in the group has not reserved yet.
         local none = {}
@@ -492,10 +499,7 @@ local function refreshRaid(S)
             return won[name] or 0
         end,
         function(name)
-            return S and S.locks[name] and 1 or 0
-        end,
-        function(name)
-            return S and (S.host == name and 2 or (S.officers[name] and 1)) or 0
+            return S and ((S.locks[name] and 4 or 0) + (S.host == name and 2 or (S.officers[name] and 1) or 0)) or 0
         end,
     })
     players:Set(#names, function(r, i)
@@ -508,24 +512,29 @@ local function refreshRaid(S)
         r.cols[2]:SetText(spec and specName(spec) or "|cff999999-|r")
         r.cols[3]:SetText(res and NS.LinkOf("item:" .. res) or "")
         r.cols[4]:SetText(won[name] and (won[name] .. " won") or "")
-        local status = ""
+        -- Only what sets a player apart: "can roll" on every row hid the rest.
+        local st = {}
         if S then
-            if NS.roster[name] then
-                status = S.locks[name] and "|cffff8800Has an item|r" or "|cff00ff00Can roll|r"
-            elseif S.bench and S.bench[name] then
-                status = "|cff66ccffOn the bench|r" .. (S.locks[name] and ", |cffff8800has an item|r" or "")
-            else
-                status = "|cff999999Not in the group|r" .. (S.locks[name] and ", |cffff8800has an item|r" or "")
+            if not NS.roster[name] then
+                st[#st + 1] = (S.bench and S.bench[name]) and "|cff66ccffOn the bench|r"
+                    or "|cff999999Not in the group|r"
+            end
+            if S.locks[name] then
+                st[#st + 1] = "|cffff8800Has an item|r"
             end
             if S.dry and S.dry[name] then
-                status = status .. ", |cff66ff66regular|r"
+                st[#st + 1] = "|cff66ff66Regular|r"
+            end
+            if S.host == name then
+                st[#st + 1] = "Host"
+            elseif S.officers[name] then
+                st[#st + 1] = "Officer"
             end
         end
         if Rules.VersionNewer(NS.VERSION, NS.versions[name]) then
-            status = status .. " |cffff3333old addon|r"
+            st[#st + 1] = "|cffff3333old addon|r"
         end
-        r.cols[5]:SetText(status)
-        r.cols[6]:SetText(S and (S.host == name and "Host" or (S.officers[name] and "Officer")) or "")
+        r.cols[5]:SetText(table.concat(st, ", "))
         return name == raidSel
     end)
 
@@ -587,7 +596,9 @@ local function refreshRaid(S)
     local btnY = owed and 40 or 0
     benchBtn:SetPoint("BOTTOMLEFT", 0, btnY)
     lockBtn:SetPoint("BOTTOMLEFT", benchBtn:IsShown() and 96 or 0, btnY)
-    local top = (officer and S and S.phase ~= "ended") and (btnY + 22) or owed and 22 or nil
+    versionsBtn:SetPoint("BOTTOMRIGHT", 0, btnY)
+    local tools = (officer and S and S.phase ~= "ended") or versionsBtn:IsShown()
+    local top = tools and (btnY + 22) or owed and 22 or nil
     local listY = top and (top + 12) or 6
     players.frame:SetPoint("BOTTOMLEFT", rpg, "BOTTOMLEFT", 4, listY)
     players.frame:SetPoint("BOTTOMRIGHT", rpg, "BOTTOMRIGHT", -26, listY)
