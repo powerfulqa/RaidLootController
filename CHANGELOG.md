@@ -6,6 +6,7 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ### Unreleased
 
+- The addon list and the minimap button use the Raid Loot Controller logo in place of the bag icon.
 - Once rolls are called, the Loot tab and the roll card show only Roll. I want this is for before the roll; you never needed it to roll. The card now says "You can roll too" when you can roll but weren't one of the players it counts.
 - While a raid is running, the Raid tab no longer shows the raid name box and New raid. End raid takes their place and asks first.
 - Remove item and Undo win ask before they act.

@@ -136,7 +136,7 @@ The **Catalogue** tab is a loot browser built from real drops. Search it, shift-
 - Drops are filed under the boss when the loot window opens within 5 minutes of the kill, otherwise under Trash.
 - Whoever opens a corpse shares its drops with the group, so the whole raid records them. A drop report only counts for the instance you are in.
 - On login the addon asks your guild (and your group) for anything it is missing. One player who knows more answers; everyone listening merges it.
-- Items heard from others are marked (heard): another player's addon saw the drop, yours did not. Drop chances use only your own kills.
+- Items heard from others show in grey: another player's addon saw the drop, yours did not. Drop chances use only your own kills.
 - Instances are grouped by size: 5-man, 10-man, 20-man, 40-man (and 25-man when there is one). The size is what the game says while you are inside, else a built-in list of Forever's dungeons and raids. A new one not on the list is placed once you, or a player whose addon shares with yours, has been inside; until then it sits under "Size not known". Click a size heading to fold its section away; it stays folded until you click it again.
 - **My spec** shows only items that suit your spec. **Wish** stars the picked item; **Wishlist** shows the starred ones from every boss, a starred item dropping gives a chat line and a sound, and its tooltip says "On your wishlist". Each character has its own list.
 - Hover an item for who saw it drop and who won it in your saved raids.

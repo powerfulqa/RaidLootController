@@ -128,7 +128,7 @@ end, { "Instance and boss" })
 tree.frame:SetPoint("TOPLEFT", 4, -46)
 tree.frame:SetPoint("BOTTOMLEFT", cp, "BOTTOMLEFT", 4, 4)
 
-local catItems = List(cp, 420, 330, { 135, 118, 52, 49 }, true, function(rec)
+local catItems = List(cp, 420, 330, { 135, 96, 66, 57 }, true, function(rec)
     if IsModifiedClick() then
         -- Only a real link: an uncached item is a "[item 123]" placeholder.
         local link = NS.LinkOf(rec.s) -- also asks the game for it
@@ -310,6 +310,7 @@ local function sortedBosses(inst)
     return keys
 end
 
+local scrollToPick = false -- once drawn, scroll the tree so the picked boss shows
 local function drawLists()
     local cat = NS.DB.catalog
     local insts = {}
@@ -363,6 +364,18 @@ local function drawLists()
         r.cols[1]:SetText("       " .. boss.name .. " |cff999999(" .. boss.kills .. " kills)|r")
         return catBoss ~= nil and catBoss.instID == row.instID and catBoss.bossKey == row.bossKey
     end)
+    if scrollToPick and catBoss then
+        scrollToPick = false
+        for i, row in ipairs(rows) do
+            if row.instID == catBoss.instID and row.bossKey == catBoss.bossKey then
+                C_Timer.After(0, function() -- the scroll range is set once the rows are laid out
+                    local sf = tree.frame
+                    sf:SetVerticalScroll(math.min(math.max(0, (i - 4) * 22), sf:GetVerticalScrollRange()))
+                end)
+                break
+            end
+        end
+    end
 
     -- Right side: the selected boss's items, or every match for the search
     -- (within the wishlist when that filter is on).
@@ -403,7 +416,7 @@ local function drawLists()
                 if on == 0 then
                     label = catBoss.bossKey == 0 and ("seen " .. rec.n .. "x")
                         or string.format("%d of %d kills", rec.n, boss.kills)
-                    label = "|cff808080" .. label .. " (heard)|r"
+                    label = "|cff808080" .. label .. "|r" -- grey says heard (footer)
                 elseif catBoss.bossKey == 0 then
                     label = "seen " .. on .. "x"
                 else
@@ -519,6 +532,7 @@ local function autoPick()
         expanded[pick] = true
         expandRev = expandRev + 1
         catBoss = { instID = pick, bossKey = key }
+        scrollToPick = true
     end
 end
 
@@ -529,6 +543,10 @@ local function refreshCatalog()
     end
     if catSpec and NS.Specs.Mine() == nil then
         catSpec = nil -- off until the spec is known (talents load late), then the saved choice again
+    end
+    -- /rlc demo swaps the catalogue: a boss from the other one shows nothing.
+    if catBoss and not NS.DB.catalog[catBoss.instID] then
+        catBoss, catItem, autoPicked = nil, nil, false
     end
     if not autoPicked and next(NS.DB.catalog) then
         autoPick()

@@ -4,7 +4,7 @@
 ## Author: Serv
 ## Version: v0.10.1
 ## SavedVariables: RaidLootControllerDB
-## IconTexture: Interface\Icons\INV_Misc_Bag_10
+## IconTexture: Interface\AddOns\RaidLootController\RaidLootController
 ## X-Website: https://github.com/powerfulqa/RaidLootController
 ## Category: Raid
 ## AddonCompartmentFunc: RaidLootController_OnAddonCompartmentClick

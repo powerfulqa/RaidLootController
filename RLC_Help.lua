@@ -457,7 +457,7 @@ local ENTRIES = {
         a = "A loot list built from real drops: every rare or better item the addon has seen, filed under "
             .. "the boss that dropped it, with how many kills it dropped in. Search it, shift-click to link, "
             .. "or reserve from it.\n\n"
-            .. "Items you heard about from others show (heard): another player's addon saw the drop, "
+            .. "Items you heard about from others show in grey: another player's addon saw the drop, "
             .. "yours did not. Seen by names who saw it; hover the item for the full list. "
             .. "Drop chances use only your own kills. "
             .. "Click Forget heard to clear what others sent. A drop only counts for the instance you are in.\n\n"

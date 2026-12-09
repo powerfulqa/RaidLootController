@@ -229,6 +229,7 @@ end)
 -- (Rules.WhyNot, as on the Loot tab). The click puts it in the window's
 -- Next box, or in chat with the window shut.
 local whyBtn = UI.WhyButton(card)
+card.buttons, card.closeBtn = { wantBtn, rollBtn, whyBtn }, close -- RLC_Daylight.lua dresses these
 Tip(wantBtn, "Say you want this item. Click again to take it back.")
 Tip(rollBtn, "Roll for this item. The same as typing /roll.")
 

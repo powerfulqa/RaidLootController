@@ -81,9 +81,13 @@ local function skinMain()
 
     -- The roll card keeps its own shell (its edge is the item's quality
     -- colour); only its buttons, X and timer bar take the look.
+    -- Named, not found by Kit.Auto: the card is hidden when the skin runs.
     local card = NS.UI.cardFrame
-    if card then
-        kit.Auto(card, { controlsOnly = true })
+    if card and card.buttons then
+        for _, b in ipairs(card.buttons) do
+            kit.Button(b)
+        end
+        kit.Close(card.closeBtn)
     end
 
     -- The copy window is made on first use by NS.Kit.ShowCopy.

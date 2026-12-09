@@ -1884,6 +1884,9 @@ end
 -- Left-click opens the window, right-click opens the Catalogue, drag to move
 -- it round the minimap edge. /rlc minimap hides or shows it. Same shape as
 -- the WoWClearance button, which is measured working on this client.
+-- The icon is the CurseForge logo at 64x64 (RaidLootController.tga, made
+-- from docs/logo.png), also the .toc's IconTexture.
+local ICON = "Interface\\AddOns\\RaidLootController\\RaidLootController"
 
 -- The standard minimap-button library, when another addon (a button
 -- bag) has loaded it. RLC ships no libraries, but such collectors
@@ -1955,7 +1958,7 @@ local function createMinimapButton()
             or LDB:NewDataObject("RaidLootController", {
                 type = "launcher",
                 label = "Raid Loot Controller",
-                icon = 133639,
+                icon = ICON,
                 OnClick = onMinimapClick,
                 OnEnter = onMinimapEnter,
                 OnLeave = GameTooltip_Hide,
@@ -1966,7 +1969,7 @@ local function createMinimapButton()
     if not mmButton then
         mmButton = NS.Kit.MinimapButton({
             name = "RaidLootControllerMinimapButton",
-            icon = 133639, -- inv_misc_bag_10, same as the .toc icon
+            icon = ICON, -- the logo, same as the .toc icon
             db = NS.DB,
             key = "minimapAngle",
             angle = 145, -- WoWClearance's sits at 190: keep them apart
