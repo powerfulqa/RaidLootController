@@ -14,6 +14,8 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - Resync, Versions, Bench, the raid chat toggle and the roll timer moved into one Options... button at the top right.
 - Loot tab: Start, Call roll, Close roll and Undo win are one button in the same place, and it glows when it is your turn. Only the buttons that fit the item show.
 - Fewer hint lines on screen. The line under the tabs says what to do next.
+- Slim lines separate the parts of the Raid, Loot, History and Catalogue tabs.
+- The Catalogue's hint lines moved into the item tooltip.
 
 ### v0.11.1
 
