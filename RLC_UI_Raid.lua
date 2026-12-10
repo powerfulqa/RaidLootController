@@ -51,6 +51,8 @@ local setupText = Text(rpg)
 setupText:SetPoint("TOPLEFT", 0, -30)
 setupText:SetPoint("TOPRIGHT", 0, -30)
 setupText:SetSpacing(4)
+setupText:SetWordWrap(true) -- one line per check; wraps only at a narrow window
+setupText:SetMaxLines(8)
 local SETUP_LINE = 18
 local READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t "
 local WAIT = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t "
@@ -73,7 +75,7 @@ local function setupLines(S)
             .. ("%d of %d in the group have the addon."):format(n, total)
             .. (n < total and " Options > Versions can whisper them the link." or "")
     end
-    lines[#lines + 1] = WAIT .. "Click Start raid when the raid begins. Reserves close then."
+    lines[#lines + 1] = WAIT .. "Start raid when the raid begins."
     return lines
 end
 
@@ -151,7 +153,7 @@ end
 
 -- Your spec, from talents or picked by hand.
 local mySpecLabel = Text(rpg, "GameFontNormal")
-mySpecLabel:SetWidth(380)
+mySpecLabel:SetWidth(600)
 mySpecLabel:SetWordWrap(true)
 local mySpecBtn = Button(rpg, "Change loot spec", 120, function(self)
     showPlayerSpecMenu(self, NS.Me())
@@ -433,7 +435,6 @@ local function refreshRaid(S)
     end
 
     mySpecLabel:SetPoint("TOPLEFT", 0, y)
-    mySpecBtn:SetPoint("TOPLEFT", 390, y + 5)
 
     local mine = S and S.reserves[me]
     resLabel:SetText(
@@ -618,7 +619,9 @@ local function refreshRaid(S)
         line = line .. "\n|cffff8800Raid has you as " .. specName(onRecord) .. " (locked).|r"
     end
     mySpecLabel:SetText(line)
-    y = y - (line:find("\n") and 40 or 28)
+    y = y - (line:find("\n") and 36 or 22)
+    mySpecBtn:SetPoint("TOPLEFT", 8, y)
+    y = y - 34
     resLabel:SetPoint("TOPLEFT", 0, y)
     if S then
         y = y - 22
