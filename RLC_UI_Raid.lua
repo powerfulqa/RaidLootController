@@ -55,13 +55,7 @@ setupText:SetWordWrap(true) -- one line per check; wraps only at a narrow window
 setupText:SetMaxLines(8)
 local SETUP_LINE = 18
 -- A slim line between the page's steps (the Commands page's section rule).
-local function Rule()
-    local t = rpg:CreateTexture(nil, "ARTWORK")
-    t:SetColorTexture(unpack(NS.Kit.DIVIDER))
-    t:SetHeight(1)
-    return t
-end
-local rules = { Rule(), Rule(), Rule() }
+local rules = { UI.Rule(rpg), UI.Rule(rpg), UI.Rule(rpg) }
 local function ruleAt(i, y)
     rules[i]:SetPoint("TOPLEFT", 0, y)
     rules[i]:SetPoint("TOPRIGHT", 0, y)

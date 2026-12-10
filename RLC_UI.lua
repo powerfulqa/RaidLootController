@@ -867,6 +867,19 @@ local UI = {
 }
 NS.UI = UI
 
+-- A slim line between a page's parts (the Commands page's section rule).
+-- The caller anchors it; vertical lines are 1 px wide, others 1 px tall.
+function UI.Rule(parent, vertical)
+    local t = parent:CreateTexture(nil, "ARTWORK")
+    t:SetColorTexture(unpack(NS.Kit.DIVIDER))
+    if vertical then
+        t:SetWidth(1)
+    else
+        t:SetHeight(1)
+    end
+    return t
+end
+
 -- Why can't I?, clicked again and again for the same answer on the same
 -- item: from the third time, a joke instead (the real reason stays in the
 -- button's tooltip). Shared by the Loot tab and the roll card.
@@ -975,6 +988,9 @@ emptyText:SetSpacing(4)
 local rp = CreateFrame("Frame", nil, lp)
 rp:SetPoint("TOPLEFT", 300, -8)
 rp:SetPoint("BOTTOMRIGHT")
+local lootSplit = UI.Rule(lp, true)
+lootSplit:SetPoint("TOPLEFT", 292, -4)
+lootSplit:SetPoint("BOTTOMLEFT", 292, 0)
 
 local bigIcon = CreateFrame("Button", nil, rp)
 bigIcon:SetSize(36, 36)

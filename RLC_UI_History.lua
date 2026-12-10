@@ -64,6 +64,13 @@ local histItems = List(hp, 436, 350, { 160, 100, 130 }, true, nil, { "Item", "Wi
 histItems.frame:SetPoint("TOPLEFT", 250, -20)
 histItems.frame:SetPoint("BOTTOMLEFT", hp, "BOTTOMLEFT", 250, 34)
 histItems.frame:SetPoint("BOTTOMRIGHT", hp, "BOTTOMRIGHT", -26, 34)
+-- Slim lines: raids | the picked raid's items, and above the buttons.
+local split = UI.Rule(hp, true)
+split:SetPoint("TOPLEFT", 242, -4)
+split:SetPoint("BOTTOMLEFT", 242, 0)
+local overBtns = UI.Rule(hp)
+overBtns:SetPoint("BOTTOMLEFT", 250, 28)
+overBtns:SetPoint("BOTTOMRIGHT", 0, 28)
 -- Rolls (name -> number) as a list, highest first.
 local function byRoll(rolls)
     local out = {}

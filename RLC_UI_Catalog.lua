@@ -173,6 +173,13 @@ end
 catItems.frame:SetPoint("TOPLEFT", 270, -46)
 catItems.frame:SetPoint("BOTTOMLEFT", cp, "BOTTOMLEFT", 270, 58)
 catItems.frame:SetPoint("BOTTOMRIGHT", cp, "BOTTOMRIGHT", -26, 58)
+-- Slim lines: bosses | the boss's items, and above the buttons.
+local split = UI.Rule(cp, true)
+split:SetPoint("TOPLEFT", 264, -30)
+split:SetPoint("BOTTOMLEFT", 264, 0)
+local overBtns = UI.Rule(cp)
+overBtns:SetPoint("BOTTOMLEFT", 270, 52)
+overBtns:SetPoint("BOTTOMRIGHT", 0, 52)
 -- Why the list is empty, in the middle of it, so a blank list never just looks broken.
 local catEmpty = Text(catItems.frame, "GameFontDisable", "CENTER")
 catEmpty:SetPoint("LEFT", 20, 0)
