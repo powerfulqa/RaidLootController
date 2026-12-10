@@ -52,11 +52,7 @@ local function refreshCommands()
     cmdChild:SetWidth(width)
     cmdHeader:SetWidth(width)
     cmdHeader:SetText(
-        "You are: "
-            .. NS.Kit.COLOR.section
-            .. NS.RoleName()
-            .. "|r. These are the commands you can use right now. "
-            .. "Run does it; How tells you what to type for commands that need an item."
+        "You are: " .. NS.Kit.COLOR.section .. NS.RoleName() .. "|r. Run does it now. How shows what to type."
     )
     local y = -4 - cmdHeader:GetStringHeight() - 6
     for _, section in ipairs(SECTIONS) do

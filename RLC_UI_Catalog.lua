@@ -216,6 +216,10 @@ catItems.onEnter = function(row, rec)
             GameTooltip:AddLine("and " .. (#wins - WON_MAX) .. " more", 0.6, 0.6, 0.6)
         end
     end
+    -- How to use the list, where it is wanted, not as a line under the page.
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Grey in the list: seen by another player, not you.", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("Shift-click: link. Alt + right-click: remove.", 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end
 
@@ -292,8 +296,6 @@ catHelp:SetPoint("BOTTOMLEFT", 270, 4)
 catHelp:SetPoint("BOTTOMRIGHT", 0, 4)
 catHelp:SetWordWrap(true)
 catHelp:SetMaxLines(2) -- the buttons sit right above it
-local CAT_HELP = "Grey: seen by another player, not you. Hover: who saw and won it. "
-    .. "Shift-click: link. Alt + right-click: remove."
 local CAT_MORE = "Showing the first " .. CAT_SHOWN_MAX .. " matches. Type more to narrow it."
 
 local function sortedBosses(inst)
@@ -446,7 +448,7 @@ local function drawLists()
     for i = #shown, CAT_SHOWN_MAX + 1, -1 do
         shown[i] = nil
     end
-    catHelp:SetText(more and CAT_MORE or CAT_HELP)
+    catHelp:SetText(more and CAT_MORE or "")
     table.sort(shown, function(a, b)
         if a.rec.n ~= b.rec.n then
             return a.rec.n > b.rec.n
