@@ -22,7 +22,7 @@ local ENTRIES = {
     {
         q = "2. The tabs, left to right",
         a = "They are in the order a raid night uses them:\n"
-            .. "- Raid: check your spec and reserve an item, before the raid. Versions, top right, shows who has the addon.\n"
+            .. "- Raid: check your spec and reserve an item, before the raid. Options..., top right, has Resync and Versions.\n"
             .. "- Loot: the boss loot. Say you want an item and roll.\n"
             .. "- History: who won what, every roll.\n"
             .. "- Stats: raids attended and items won per player.\n"
@@ -79,7 +79,8 @@ local ENTRIES = {
     {
         q = "1. Before the raid",
         a = "Set loot to Master Looter, with yourself or an officer who has the addon as master looter.\n\n"
-            .. "Versions on the Raid tab shows who in the group has the addon.",
+            .. "After New raid, the Raid tab shows a checklist: Master Looter, who has the addon, and when to start. "
+            .. "Options... > Versions lists who has the addon.",
         tab = "versions",
     },
     {
@@ -100,11 +101,12 @@ local ENTRIES = {
     },
     {
         q = "5. For each item: Start, Call roll, Close roll",
-        a = "- Pick the item and click Start. Players click I want this.\n"
+        a = "The button for the next step is always in the same place, bottom left, and glows.\n"
+            .. "- Pick the item and click Start. Players click I want this.\n"
             .. "- Click Call roll (not during a boss fight). The addon works out who may roll.\n"
             .. "- Wait for the roll timer (15 seconds unless changed) and click Close roll. "
             .. "The highest roll wins.\n\n"
-            .. "Officers set the roll timer with the Timer button on the Raid tab (15 to 60 seconds). "
+            .. "Officers set the roll timer in Options... on the Raid tab (15 to 60 seconds). "
             .. "It is how long the raid gets to say I want this, and then to roll.\n\n"
             .. "If nobody the item suits wants it, Call roll opens it to everyone.",
         tab = "loot",
@@ -282,7 +284,7 @@ local ENTRIES = {
         q = "What is Bench?",
         a = "A player an officer marks as bench (standby) for the night counts as present, "
             .. "so sitting out to make room does not cost you your regular status. "
-            .. "Officers mark it on the Raid tab: click Bench... and tick the players from recent raids who are "
+            .. "Officers mark it on the Raid tab: click Options..., then Bench..., and tick the players from recent raids who are "
             .. "not in the group. For anyone else, click Add by name... at the top of that list and type their "
             .. "full name (First Surname): a guild member's name fills in as you type, and their name then shows "
             .. "in class colour. Or use /rlc bench First Surname. It is in the officer log. Bench does not count toward the 10 players "
@@ -377,7 +379,7 @@ local ENTRIES = {
     { section = "officers", title = "More for the raid leader and officers" },
     {
         q = "How do I run the loot?",
-        a = "Follow the glowing button. Pick an item on the Loot tab, then:\n"
+        a = "Follow the glowing button. Pick an item on the Loot tab. Only the buttons that fit the item show:\n"
             .. "- Start: put it up so players can say they want it.\n"
             .. "- Call roll: open the rolls. If nobody it suits wants it, it opens to everyone instead.\n"
             .. "- Close roll: the highest roll wins.\n"
@@ -432,7 +434,7 @@ local ENTRIES = {
     {
         q = "How do I make someone an officer, or unlock a player?",
         a = "On the Raid tab, click the player, then Make officer (raid host only), Unlock or Set spec. "
-            .. "Bench... marks players who are not in the group.",
+            .. "Options... > Bench... marks players who are not in the group.",
         tab = "raid",
     },
     {
@@ -522,7 +524,7 @@ local ENTRIES = {
     },
     {
         q = "Who in the raid or guild has the addon?",
-        a = "Versions (top right of the Raid tab) lists every player known to have the addon, with their version and "
+        a = "Versions (Options... at the top right of the Raid tab) lists every player known to have the addon, with their version and "
             .. "whether they are in your group. Players without it are not listed. "
             .. "Copy list gives the ones in your group as text, to take attendance.\n\n"
             .. "Players answer when you join the group. Check again asks your group and your guild, "
@@ -587,7 +589,7 @@ local ENTRIES = {
     },
     {
         q = "My window shows an old raid or no items.",
-        a = "Click Resync on the Raid tab, or type /rlc sync. The raid host's addon sends you the raid. "
+        a = "Click Options... > Resync on the Raid tab, or type /rlc sync. The raid host's addon sends you the raid. "
             .. "It also happens by itself when you join the group or reload. "
             .. "The host sends a full refresh at most once every 2 minutes, so wait a little between tries.",
         tab = "raid",

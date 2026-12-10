@@ -11,7 +11,7 @@ The detail behind the [README](../README.md): every rule, who can roll, how spec
 5. An officer picks an item and clicks **Start**. Raiders who can use it click **I want this**, on the Loot tab or on the [roll card](#the-roll-card) that pops up.
 6. The officer clicks **Call roll** (not during a boss fight). The addon works out who rolls: see [Who can roll](#who-can-roll).
 7. Raiders click **Roll (1-100)**. Rolls show up live, on the Loot tab and the roll card.
-8. The officer clicks **Close roll**, after the roll timer (15 seconds, or up to 60 if an officer set it with the **Timer** button on the Raid tab). The highest roll wins. A tie makes only the tied players roll again.
+8. The officer clicks **Close roll**, after the roll timer (15 seconds, or up to 60 if an officer set it in **Options...** on the Raid tab). The highest roll wins. A tie makes only the tied players roll again.
 9. The master looter's addon gives the winner the item straight from the loot window. If the window is closed, the item goes on the giver's "still to trade" list, glows green in their bags, and is put in the trade window the next time they trade the winner. History then marks it delivered.
 
 Notes:
@@ -110,7 +110,7 @@ Officers can:
 - **Upgrade info.** Hold Shift on an item to compare it with your own gear. When you click **I want this**, the addon sends what you wear in that slot, so officers can hover your name to see your item level and the stat change. No scores: officers judge.
 - **Raid history.** Every raid is saved: who got what and how (roll, open roll, reserve, given), every roll, who wanted it, removed items and wins taken back. **Copy as text** pastes a raid's results into Discord. A raid not hosted by the group leader is marked (unverified).
 - **Stats.** Every player from your saved raids: attendance, items won, free rolls and their last win.
-- **Versions** (top right of the Raid tab, or `/rlc versions`). Every player known to have the addon, with their version and whether they are in your group. **Check again** asks your group and your guild, and every copy from this version on answers. **Copy list** gives the group's as text, to take attendance. **Whisper link** (leader and assistants) whispers the download link to group members without the addon, five per click, each player once a day.
+- **Versions** (**Options...** at the top right of the Raid tab, or `/rlc versions`). Every player known to have the addon, with their version and whether they are in your group. **Check again** asks your group and your guild, and every copy from this version on answers. **Copy list** gives the group's as text, to take attendance. **Whisper link** (leader and assistants) whispers the download link to group members without the addon, five per click, each player once a day.
 - **Roll card.** A small card for the item up for rolls, with a countdown and the live list of rolls: see [The roll card](#the-roll-card).
 - **Loot catalogue.** Every notable drop the addon has seen, by instance and boss.
 - **Item tooltips** show who reserved an item, who you owe it to, which boss drops it and when you last won one.
@@ -170,7 +170,8 @@ The **Catalogue** tab is a loot browser built from real drops. Search it, shift-
 ## The window
 
 - **Commands** (on the Help tab): the commands you can use right now, each with a **Run** button (commands that need an item have a **How** button that says what to type). It follows your role: raiders, officers and the raid host each see their own set.
-- **Raid** tab: the host's announce toggle and the "still to trade" **Clear** button are here too.
+- **Raid** tab: top to bottom in the order of a raid night. The host's setup checklist (Master Looter, who has the addon, when to start), then **1. Your loot spec**, then **2. Your reserve**. **Options...** (top right) holds Resync, Versions, Bench, the raid chat toggle and the roll timer. The "still to trade" **Clear** button is at the bottom.
+- **Loot** tab: the next step for the item (Start, Call roll, Close roll, Undo win) is one button in the same place, and only the buttons that fit the item show.
 - **Help** tab: answers to the common questions, with a search box.
 - Click any column name to sort a list by it; click again to reverse.
 - Drag the bottom right corner to resize the window. The size and place are saved.

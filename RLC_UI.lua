@@ -958,12 +958,6 @@ queue.onEnter = function(row, item)
     ItemTooltip(row, item.itemString)
 end
 
-local dropHint = Text(lp, "GameFontDisableSmall")
-dropHint:SetPoint("BOTTOMLEFT", 0, 28)
-dropHint:SetWidth(270)
-dropHint:SetWordWrap(true)
-dropHint:SetText("Officers: drop an item from your bags on this window, or open a loot window, to add it.")
-
 local addLootBtn = Button(lp, "Add from loot", 130, function()
     Loot.AddFromWindow()
 end)
@@ -1057,11 +1051,12 @@ local function adminButton(text, w, x, y, fn)
     adminButtons[#adminButtons + 1] = b
     return b
 end
--- Four equal columns across whatever width the panel has.
+-- Three equal columns across whatever width the panel has; a button with
+-- span 2 takes two.
 admin:SetScript("OnSizeChanged", function(_, width)
-    local bw = math.floor((width - 12) / 4)
+    local bw = math.floor((width - 8) / 3)
     for _, b in ipairs(adminButtons) do
-        b:SetWidth(bw)
+        b:SetWidth(bw * (b.span or 1) + 4 * ((b.span or 1) - 1))
         b:SetPoint("BOTTOMLEFT", b.col * (bw + 4), b.y)
     end
 end)
@@ -1075,12 +1070,14 @@ local function onSel(kind)
         end
     end
 end
--- Two rows of four equal buttons that fill the panel width.
+-- Top row: the one next step for the item, always in the same place (Start,
+-- then Call roll, then Close roll; Undo win once won), and Open to all.
+-- Bottom row: the rarer tools. Only the buttons that fit the item's state show.
 local BW, BX = 96, 100
 local startBtn = adminButton("Start", BW, 0, 26, onSel("START"))
-local callBtn = adminButton("Call roll", BW, BX, 26, onSel("CALL"))
-local closeBtn = adminButton("Close roll", BW, BX * 2, 26, onSel("CLOSE"))
-local openBtn = adminButton("Open to all", BW, BX * 3, 26, onSel("OPEN"))
+local callBtn = adminButton("Call roll", BW, 0, 26, onSel("CALL"))
+local closeBtn = adminButton("Close roll", BW, 0, 26, onSel("CLOSE"))
+local openBtn = adminButton("Open to all", BW, BX * 2, 26, onSel("OPEN"))
 local specBtn = adminButton("Who can roll", BW, 0, 0, function(self)
     NS.ShowSpecMenu(self)
 end)
@@ -1102,11 +1099,17 @@ local function confirmSel(kind, msg)
 end
 local cancelBtn = adminButton("Remove item", BW, BX * 2, 0, confirmSel("CANCEL", "Remove this item? Nobody gets it."))
 local undoBtn =
-    adminButton("Undo win", BW, BX * 3, 0, confirmSel("UNDO", "Take this win back? The item goes back to waiting."))
+    adminButton("Undo win", BW, 0, 26, confirmSel("UNDO", "Take this win back? The item goes back to waiting."))
+for _, b in ipairs({ startBtn, callBtn, closeBtn, undoBtn }) do
+    b.span = 2
+end
 AddGlow(startBtn)
 AddGlow(callBtn)
 AddGlow(closeBtn)
-Tip(addLootBtn, "Put the items in the open loot window up for rolls.")
+Tip(
+    addLootBtn,
+    "Put the items in the open loot window on the list. You can also drop an item from your bags on this window."
+)
 Tip(wantBtn, "Say you want this item. Click again to take it back.")
 Tip(rollBtn, "Roll for the item being rolled for. The same as typing /roll.")
 Tip(startBtn, "Put this item up, so players can say they want it.")
@@ -1114,7 +1117,7 @@ Tip(callBtn, "Ask the players who want it to roll.")
 Tip(closeBtn, "End the roll. The highest roll wins.")
 Tip(openBtn, "Open this item to everyone, players who already won an item included.")
 Tip(specBtn, "Choose which specs may roll for this item.")
-Tip(awardBtn, "Give this item to the player picked in the list, without a roll.")
+Tip(awardBtn, "Give this item to the player you clicked in the list, without a roll.")
 Tip(cancelBtn, "Take this item off the list. Nobody wins it.")
 Tip(undoBtn, "Take the win back, so the item can be given again.")
 
@@ -1177,7 +1180,6 @@ local function refreshLoot(S)
     addLootBtn:SetShown(officer)
     addLootBtn:SetEnabled(pending > 0)
     addLootBtn:SetText(pending > 0 and ("Add " .. pending .. " from loot") or "Add from loot")
-    dropHint:SetShown(officer)
     admin:SetShown(officer)
     -- Lists run down to the officer controls, or to the bottom without them.
     local qy = officer and 62 or 6
@@ -1324,14 +1326,23 @@ local function refreshLoot(S)
     if item.state == "interest" or item.state == "rolling" then
         later(Rules.InterestWait(S) + 1 - upFor(S, item))
     end
-    startBtn:SetEnabled(item.state == "pending" and not busy)
+    local st = item.state
+    local up = st == "interest" or st == "rolling"
+    startBtn:SetShown(st == "pending")
+    callBtn:SetShown(st == "interest")
+    closeBtn:SetShown(st == "rolling")
+    undoBtn:SetShown(st == "done")
+    openBtn:SetShown(up)
+    specBtn:SetShown(st == "pending" or st == "interest")
+    awardBtn:SetShown(not finished)
+    cancelBtn:SetShown(not finished)
+    startBtn:SetEnabled(not busy)
     callBtn:SetEnabled(callOK)
     closeBtn:SetEnabled(closeOK)
     openBtn:SetEnabled(openOK(S, item))
-    specBtn:SetEnabled(not finished and not rollOpen(S))
-    awardBtn:SetEnabled(selPlayer ~= nil and NS.ClassOf(selPlayer) ~= nil and not finished)
-    cancelBtn:SetEnabled(not finished)
-    undoBtn:SetEnabled(item.state == "done" and (not item.delivered or NS.IsHost()))
+    specBtn:SetEnabled(not rollOpen(S))
+    awardBtn:SetEnabled(selPlayer ~= nil and NS.ClassOf(selPlayer) ~= nil)
+    undoBtn:SetEnabled(not item.delivered or NS.IsHost())
 end
 
 -- ---- spec menus ------------------------------------------------------------------------
@@ -1727,9 +1738,9 @@ local TAB_TIPS = {
         if not S or S.phase == "ended" then
             return "No raid running. The raid leader starts one here with New raid."
         elseif S.phase == "reserve" then
-            return "Reserves are open. When the raid starts, loot shows on the Loot tab."
+            return "Reserves are open. Reserve an item only you want, and it is yours. If several do, only they roll."
         end
-        return "The raid is on. When a boss dies, its loot shows on the Loot tab."
+        return "The raid is on. One item each before anyone gets two. Loot shows on the Loot tab."
     end,
     loot = function(S)
         if S and S.phase == "live" then

@@ -476,6 +476,18 @@ only from the session host (and `NEW` only from a leader or assistant).
     buttons, 22 px X and timer bar under DaylightUI (`kit.Auto` with
     `controlsOnly`) keep the quality-coloured edge; Stats heading tooltips.
 
+42. Flow round (2026-12-10), unmeasured: the Raid tab stacks setup
+    checklist, "1. Your loot spec" and "2. Your reserve" without overlap at
+    the minimum size (two-line spec text included); the checklist's
+    `ReadyCheck-Ready` / `-Waiting` icons show inline; it ticks Master Looter
+    from `Loot.MasterLooter()`; the Options... flyout (Resync, Versions,
+    Bench..., Announce tick, Roll timer ticks in a second column) opens,
+    Bench... opens its own list from it, and the timer tick follows the
+    host's answer. Loot tab: one main button in a fixed spot (Start, Call
+    roll, Close roll, Undo win), only state-fitting buttons shown, glow lands
+    on it. Solo loot no longer opens the window (`IsInGroup` on
+    `LOOT_OPENED`, `NS.IsOfficer` false for an ended raid).
+
 ## Dev tooling
 
 Declared in `.claude/settings.json` (committed). On a new machine Claude Code

@@ -44,32 +44,43 @@ end)
 endBtn:SetPoint("TOPLEFT", 0, 0) -- New raid's row is hidden while live: never both
 AddGlow(newBtn)
 AddGlow(beginBtn)
-local syncBtn = Button(rpg, "Resync", 80, function()
-    NS.RequestSync(0)
-end)
-syncBtn:SetPoint("TOPRIGHT", 0, 0)
--- Host settings live where the host runs the raid (also on the Commands page).
-local announceBtn = Button(rpg, "Announce: off", 110, function()
-    SlashCmdList.RAIDLOOTCONTROLLER("announce")
-end)
-announceBtn:SetPoint("RIGHT", syncBtn, "LEFT", -6, 0)
 
-local raidHelp = Text(rpg)
-raidHelp:SetPoint("TOPLEFT", 0, -30)
-raidHelp:SetPoint("TOPRIGHT", 0, -30)
-raidHelp:SetWordWrap(true)
--- Who has the addon, for whoever runs the raid (a page without a tab).
-local versionsBtn = Button(rpg, "Versions", 80, function()
-    NS.ShowPage("versions")
-end)
--- Bottom right, on the officer tools' row (placed in refreshRaid).
+-- The host's setup checklist while reserves are open: what is ready and
+-- what is not, one line each. The Next box says what to click.
+local setupText = Text(rpg)
+setupText:SetPoint("TOPLEFT", 0, -30)
+setupText:SetPoint("TOPRIGHT", 0, -30)
+setupText:SetSpacing(4)
+local SETUP_LINE = 18
+local READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t "
+local WAIT = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t "
+local function setupLines(S)
+    local lines = { READY .. "Raid open. Players check their spec and reserve now." }
+    if not IsInGroup() then
+        lines[#lines + 1] = WAIT .. "Invite your raid."
+    else
+        local _, ml = Loot.MasterLooter()
+        lines[#lines + 1] = ml and (READY .. "Loot is on Master Looter.")
+            or (WAIT .. "Set loot to Master Looter (right-click your portrait). Without it, whoever loots must trade.")
+        local n, total = 0, 0
+        for name in pairs(NS.roster) do
+            total = total + 1
+            if name == NS.Me() or NS.versions[name] then
+                n = n + 1
+            end
+        end
+        lines[#lines + 1] = (n == total and READY or WAIT)
+            .. ("%d of %d in the group have the addon."):format(n, total)
+            .. (n < total and " Options > Versions can whisper them the link." or "")
+    end
+    lines[#lines + 1] = WAIT .. "Click Start raid when the raid begins. Reserves close then."
+    return lines
+end
 
 -- Reserve controls.
 local resLabel = Text(rpg, "GameFontNormal")
-resLabel:SetPoint("TOPLEFT", 0, -62)
-resLabel:SetWidth(400)
+resLabel:SetWidth(600)
 local resBox = InputBox(rpg, 180, "Shift-click an item or ID")
-resBox:SetPoint("TOPLEFT", 8, -84)
 local function doReserve()
     local text = resBox:GetText() or ""
     local id = NS.ItemIDFrom(text)
@@ -140,13 +151,11 @@ end
 
 -- Your spec, from talents or picked by hand.
 local mySpecLabel = Text(rpg, "GameFontNormal")
-mySpecLabel:SetPoint("TOPLEFT", 420, -62)
-mySpecLabel:SetWidth(270)
+mySpecLabel:SetWidth(380)
 mySpecLabel:SetWordWrap(true)
 local mySpecBtn = Button(rpg, "Change loot spec", 120, function(self)
     showPlayerSpecMenu(self, NS.Me())
 end)
-mySpecBtn:SetPoint("TOPLEFT", mySpecLabel, "BOTTOMLEFT", 0, -4)
 -- Dual spec: talents say what you play tonight, not what you loot for. A
 -- detected spec stays a guess until the player confirms it once.
 local confirmSpecBtn = Button(rpg, "Confirm", 70, function()
@@ -162,8 +171,6 @@ AddGlow(confirmSpecBtn)
 -- Who rolls first tonight and who is on the bench (or, while reserving,
 -- who has no reserve yet), one wrapped line each. The list sits below.
 local firstText = Text(rpg)
-firstText:SetPoint("TOPLEFT", 0, -112)
-firstText:SetPoint("TOPRIGHT", 0, -112)
 firstText:SetWordWrap(true)
 firstText:SetMaxLines(6)
 firstText:SetSpacing(5) -- the Bench and Regulars lines read as two blocks
@@ -196,7 +203,6 @@ local lockBtn = Button(rpg, "Unlock", 100, function()
         NS.Act("LOCK", raidSel, S.locks[raidSel] and 0 or 1)
     end
 end)
-lockBtn:SetPoint("BOTTOMLEFT", 96, 28) -- after Bench...
 local offBtn = Button(rpg, "Make officer", 110, function()
     local S = NS.S()
     if raidSel and S then
@@ -303,28 +309,76 @@ local function showBenchMenu(owner)
     end
     showFlyout(owner, entries)
 end
-local benchBtn = Button(rpg, "Bench...", 90, function(self)
-    showBenchMenu(self)
-end)
-benchBtn:SetPoint("BOTTOMLEFT", 0, 28)
 -- Until a player is picked, one hint instead of three greyed-out buttons.
 local pickHint = Text(rpg, "GameFontDisableSmall")
-pickHint:SetPoint("LEFT", benchBtn, "RIGHT", 10, 0)
-pickHint:SetText("Pick a player in the list to lock, make officer or set their spec.")
--- Officers: how long the raid gets to say they want an item, and to roll.
+pickHint:SetText("Click a player in the list to lock them, make them officer or set their spec.")
+
+-- Options...: the settings and tools nobody needs every night, in one list
+-- so the page shows only the steps.
 local TIMER_STEPS = { 15, 20, 30, 45, 60 }
-local timerBtn = Button(rpg, "Timer: 15s", 84, function()
-    local now = Rules.RollWait(NS.S())
-    local nextSecs = TIMER_STEPS[1]
-    for _, secs in ipairs(TIMER_STEPS) do
-        if secs > now then
-            nextSecs = secs
-            break
+local function canLead()
+    return not IsInGroup() or UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")
+end
+local function showOptions(owner)
+    local S = NS.S()
+    local running = S ~= nil and S.phase ~= "ended"
+    local officer = NS.IsOfficer()
+    local entries = { { text = "Options" } }
+    if running then
+        entries[#entries + 1] = {
+            text = "Resync (window out of date)",
+            onClick = function()
+                NS.RequestSync(0)
+            end,
+        }
+    end
+    if canLead() or officer then
+        entries[#entries + 1] = {
+            text = "Versions: who has the addon",
+            onClick = function()
+                NS.ShowPage("versions")
+            end,
+        }
+    end
+    if officer then
+        entries[#entries + 1] = {
+            text = "Bench...",
+            onClick = function()
+                showBenchMenu(owner)
+            end,
+        }
+    end
+    if NS.IsHost() then
+        entries[#entries + 1] = {
+            text = "Announce in raid chat",
+            checked = function()
+                return NS.DB.announce == true
+            end,
+            onClick = function()
+                SlashCmdList.RAIDLOOTCONTROLLER("announce")
+            end,
+        }
+    end
+    if officer then
+        entries[#entries + 1] = { text = "Roll timer", col = true }
+        for _, secs in ipairs(TIMER_STEPS) do
+            entries[#entries + 1] = {
+                text = secs .. " seconds",
+                checked = function()
+                    return Rules.RollWait(NS.S()) == secs
+                end,
+                onClick = function()
+                    NS.Act("TIMER", secs)
+                end,
+            }
         end
     end
-    NS.Act("TIMER", nextSecs)
+    showFlyout(owner, entries)
+end
+local optBtn = Button(rpg, "Options...", 90, function(self)
+    showOptions(self)
 end)
-timerBtn:SetPoint("RIGHT", announceBtn, "LEFT", -6, 0) -- with the other raid settings
+optBtn:SetPoint("TOPRIGHT", 0, 0)
 local owedText = Text(rpg)
 owedText:SetPoint("BOTTOMLEFT", 0, 4)
 owedText:SetWidth(600)
@@ -339,9 +393,7 @@ owedText:SetMaxLines(2)
 Tip(newBtn, "Start a new raid and open it for reserves. For the group leader and assistants.")
 Tip(beginBtn, "Close reserves and start handing out loot.")
 Tip(endBtn, "End the raid. It stays in History.")
-Tip(versionsBtn, "See who in your group and guild has the addon, and on which version.")
-Tip(syncBtn, "Ask the host for the raid again, if your window looks out of date.")
-Tip(announceBtn, "Announce items, rolls and winners in raid chat.")
+Tip(optBtn, "Resync, who has the addon, and for officers: bench, raid chat and the roll timer.")
 Tip(resBtn, "Reserve the item in the box.")
 Tip(unresBtn, "Take your reserve back.")
 Tip(pickBtn, "Reserve an item from your wishlist, or find one in the Catalogue (Reserve this).")
@@ -350,8 +402,6 @@ Tip(confirmSpecBtn, "Confirm the spec read from your talents as your loot spec."
 Tip(lockBtn, "A player who won an item is locked out of normal rolls. This sets or lifts that for the picked player.")
 Tip(offBtn, "Let the picked player run loot with you, or take that back.")
 Tip(setSpecBtn, "Set the picked player's loot spec for them.")
-Tip(benchBtn, "Mark players as on the bench. They count as there for attendance.")
-Tip(timerBtn, "Seconds the raid gets to say I want this, and then to roll. Click for the next step (15 to 60).")
 Tip(owedClearBtn, "Empty the list of items still to trade.")
 rpg:SetScript("OnSizeChanged", function(_, width)
     owedText:SetWidth(width - 70)
@@ -360,32 +410,36 @@ end)
 local function refreshRaid(S)
     local me = NS.Me()
     -- Setting up a raid has no place while one runs (New raid would end it).
-    local lead = not IsInGroup() or UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")
+    local lead = canLead()
     local canStart = lead and not (S and S.phase == "live")
     titleBox:SetShown(canStart)
     newBtn:SetShown(canStart)
     local officer = NS.IsOfficer()
     beginBtn:SetShown(officer and S and S.phase == "reserve")
-    versionsBtn:SetShown(lead or officer)
     endBtn:SetShown(NS.IsHost() and S.phase == "live")
+    local running = S ~= nil and S.phase ~= "ended"
+    optBtn:SetShown(running or lead or officer)
 
-    if not S then
-        raidHelp:SetText("No raid session. The raid leader or an assistant starts one with New raid.")
-    elseif S.phase == "reserve" then
-        raidHelp:SetText("Reserve one item. Only you reserved it: it is yours. Several did: only they roll.")
-    elseif S.phase == "ended" then
-        raidHelp:SetText("This raid has ended. Who won what is kept on the History tab.")
-    else
-        raidHelp:SetText(
-            "One item each before anyone gets two. After a win, you roll only if nobody without one wants it."
-        )
+    -- Top to bottom in the order things happen: setup (host), your spec,
+    -- your reserve, then the raid.
+    local reserving = S ~= nil and S.phase == "reserve"
+    local y = -30
+    local setup = reserving and NS.IsHost()
+    setupText:SetShown(setup)
+    if setup then
+        local lines = setupLines(S)
+        setupText:SetText(table.concat(lines, "\n"))
+        y = y - #lines * SETUP_LINE - 10
     end
 
-    local reserving = S ~= nil and S.phase == "reserve"
+    mySpecLabel:SetPoint("TOPLEFT", 0, y)
+    mySpecBtn:SetPoint("TOPLEFT", 390, y + 5)
+
     local mine = S and S.reserves[me]
     resLabel:SetText(
-        (S and S.phase == "ended" and "Your reserve last raid: " or "Your reserve: ")
-            .. (mine and NS.LinkOf("item:" .. mine) or "none")
+        (reserving and "2. " or "")
+            .. (S and S.phase == "ended" and "Your reserve last raid: " or "Your reserve: ")
+            .. (mine and NS.LinkOf("item:" .. mine) or (reserving and "none (optional)" or "none"))
     )
     resLabel:SetShown(S ~= nil)
     -- Reserves close at the first item on the list.
@@ -541,14 +595,10 @@ local function refreshRaid(S)
     -- Locks and specs wait until an open roll is closed (the host refuses).
     local rolling = rollOpen(S)
     -- Officer tools are for a raid still running, not one that has ended.
-    local running = S ~= nil and S.phase ~= "ended"
     local rowPicked = officer and running and raidSel ~= nil
     lockBtn:SetShown(rowPicked)
     lockBtn:SetEnabled(not rolling)
     pickHint:SetShown(officer and running and raidSel == nil)
-    benchBtn:SetShown(officer and S.phase ~= "ended")
-    timerBtn:SetShown(officer and S.phase ~= "ended")
-    timerBtn:SetText(("Timer: %ds"):format(Rules.RollWait(S)))
     lockBtn:SetText((S and raidSel and S.locks[raidSel]) and "Unlock" or "Lock")
     offBtn:SetShown(rowPicked and NS.IsHost())
     offBtn:SetEnabled(raidSel ~= me)
@@ -559,7 +609,8 @@ local function refreshRaid(S)
     -- Own spec: what we would report, and what the raid has on record.
     local mySpec, picked = NS.Specs.Mine()
     local onRecord = S and S.specs[me]
-    local line = "Your loot spec: "
+    local line = (reserving and "1. " or "")
+        .. "Your loot spec: "
         .. (mySpec and specName(mySpec) or "|cffff8800unknown, pick one|r")
         .. (mySpec and (picked and " (confirmed)" or " |cffff8800(from talents: confirm it)|r") or "")
     confirmSpecBtn:SetShown(mySpec ~= nil and not picked)
@@ -567,6 +618,17 @@ local function refreshRaid(S)
         line = line .. "\n|cffff8800Raid has you as " .. specName(onRecord) .. " (locked).|r"
     end
     mySpecLabel:SetText(line)
+    y = y - (line:find("\n") and 40 or 28)
+    resLabel:SetPoint("TOPLEFT", 0, y)
+    if S then
+        y = y - 22
+    end
+    resBox:SetPoint("TOPLEFT", 8, y)
+    if reserving then
+        y = y - 30
+    end
+    firstText:SetPoint("TOPLEFT", 0, y - 4)
+    firstText:SetPoint("TOPRIGHT", 0, y - 4)
 
     local parts, owedNames = {}, {}
     for name in pairs(NS.DB.owed) do
@@ -584,20 +646,15 @@ local function refreshRaid(S)
     end
     owedText:SetShown(#parts > 0)
     owedClearBtn:SetShown(#parts > 0)
-    announceBtn:SetShown(NS.IsHost())
-    -- Next to Announce, or to Resync for an officer who is not the host.
-    timerBtn:SetPoint("RIGHT", NS.IsHost() and announceBtn or syncBtn, "LEFT", -6, 0)
-    announceBtn:SetText(NS.DB.announce and "Announce: on" or "Announce: off")
     owedText:SetText("Still to trade: " .. table.concat(parts, ", "))
 
     -- The list runs down to whatever is shown under it, so a raider with no
     -- officer buttons and nothing owed gets the whole height.
     local owed = #parts > 0
     local btnY = owed and 40 or 0
-    benchBtn:SetPoint("BOTTOMLEFT", 0, btnY)
-    lockBtn:SetPoint("BOTTOMLEFT", benchBtn:IsShown() and 96 or 0, btnY)
-    versionsBtn:SetPoint("BOTTOMRIGHT", 0, btnY)
-    local tools = (officer and S and S.phase ~= "ended") or versionsBtn:IsShown()
+    lockBtn:SetPoint("BOTTOMLEFT", 0, btnY)
+    pickHint:SetPoint("BOTTOMLEFT", 0, btnY + 6)
+    local tools = officer and running
     local top = tools and (btnY + 22) or owed and 22 or nil
     local listY = top and (top + 12) or 6
     players.frame:SetPoint("BOTTOMLEFT", rpg, "BOTTOMLEFT", 4, listY)

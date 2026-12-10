@@ -4,6 +4,17 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### v0.12.0
+
+**Easier to set up and run a raid.**
+
+- The addon no longer pops open when you loot alone, for example in a dungeon after your last raid ended.
+- The Raid tab reads top to bottom in the order of a raid night: the raid leader's setup checklist, then 1. your loot spec, then 2. your reserve.
+- After New raid, the raid leader sees a checklist: raid open, loot on Master Looter, how many have the addon, and when to click Start raid.
+- Resync, Versions, Bench, the raid chat toggle and the roll timer moved into one Options... button at the top right.
+- Loot tab: Start, Call roll, Close roll and Undo win are one button in the same place, and it glows when it is your turn. Only the buttons that fit the item show.
+- Fewer hint lines on screen. The line under the tabs says what to do next.
+
 ### v0.11.1
 
 - The Catalogue reads boss kills from a second game event too, so drops are filed under the right boss more reliably. A kill reported by both counts once.

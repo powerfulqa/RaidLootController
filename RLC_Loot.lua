@@ -25,6 +25,7 @@ local function masterLooterUnit()
     end
     return raidID and ("raid" .. raidID) or partyID == 0 and "player" or partyID and ("party" .. partyID) or nil, true
 end
+Loot.MasterLooter = masterLooterUnit -- the host's setup checklist (Raid tab)
 
 -- ---- rolls -----------------------------------------------------------------
 
@@ -412,7 +413,8 @@ end)
 Loot.lootOpen = false
 NS.On("LOOT_OPENED", function()
     Loot.lootOpen = true
-    if NS.IsOfficer() and Loot.PendingFromWindow() > 0 then
+    -- Solo loot (a dungeon, a mob in the world) is never a raid's.
+    if IsInGroup() and NS.IsOfficer() and Loot.PendingFromWindow() > 0 then
         NS.Show()
     end
     if NS.Refresh then

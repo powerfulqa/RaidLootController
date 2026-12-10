@@ -785,9 +785,10 @@ function NS.OtherHost(sender)
     )
 end
 
+-- An ended raid stays saved for its history, but nobody runs it any more.
 function NS.IsOfficer()
     local S = NS.S()
-    return S ~= nil and Rules.IsOfficer(S, NS.Me())
+    return S ~= nil and S.phase ~= "ended" and Rules.IsOfficer(S, NS.Me())
 end
 
 -- Bumped whenever saved history changes, so views built from it (Stats,

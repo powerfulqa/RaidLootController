@@ -930,5 +930,34 @@ try("second host", function()
     check(#printed == 1, "once per raid and sender")
     check(NS.S().host == NS.Me(), "our raid is untouched")
 end)
+
+-- An ended raid stays saved, but its host is no officer any more: solo loot
+-- must not pop the window up.
+reset()
+try("ended raid", function()
+    check(NS.IsOfficer(), "the live host is an officer")
+    NS.ApplyOps({ { "PHASE", "ended" } })
+    check(not NS.IsOfficer(), "the host of an ended raid is not")
+end)
+
+-- A new raid: the host sees the setup checklist, and Options holds the
+-- settings that left the page (roll timer among them).
+reset()
+try("setup checklist and options", function()
+    NS.ApplyOps({ { "NEW", NS.Me() .. "-" .. now, NS.Me(), "Setup", now } }, true)
+    NS.ShowPage("raid")
+    runTimers()
+    check(NS.IsHost() and NS.S().phase == "reserve", "a new raid in reserves, hosted by us")
+    local function onScreen(pattern)
+        for _, f in ipairs(frames) do
+            if type(f.text) == "string" and f.text:find(pattern) then
+                return true
+            end
+        end
+    end
+    check(onScreen("Master Looter") and onScreen("in the group have the addon"), "the host's checklist shows")
+    clickButton("Options...")
+    check(onScreen("^Roll timer$"), "Options lists the roll timer")
+end)
 print(string.format("test_load: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
