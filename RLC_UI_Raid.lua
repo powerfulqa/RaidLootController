@@ -54,6 +54,18 @@ setupText:SetSpacing(4)
 setupText:SetWordWrap(true) -- one line per check; wraps only at a narrow window
 setupText:SetMaxLines(8)
 local SETUP_LINE = 18
+-- A slim line between the page's steps (the Commands page's section rule).
+local function Rule()
+    local t = rpg:CreateTexture(nil, "ARTWORK")
+    t:SetColorTexture(unpack(NS.Kit.DIVIDER))
+    t:SetHeight(1)
+    return t
+end
+local rules = { Rule(), Rule(), Rule() }
+local function ruleAt(i, y)
+    rules[i]:SetPoint("TOPLEFT", 0, y)
+    rules[i]:SetPoint("TOPRIGHT", 0, y)
+end
 local READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t "
 local WAIT = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t "
 local function setupLines(S)
@@ -431,8 +443,10 @@ local function refreshRaid(S)
     if setup then
         local lines = setupLines(S)
         setupText:SetText(table.concat(lines, "\n"))
-        y = y - #lines * SETUP_LINE - 10
+        y = y - #lines * SETUP_LINE - 4
     end
+    ruleAt(1, y)
+    y = y - 10
 
     mySpecLabel:SetPoint("TOPLEFT", 0, y)
 
@@ -621,17 +635,23 @@ local function refreshRaid(S)
     mySpecLabel:SetText(line)
     y = y - (line:find("\n") and 36 or 22)
     mySpecBtn:SetPoint("TOPLEFT", 8, y)
-    y = y - 34
+    y = y - 30
+    ruleAt(2, y)
+    rules[2]:SetShown(S ~= nil)
+    y = y - 10
     resLabel:SetPoint("TOPLEFT", 0, y)
     if S then
         y = y - 22
     end
     resBox:SetPoint("TOPLEFT", 8, y)
     if reserving then
-        y = y - 30
+        y = y - 28
     end
-    firstText:SetPoint("TOPLEFT", 0, y - 4)
-    firstText:SetPoint("TOPRIGHT", 0, y - 4)
+    ruleAt(3, y)
+    rules[3]:SetShown(S ~= nil)
+    y = y - 10
+    firstText:SetPoint("TOPLEFT", 0, y)
+    firstText:SetPoint("TOPRIGHT", 0, y)
 
     local parts, owedNames = {}, {}
     for name in pairs(NS.DB.owed) do
