@@ -2,7 +2,7 @@
 ## Title: |cffff8800Raid Loot Controller|r
 ## Notes: Fair raid loot without DKP: soft reserves, server-verified rolls, one item each before anyone gets two, and a full raid history.
 ## Author: Serv
-## Version: v0.11.1
+## Version: v0.12.0
 ## SavedVariables: RaidLootControllerDB
 ## IconTexture: Interface\AddOns\RaidLootController\RaidLootController
 ## X-Website: https://github.com/powerfulqa/RaidLootController
