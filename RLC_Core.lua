@@ -751,7 +751,8 @@ function NS.LinkOf(itemString)
 end
 
 function NS.IconOf(itemString)
-    return C_Item.GetItemIconByID(Rules.ItemIDOf(itemString) or 0) or 134400
+    local id = Rules.ItemIDOf(itemString) -- nil for an import known by name
+    return id and C_Item.GetItemIconByID(id) or 134400
 end
 
 -- ---- state -------------------------------------------------------------------

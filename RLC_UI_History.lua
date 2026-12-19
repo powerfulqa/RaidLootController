@@ -85,7 +85,12 @@ end
 
 histItems.onEnter = function(row, item)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-    GameTooltip:SetHyperlink(item.itemString)
+    if item.itemString then
+        GameTooltip:SetHyperlink(item.itemString)
+    else -- imported, known by name only
+        GameTooltip:AddLine(item.name or "?")
+        GameTooltip:AddLine("Imported by name: the addon did not know this item's ID.", 0.6, 0.6, 0.6, true)
+    end
     local lines = byRoll(item.rolls)
     if #lines > 0 then
         GameTooltip:AddLine(" ")
@@ -404,12 +409,11 @@ local function showImport()
         hint:SetPoint("TOPRIGHT", -14, -30)
         hint:SetJustifyH("LEFT")
         hint:SetText(
-            "Paste rows from a sheet with Ctrl+V: one row per player per raid, attendance and loot together. "
-                .. "The first row names the columns: Date, Raid and Player, then if you have them Kind (present, "
-                .. "bench, part, won), Item ID or Item, How and Roll. Dates read like 2026-12-12. Help has an example."
+            "Paste your raid posts from Discord with Ctrl+V, attendance and loot, as many as you like. "
+                .. "Rows from a sheet work too (see Help)."
         )
         local sf = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate")
-        sf:SetPoint("TOPLEFT", 12, -84)
+        sf:SetPoint("TOPLEFT", 12, -60)
         sf:SetPoint("BOTTOMRIGHT", -32, 34)
         local box = CreateFrame("EditBox", nil, sf)
         box:SetMultiLine(true)
@@ -429,7 +433,7 @@ local function showImport()
             importText(box:GetText())
         end)
         go:SetPoint("BOTTOMRIGHT", -8, 6)
-        Tip(go, "Check the pasted rows, then ask before adding them to History.")
+        Tip(go, "Read what you pasted, then ask before adding it to History.")
         w.box = box
         pasteWin = w
     end
@@ -439,7 +443,7 @@ local function showImport()
 end
 local importBtn = Button(hp, "Import raids...", 120, showImport)
 importBtn:SetPoint("BOTTOMLEFT", 4, 0)
-Tip(importBtn, "Add raids played before the addon, from a sheet: who was there and who won what.")
+Tip(importBtn, "Add raids played before the addon: paste your Discord raid posts, or rows from a sheet.")
 
 local function refreshHistory()
     local hist = NS.DB.history
@@ -497,7 +501,7 @@ local function refreshHistory()
     end
     histItems:Sort(shown, {
         function(item)
-            return itemKey(item.itemString)
+            return item.itemString and itemKey(item.itemString) or item.name or ""
         end,
         function(item)
             return item.winner and NS.Short(item.winner) or ""
@@ -510,7 +514,7 @@ local function refreshHistory()
         local item = shown[i]
         r.data = item
         r.icon:SetTexture(NS.IconOf(item.itemString))
-        r.cols[1]:SetText(NS.LinkOf(item.itemString))
+        r.cols[1]:SetText(item.itemString and NS.LinkOf(item.itemString) or ("[" .. (item.name or "?") .. "]"))
         r.cols[2]:SetText(item.winner and NS.ColorName(item.winner) or "|cff999999-|r")
         r.cols[3]:SetText(howText(item))
     end)

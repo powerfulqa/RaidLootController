@@ -89,7 +89,7 @@ statsList.onEnter = function(row, name)
     for i = 1, math.min(#wins, 20) do
         local w = wins[i]
         GameTooltip:AddDoubleLine(
-            NS.LinkOf(w.s) .. (w.how == "open" and " |cff999999(free)|r" or ""),
+            (w.s and NS.LinkOf(w.s) or "[" .. w.name .. "]") .. (w.how == "open" and " |cff999999(free)|r" or ""),
             date("%d %b %y", w.t),
             1,
             1,

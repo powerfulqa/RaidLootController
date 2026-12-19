@@ -2561,7 +2561,10 @@ do -- E2: what sheets really look like (review round, 2026-12-19)
     check(#got.raids == 1 and raid.id == "import:2026-11-02:naxx", "E2: BOM, CRLF, any case of a title: one raid")
     check(raid.att["Serv Aszune-Other"] == true and raid.inst == 533, "E2: other column names; instance by name")
     check(raid.items["1"] and raid.items["1"].winner == "Ann Stub-Realm", "E2: loot under its own header, by item name")
-    check(#got.problems == 1 and got.problems[1]:find('^line 8: no item called "Robes of Nothing"'), "E2: unknown item")
+    check(
+        #got.problems == 0 and raid.items["2"].name == "Robes of Nothing" and raid.items["2"].itemString == nil,
+        "E2: an item the addon cannot find is kept by name"
+    )
     -- What is wrong is said in the sheet's own words.
     local _, why = import("Day,Player\n2026-11-02,Ann Stub")
     check(why and why:find("Missing: Raid.", 1, true), "E2: the missing column is named")
@@ -2596,6 +2599,99 @@ do -- E2: what sheets really look like (review round, 2026-12-19)
         fits = fits and #part <= R.DISCORD_MAX
     end
     check(fits, "E2: 150 players split into messages Discord takes")
+end
+
+do -- D1: raid posts pasted from Discord as they are (2026-12-19)
+    local now = os.time({ year = 2026, month = 12, day = 19, hour = 12 })
+    local index = R.NameIndex({ "Tarin Ashvale-Other" })
+    local function d1ctx(history)
+        return {
+            by = HOST,
+            now = now,
+            time = function(y, m, d, hh, mm)
+                return os.time({ year = y, month = m, day = d, hour = hh, min = mm })
+            end,
+            day = function(t)
+                return os.date("%Y-%m-%d", t)
+            end,
+            canon = function(s)
+                return R.ImportName(s, "Realm", index)
+            end,
+            itemByName = function(n)
+                return n:lower() == "felheart robes" and 16800 or nil
+            end,
+            instanceOf = function(n)
+                n = n:lower()
+                return n == "the barrow deeps" and 3052 or n == "molten core" and 409 or nil
+            end,
+            history = history or {},
+        }
+    end
+    local post = table.concat({
+        "10-man Team Mira, The Barrow Deeps attendance, Thu 12/17/26 (4 players)",
+        "Taken by MiraHolt at 9:03 PM",
+        "",
+        "Paladin (1): TarinAshvale",
+        "Mage (2): MiraHolt, \195\129sta\195\137lan",
+        "Owl statues (1): NopeNope",
+        "",
+        "Thu 12/17, The Barrow Deeps",
+        "\226\128\162 MiraHolt [Felheart Robes] \194\183 MS 49",
+        "\226\128\162 OrrenVale** [Gloves of Nothing]",
+        "\226\128\162 MiraHolt [Shiny Ring] -Disenchanted-",
+        "\226\128\162 TarinAshvale [Cloak] \194\183 OS 12",
+        "",
+        "Owl statues",
+        "Trix",
+        "",
+        "Team Mira loot, all time (2 items)",
+        "Thu 12/17, The Barrow Deeps",
+        "\226\128\162 MiraHolt [Felheart Robes] \194\183 MS 49",
+        "Mon 12/7, Molten Core",
+        "- TarinAshvale [Cloak]",
+        "",
+        "Team Sing, Hyjal Summit attendance, Thu 10/12/26 (1 players)",
+        "Warrior (1): BramKell",
+        "Notes 1/2, Ragnaros",
+        "\226\128\162 BramKell [Bad Gloves]",
+    }, "\r\n")
+    local got = assert(R.ImportCSV(post, d1ctx()))
+    local by = {}
+    for _, r in ipairs(got.raids) do
+        by[r.id] = r
+    end
+    local r17 = by["import:2026-12-17:10-man team mira"]
+    check(#got.raids == 3 and r17 and r17.inst == 3052, "D1: one raid per post, instance by its name")
+    check(r17.title == "10-man Team Mira" and r17.att["Tarin Ashvale-Other"], "D1: team as the title, known player")
+    check(r17.att["Mira Holt-Realm"] and r17.att["\195\129sta \195\137lan-Realm"], "D1: names run together are split")
+    check(not r17.att["Nope Nope-Realm"] and not r17.att["Trix-Realm"], "D1: other lines are skipped")
+    check(r17.att["Orren Vale-Realm"] and got.classes["Mira Holt-Realm"] == "MAGE", "D1: winners there, classes kept")
+    local i1, i2, i3 = r17.items["1"], r17.items["2"], r17.items["3"]
+    check(#r17.order == 3 and i1.itemString == "item:16800" and i1.rolls[i1.winner] == 49, "D1: roll and item")
+    check(i2.itemString == nil and i2.name == "Gloves of Nothing" and i2.how == "manual", "D1: unknown item by name")
+    check(i3.how == "open" and i3.rolls[i3.winner] == 12, "D1: an OS roll is a free roll")
+    check(
+        #got.problems == 1 and got.problems[1]:find('^line 11: %[Shiny Ring%] is marked "Disenchanted"'),
+        "D1: a marked item is nobody's win"
+    )
+    check(by["import:2026-12-07:molten core"] and by["import:2026-12-07:molten core"].inst == 409, "D1: loot alone")
+    check(by["import:2026-12-10:team sing"] ~= nil, "D1: the weekday says the day comes first")
+    -- A win known by name goes everywhere a win goes.
+    local history = { [r17.id] = r17 }
+    local d1wins = R.Wins(history)
+    check(d1wins.byPlayer["Orren Vale-Realm"][1].name == "Gloves of Nothing", "D1: wins list a name-only win")
+    check(R.PlayerStats(history)["Orren Vale-Realm"].won == 1, "D1: stats count it")
+    local text = R.HistoryText(r17, "x", function(s)
+        return assert(s) and "Felheart Robes"
+    end, tostring)
+    check(text:find("[Gloves of Nothing] - Orren Vale-Realm (given)", 1, true), "D1: Discord text")
+    local csv = R.HistoryCSV(r17, "2026-12-17 20:00", function()
+        return "Felheart Robes"
+    end, function() end)
+    local again = assert(R.ImportCSV(csv, d1ctx()))
+    check(again.raids[1].items["2"].name == "Gloves of Nothing", "D1: CSV round trip of a name-only win")
+    local _, why = R.ImportCSV("hello there", d1ctx())
+    check(why and why:find("not a raid post from Discord", 1, true), "D1: neither a post nor a sheet")
 end
 
 print(string.format("test_rules: %d passed, %d failed", passed, failed))

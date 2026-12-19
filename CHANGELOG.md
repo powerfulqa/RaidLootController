@@ -21,7 +21,7 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 - History: **Discord** (was Copy as text) now lists who was present, on the bench or there for part of the raid, after the loot. A long raid comes in parts Discord takes, one per click.
 - History: **CSV** gives a raid's attendance and loot for a spreadsheet. Shift-click for every raid.
-- History: **Import raids...** adds raids played before the addon from a sheet. Date, Raid and Player are enough, and Help has an example. You see what will be added before it is saved, and a day History already has a raid is left out. Raids named as the game names them (or MC, BWL, Naxx) count toward regulars. They show as (imported).
+- History: **Import raids...** adds raids played before the addon. Paste your raid posts from Discord as they are, attendance and loot, or rows from a sheet. You see what will be added before it is saved, and a day History already has a raid is left out. Raids named as the game names them (or MC, BWL, Naxx) count toward regulars. They show as (imported).
 
 ### v0.12.0
 

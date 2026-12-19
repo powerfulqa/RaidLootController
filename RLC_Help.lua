@@ -539,28 +539,25 @@ local ENTRIES = {
     },
     {
         q = "Can I add raids from before the addon?",
-        a = "Yes, from a sheet. Do it on the copy of whoever hosts your raids: regulars come from the "
-            .. "host's History. On the History tab click Import raids..., paste the rows (Ctrl+V) and click "
-            .. "Import. A sheet like this works:\n\n"
-            .. "Date, Raid, Player, Kind, Item ID\n"
-            .. "2026-11-02, Molten Core, Tarin Ashvale, present,\n"
-            .. "2026-11-02, Molten Core, Mira Holt, bench,\n"
-            .. "2026-11-02, Molten Core, Tarin Ashvale, won, 16800\n\n"
-            .. "- One row per player per raid. Rows with the same date and raid name are one raid.\n"
-            .. "- Dates read like 2026-12-12 (Google Sheets: Format > Number > Custom date and time).\n"
-            .. "- Names as the game shows them, First Surname. A first name alone works when the addon knows "
-            .. "just one such player.\n"
-            .. "- Kind is present, bench, part or won. Rows marked absent or no are skipped. A column called "
-            .. "Status, Attendance or Present works too.\n"
-            .. "- A win needs its Item ID (the number in the item's Wowhead link), or an Item name the "
-            .. "Catalogue knows. How (roll, free roll, reserve, given) and Roll are optional.\n"
-            .. "- Attendance and loot in one paste: put the loot rows, with their own header row, under the "
-            .. "attendance. Importing the same raid again replaces it.\n"
-            .. "- Name the raid as the game does (Molten Core, or MC, BWL, Naxx). Only then does it count "
-            .. "toward regulars, for that raid.\n\n"
-            .. "Click CSV on any raid to see the layout. You see what will be added before anything is saved, "
-            .. "and rows that can't be read are named in chat. A day History already has a raid is left out, so "
-            .. "a night never counts twice. Delete raid takes one out.",
+        a = "Yes. Copy your raid posts out of Discord, attendance and loot, as many as you like. On the "
+            .. "History tab click Import raids..., paste them (Ctrl+V) and click Import. Do it on the copy of "
+            .. "whoever hosts your raids: regulars come from the host's History. A post like this works:\n\n"
+            .. "10-man Team, Molten Core attendance, Thu 12/17/26 (2 players)\n"
+            .. "Paladin (1): TarinAshvale\n"
+            .. "Mage (1): MiraHolt\n"
+            .. "Thu 12/17, Molten Core\n"
+            .. "- MiraHolt [Felheart Robes] · MS 49\n\n"
+            .. "- Loot goes to the raid of the same date and place.\n"
+            .. "- Loot marked like -Disenchanted- or -sold- is nobody's win.\n"
+            .. "- An item the addon has never seen keeps its name, without a link.\n"
+            .. "- Name the raid's place as the game does (Molten Core, or MC, BWL, Naxx). Only then does it "
+            .. "count toward regulars, for that raid.\n\n"
+            .. "A sheet works too: a first row naming Date, Raid and Player, then Kind (present, bench, part, "
+            .. "won), Item ID or Item, How and Roll if you have them, one row per player per raid. Dates read "
+            .. "like 2026-12-12. Click CSV on any raid to see the layout.\n\n"
+            .. "You see what will be added before anything is saved, and lines that can't be read are named in "
+            .. "chat. A day History already has a raid is left out, so a night never counts twice. Importing "
+            .. "the same raid again replaces it. Delete raid takes one out.",
         tab = "history",
     },
     {

@@ -1255,6 +1255,37 @@ try("history import and export", function()
     check(headers == 1 and copied:find("2026-11-02", 1, true) and copied:find("2026-11-03", 1, true), "Shift: all")
     NS.ShowCopy = showCopy
     NS.DB.history["import:2026-11-03:molten core"] = nil
+    -- A raid post pasted from Discord as it is; an item the addon has no
+    -- ID for shows by name, and its tooltip asks for no link.
+    win.box:SetText(table.concat({
+        "10-man Team, Molten Core attendance, Tue 11/10/26 (2 players)",
+        "Mage (2): AnnStub, KimLee",
+        "",
+        "Tue 11/10, Molten Core",
+        "\226\128\162 KimLee [Gloves of Nothing] \194\183 MS 40",
+    }, "\n"))
+    clickButton("Import")
+    clickButton("Yes")
+    local post = NS.DB.history["import:2026-11-10:10-man team"]
+    check(post and post.att["Ann Stub-Realm"] and post.items["1"].name == "Gloves of Nothing", "a Discord post imports")
+    NS.Refresh()
+    runTimers()
+    local row
+    for _, f in ipairs(frames) do
+        row = row or (f.data == post.items["1"] and f.shown and f)
+    end
+    check(row and row.cols[1].text == "[Gloves of Nothing]", "History lists a win known by name")
+    local said = {}
+    G.GameTooltip.SetHyperlink = function(_, s)
+        said[#said + 1] = type(s) == "string" and s or "NO LINK"
+    end
+    G.GameTooltip.AddLine = function(_, text)
+        said[#said + 1] = text
+    end
+    row.scripts.OnEnter(row)
+    check(said[1] == "Gloves of Nothing", "its tooltip names it without a link")
+    G.GameTooltip.SetHyperlink, G.GameTooltip.AddLine = nil, nil
+    NS.DB.history[post.id] = nil
     -- The demo saves nothing, so it imports nothing.
     SlashCmdList.RAIDLOOTCONTROLLER("demo")
     reset()

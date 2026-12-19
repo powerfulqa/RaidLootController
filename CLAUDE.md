@@ -13,7 +13,7 @@ the end as open until someone ticks it off in a real group.
 | File | Owns |
 |---|---|
 | `RLC_Kit.lua` | Serv's shared kit, byte-identical to WoWClearance's `WoWClearance_Kit.lua`: palette, chat printer, `CanRead`, Help `Highlight`, glow, resize grip, copy window, minimap button and tooltip. Edit it here only, then `tools/sync-kit.sh` copies it across (`--check` compares). Loads first. |
-| `RLC_Rules.lua` | The loot rules and session model. Pure Lua, no WoW API. `Apply` (primitive ops), `Intent` (requests -> ops, host only), `Snapshot`, wire codec, roll-line parser, and a saved raid in and out (`HistoryText` for Discord, `HistoryCSV`, `ImportCSV`, `ImportName`, `NameIndex`). `Rules.Cut` is the one way to shorten text (never splits a UTF-8 letter). |
+| `RLC_Rules.lua` | The loot rules and session model. Pure Lua, no WoW API. `Apply` (primitive ops), `Intent` (requests -> ops, host only), `Snapshot`, wire codec, roll-line parser, and a saved raid in and out (`HistoryText` for Discord, `HistoryCSV`, `ImportCSV` with `discordRows` for raid posts pasted from Discord, `ImportName`, `NameIndex`). `Rules.Cut` is the one way to shorten text (never splits a UTF-8 letter). |
 | `RLC_Core.lua` | Saved data, names, roster, `NS.ApplyOps` / `NS.HandleRequest` / `NS.Act`, events, slash commands. Also who has the addon (`NS.versions`, the `CV` ping: `NS.AskVersions`, `NS.OnVersion`), the shared wins index (`NS.Wins`, from `Rules.Wins`), the per-character wishlist (`NS.Wish`) and `NS.IsOnline`. |
 | `RLC_Net.lua` | Addon-message queue (prefix `RLC1`; `RLCD` in a group demo), throttle, chat lockdown wait, trust checks on receive. |
 | `RLC_Loot.lua` | Roll lines from `CHAT_MSG_SYSTEM`, loot window, master loot, trade delivery, tooltip class line, the "RaidLoot:" tooltip lines and the green marks on owed items in bags. |
@@ -512,8 +512,13 @@ only from the session host (and `NEW` only from a leader or assistant).
       outside an instance. Every spec has a waiting item (Help: "Best for").
 
 44. History export and import (2026-12-19), unmeasured in game
-    (`tests/test_rules.lua` E1 / E2 and `tests/test_load.lua` cover the
+    (`tests/test_rules.lua` E1 / E2 / D1 and `tests/test_load.lua` cover the
     logic). Probes: [docs/probes.md](docs/probes.md#44-history-export-and-import).
+    - The guild's raid posts copied from the Discord app paste into the
+      Import box with their bullets and middle dots intact (UTF-8), and
+      import: names run together ("BoneBulwark") split, loot lands on its
+      raid, -Disenchanted- / -sold- lines are named in chat. A win known
+      only by name shows as [Name] in History with a plain tooltip.
     - `time({year=..., month=..., day=..., hour=..., min=...})` gives a
       local timestamp on Forever (`time` is listed as a global; the table
       argument is untested) and `date("%Y-%m-%d", t)` reads it back.
