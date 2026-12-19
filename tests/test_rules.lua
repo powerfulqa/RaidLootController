@@ -732,7 +732,7 @@ do
     end, function(n)
         return (n:gsub("%-.*", ""))
     end)
-    check(text:find("^MC %- 9 Oct\n"), "history text: title and date first")
+    check(text:find("^%*%*MC%*%* %- 9 Oct\n"), "history text: title (bold in Discord) and date first")
     check(text:find("%[Item 1%] %- Ann %(roll 87, delivered%)"), "history text: roll winner with roll, delivered")
     check(
         text:find("%[Item 2%] %- Bob %(free roll 50%)\n") or text:find("%[Item 2%] %- Bob %(free roll 50%)$"),
@@ -2332,6 +2332,164 @@ do -- Y6: tonight never counts toward tonight; the clock stops when most have le
     end
     check(S.att["P40-R"] >= 0.75 * S.attSpan, "Y6: staying on after the raid costs the leavers nothing")
     check(counted > 0 and counted < 45, "Y6: the clock stops, then starts again for a smaller raid")
+end
+
+do -- E1: export a raid (Discord text, CSV) and import raids from a sheet
+    -- Names as Forever spells them, surname and realm.
+    local AN, BO, CA, D = "Ann Stub-Realm", "Bob Stub-Realm", "Cat Stub-Other", "Dan Stub-Realm"
+    local rec = R.NewSession("Host-Realm-100", HOST, "=MC", 100)
+    rec.phase, rec.started, rec.ended, rec.inst = "ended", 100, 3700, 409
+    rec.att, rec.attSpan, rec.bench = { [AN] = 3600, [BO] = 600, [D] = 3000 }, 3600, { [CA] = true }
+    rec.items = {
+        ["1"] = { itemString = "item:16800", state = "done", winner = AN, how = "open", rolls = { [AN] = 77 } },
+        ["2"] = { itemString = "item:16801", state = "done", winner = D, how = "manual", rolls = {} },
+        ["3"] = { itemString = "item:16802", state = "cancelled" },
+    }
+    rec.order = { "1", "2", "3" }
+    local p = R.RaidPeople(rec)
+    check(table.concat(p.present, ",") == AN .. "," .. D, "E1: present, sorted")
+    check(p.bench[1] == CA and p.part[1] == BO and p.minutes[BO] == 10, "E1: bench, and part with minutes")
+    check(R.SeenIn(rec)[D] and R.SeenIn(rec)[CA], "E1: attendance and bench keep their saved classes")
+    local short = function(n)
+        return (n:gsub("%-.*", ""))
+    end
+    local names = { ["item:16800"] = "Robes, Felheart", ["item:16801"] = "Belt" }
+    local function itemName(s)
+        return names[s]
+    end
+    local text = R.HistoryText(rec, "9 Oct", itemName, short)
+    check(text:find("**Present (2):** Ann Stub, Dan Stub", 1, true), "E1: Discord text lists who was there")
+    check(
+        text:find("**Bench (1):** Cat Stub", 1, true) and text:find("Bob Stub (10 min)", 1, true),
+        "E1: bench and part"
+    )
+    check(not text:find(R.NEXT_MESSAGE, 1, true), "E1: a short raid is one message")
+    local big = R.NewSession("big", HOST, "Big", 1)
+    for i = 1, 80 do
+        big.items[tostring(i)] = { itemString = "item:" .. i, state = "done", winner = AN, how = "roll", rolls = {} }
+        big.order[i] = tostring(i)
+    end
+    local long = R.HistoryText(big, "x", function()
+        return "A long item name for the test"
+    end, short)
+    local parts, ok = 0, true
+    for part in
+        (long .. "\n\n" .. R.NEXT_MESSAGE .. "\n\n"):gmatch("(.-)\n\n" .. R.NEXT_MESSAGE:gsub("%-", "%%-") .. "\n\n")
+    do
+        parts = parts + 1
+        ok = ok and #part <= R.DISCORD_MAX and part ~= ""
+    end
+    check(parts > 1 and ok, "E1: a long raid splits into messages Discord takes")
+
+    local classes = { [AN] = "ROGUE", [D] = "WARRIOR" }
+    local csv = R.HistoryCSV(rec, "2026-10-09 20:00", itemName, function(n)
+        return classes[n]
+    end)
+    local lines = {}
+    for line in csv:gmatch("[^\n]+") do
+        lines[#lines + 1] = line
+    end
+    check(lines[1] == R.CSV_HEADER and #lines == 7, "E1: CSV header, 4 players and 2 wins")
+    check(lines[2] == "2026-10-09 20:00,'=MC,409,present,Ann Stub-Realm,ROGUE,60,,,,", "E1: a title is never a formula")
+    check(csv:find('won,Ann Stub-Realm,ROGUE,,16800,"Robes, Felheart",free roll,77', 1, true), "E1: a win, quoted name")
+
+    local function importCtx(history)
+        return {
+            by = HOST,
+            now = os.time({ year = 2026, month = 12, day = 19, hour = 12 }),
+            time = function(y, m, d, hh, mm)
+                return os.time({ year = y, month = m, day = d, hour = hh, min = mm })
+            end,
+            day = function(t)
+                return os.date("%Y-%m-%d", t)
+            end,
+            canon = function(s)
+                return R.ImportName(s, "Realm")
+            end,
+            itemKnown = function(id)
+                return id ~= 99999
+            end,
+            history = history or {},
+        }
+    end
+    -- Round trip: our own CSV back in gives the same raid.
+    local got = assert(R.ImportCSV(csv, importCtx()))
+    local back = got.raids[1]
+    check(#got.raids == 1 and #got.problems == 0, "E1: our CSV imports cleanly")
+    check(back.title == "=MC" and back.inst == 409 and back.imported and back.phase == "ended", "E1: the raid")
+    local q = R.RaidPeople(back)
+    check(table.concat(q.present, ",") == AN .. "," .. D and q.bench[1] == CA and q.part[1] == BO, "E1: who was there")
+    local w = back.items[back.order[1]]
+    check(w.winner == AN and w.itemID == 16800 and w.how == "open" and w.rolls[AN] == 77, "E1: the win, with its roll")
+    check(back.items[back.order[2]].how == "manual" and #back.order == 2, "E1: given; removed items stay out")
+    check(got.classes[AN] == "ROGUE" and got.classes[BO] == nil, "E1: classes come along")
+
+    -- A sheet made by hand: the least it needs, tab-separated as a
+    -- spreadsheet copies cells, spelling names its own way.
+    local sheet = "date\traid\tplayer\titem id\n\n2026-11-02\tMolten Core\tann stub\t\n"
+        .. "2026-11-02\tMolten Core\tBob-Stub\t16800\n2026-11-02\tMolten Core\tCat Stub-Other\t\n"
+    got = assert(R.ImportCSV(sheet, importCtx()))
+    back = got.raids[1]
+    check(#got.raids == 1 and #got.problems == 0, "E1: a hand-made sheet imports")
+    check(back.att["Ann Stub-Realm"] == true and back.att["Cat Stub-Other"] == true, "E1: names made whole")
+    check(back.items["1"].winner == "Bob Stub-Realm" and back.att["Bob Stub-Realm"], "E1: a winner was there")
+    check(os.date("%H:%M", back.started) == "20:00" and back.inst == nil, "E1: 20:00 without a time; no instance")
+
+    -- Untrusted text: a bad line is skipped and named, never imported.
+    local bad = "Date,Raid,Kind,Player,Item ID\n"
+        .. "12/11/2026,MC,,Ann Stub,\n" -- line 2: not ISO
+        .. "2026-02-31,MC,,Ann Stub,\n" -- 3: no such day
+        .. "2027-06-01,MC,,Ann Stub,\n" -- 4: in the future
+        .. "2026-11-02,,,Ann Stub,\n" -- 5: no raid
+        .. "2026-11-02,MC,maybe,Ann Stub,\n" -- 6: unknown kind
+        .. "2026-11-02,MC,,Ann,\n" -- 7: not a full name
+        .. "2026-11-02,MC,won,Ann Stub,\n" -- 8: a win without an item
+        .. "2026-11-02,MC,won,Ann Stub,99999\n" -- 9: no such item
+        .. "2026-11-02,MC,absent,Bob Stub,\n" -- skipped quietly
+        .. '"2026-11-02","MC",,"Cat Stub",\n' -- 11: fine, quoted
+    got = assert(R.ImportCSV(bad, importCtx()))
+    local lineNums = {}
+    for _, why in ipairs(got.problems) do
+        lineNums[#lineNums + 1] = why:match("^line (%d+)")
+    end
+    check(table.concat(lineNums, ",") == "2,3,4,5,6,7,8,9", "E1: each bad line named: " .. table.concat(lineNums, ","))
+    check(
+        #got.raids == 1 and got.raids[1].att["Cat Stub-Realm"] and not got.raids[1].att["Bob Stub-Realm"],
+        "E1: the rest"
+    )
+    check(R.ImportCSV("Raid,Player\nMC,Ann Stub", importCtx()) == nil, "E1: no Date column: nothing")
+    check(R.ImportCSV("", importCtx()) == nil, "E1: nothing pasted")
+    check(R.ImportCSV(("x"):rep(R.IMPORT_MAX_TEXT + 1), importCtx()) == nil, "E1: too much at once")
+
+    -- A raid the addon ran is never added twice; an import again replaces.
+    local ran =
+        R.NewSession("Host-Realm-200", HOST, "Molten Core", os.time({ year = 2026, month = 11, day = 2, hour = 19 }))
+    ran.started = ran.created
+    got = assert(R.ImportCSV(sheet, importCtx({ ["Host-Realm-200"] = ran })))
+    check(#got.raids == 0 and got.problems[1]:find("already in your History", 1, true), "E1: the addon's raid wins")
+    got = assert(R.ImportCSV(sheet, importCtx({ ["import:2026-11-02:Molten Core"] = {} })))
+    check(#got.raids == 1 and got.replaced == 1, "E1: importing again replaces")
+
+    -- Imported raids count toward regulars like the addon's own.
+    local rows = { "Date,Raid,Instance,Player" }
+    for week = 1, 8 do
+        for i = 1, 10 do
+            rows[#rows + 1] = string.format("2026-10-%02d,MC,409,P%d Stub", week * 3, i)
+        end
+    end
+    got = assert(R.ImportCSV(table.concat(rows, "\n"), importCtx()))
+    local history = {}
+    for _, r in ipairs(got.raids) do
+        history[r.id] = r
+    end
+    local regs = R.RegularsFrom(history, nil, 409)
+    check(#got.raids == 8 and #regs == 10 and regs[1] == "P1 Stub-Realm", "E1: imported raids make regulars")
+    check(#R.RegularsFrom(history, nil, 469) == 0, "E1: only in their own instance")
+
+    check(R.ImportName(" ann  stub ", "Realm") == "Ann Stub-Realm", "E1: a typed name gets our realm")
+    check(R.ImportName("Ann-Stub-Other", "Realm") == "Ann Stub-Other", "E1: First-Surname-Realm")
+    check(R.ImportName("Ann-Realm", "Realm") == "Ann-Realm", "E1: a name without a surname, our realm")
+    check(R.ImportName("Ann, Stub", "Realm") == nil and R.ImportName("Ann", "Realm") == nil, "E1: junk is no name")
 end
 
 print(string.format("test_rules: %d passed, %d failed", passed, failed))

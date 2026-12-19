@@ -58,7 +58,7 @@ local raidsList = List(hp, 230, 380, { 70, 130 }, false, function(id)
     NS.Refresh()
 end, { "Date", "Raid" })
 raidsList.frame:SetPoint("TOPLEFT", 4, -20)
-raidsList.frame:SetPoint("BOTTOMLEFT", hp, "BOTTOMLEFT", 4, 4)
+raidsList.frame:SetPoint("BOTTOMLEFT", hp, "BOTTOMLEFT", 4, 34)
 
 local histItems = List(hp, 436, 350, { 160, 100, 130 }, true, nil, { "Item", "Winner", "How" })
 histItems.frame:SetPoint("TOPLEFT", 250, -20)
@@ -161,19 +161,172 @@ local delBtn = Button(hp, "Delete raid", 100, function()
     end
 end)
 logBtn:SetPoint("BOTTOMLEFT", 246, 0)
-local copyBtn = Button(hp, "Copy as text", 110, function()
+local function itemName(s)
+    return C_Item.GetItemInfo(s) -- nil until the item has loaded
+end
+local copyBtn = Button(hp, "Discord", 80, function()
     local rec = histSel and NS.DB.history[histSel]
     if rec then
-        local text = Rules.HistoryText(rec, date("%d %b %y", rec.created or 0), function(s)
-            return C_Item.GetItemInfo(s) or ("item " .. (Rules.ItemIDOf(s) or "?"))
+        local text = Rules.HistoryText(rec, date("%d %b %y", rec.started or rec.created or 0), function(s)
+            return itemName(s) or ("item " .. (Rules.ItemIDOf(s) or "?"))
         end, NS.Short)
-        NS.ShowCopy("Raid results", text)
+        NS.ShowCopy("Raid results for Discord", text)
+    end
+end)
+local csvBtn = Button(hp, "CSV", 60, function()
+    local rec = histSel and NS.DB.history[histSel]
+    if rec then
+        local when = date("%Y-%m-%d %H:%M", rec.started or rec.created or 0)
+        NS.ShowCopy(
+            "Raid results as CSV",
+            Rules.HistoryCSV(rec, when, itemName, function(name)
+                local r = NS.roster[name]
+                return r and r.classFile or NS.DB.classes[name] or NS.classHeard[name]
+            end)
+        )
     end
 end)
 copyBtn:SetPoint("LEFT", logBtn, "RIGHT", 6, 0)
-delBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0) -- the one that deletes, last
+csvBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0)
+delBtn:SetPoint("LEFT", csvBtn, "RIGHT", 6, 0) -- the one that deletes, last
 Tip(delBtn, "Delete the picked raid from History. Stats change too.")
-Tip(copyBtn, "Open the picked raid's results as text you can copy.")
+Tip(copyBtn, "The picked raid's loot and who was there, as text to paste into Discord.")
+Tip(csvBtn, "The picked raid's attendance and loot as CSV, for a spreadsheet. Import raids reads it back.")
+
+-- Raids played before the addon: paste a sheet (Rules.ImportCSV), read
+-- the summary, then they join History and count like the addon's own.
+local function instanceOf(title)
+    title = title:lower()
+    for id, inst in pairs(NS.DB.catalog or {}) do
+        local name = type(id) == "number" and type(inst) == "table" and type(inst.name) == "string" and inst.name
+        if name and name ~= "" and title:sub(1, #name) == name:lower() then
+            return id
+        end
+    end
+end
+local pasteWin
+local function raids(n)
+    return n == 1 and "1 raid" or (n .. " raids")
+end
+local function importText(text)
+    local res, why = Rules.ImportCSV(text, {
+        by = NS.Me(),
+        now = GetServerTime(),
+        time = function(y, m, d, hh, mm)
+            return time({ year = y, month = m, day = d, hour = hh, min = mm })
+        end,
+        day = function(t)
+            return date("%Y-%m-%d", t)
+        end,
+        canon = function(s)
+            return Rules.ImportName(s, NS.Realm() ~= "" and NS.Realm() or nil)
+        end,
+        itemKnown = function(id)
+            return C_Item.GetItemInfoInstant(id) ~= nil
+        end,
+        instanceOf = instanceOf,
+        history = NS.DB.history,
+    })
+    if not res then
+        NS.Print(why)
+        return
+    end
+    for i, line in ipairs(res.problems) do
+        if i > 10 then
+            NS.Print("  and %d more.", #res.problems - 10)
+            break
+        end
+        NS.Print("Skipped %s.", line)
+    end
+    if #res.raids == 0 then
+        NS.Print("No raids to import.")
+        return
+    end
+    local players, items, anyInst = {}, 0, 0
+    for _, raid in ipairs(res.raids) do
+        for name in pairs(Rules.SeenIn(raid)) do
+            players[name] = true
+        end
+        items = items + #raid.order
+        anyInst = anyInst + (raid.inst and 0 or 1)
+    end
+    local n = 0
+    for _ in pairs(players) do
+        n = n + 1
+    end
+    local msg = ("Import %s: %d players, %d items won?"):format(raids(#res.raids), n, items)
+        .. (res.replaced > 0 and (" %d replace an earlier import."):format(res.replaced) or "")
+        .. " They count toward regulars"
+        .. (anyInst > 0 and (", %d in any raid (instance not in your Catalogue)."):format(anyInst) or ".")
+        .. (#res.problems > 0 and (" %d lines skipped (see chat)."):format(#res.problems) or "")
+    NS.Confirm(msg, function()
+        for _, raid in ipairs(res.raids) do
+            NS.DB.history[raid.id] = raid
+            histSel = raid.id
+        end
+        for name, token in pairs(res.classes) do
+            NS.DB.classes[name] = NS.DB.classes[name] or token
+        end
+        NS.historyGen = NS.historyGen + 1
+        pasteWin:Hide()
+        NS.Print("Imported %s into History.", raids(#res.raids))
+        NS.Refresh()
+    end)
+end
+local function showImport()
+    if NS.Demo and NS.Demo.active then
+        NS.Print("Leave the demo first (/rlc demo): it saves nothing.")
+        return
+    end
+    if not pasteWin then
+        local w = CreateFrame("Frame", "RaidLootControllerImport", UIParent, "ButtonFrameTemplate")
+        w:SetSize(520, 360)
+        w:SetPoint("CENTER", 40, -40)
+        w:SetFrameStrata("DIALOG")
+        w:SetToplevel(true)
+        w:SetMovable(true)
+        w:EnableMouse(true)
+        w:RegisterForDrag("LeftButton")
+        w:SetScript("OnDragStart", w.StartMoving)
+        w:SetScript("OnDragStop", w.StopMovingOrSizing)
+        w:SetClampedToScreen(true)
+        ButtonFrameTemplate_HidePortrait(w)
+        w:SetTitle("Import raids")
+        tinsert(UISpecialFrames, "RaidLootControllerImport")
+        local hint = w:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        hint:SetPoint("TOPLEFT", 14, -30)
+        hint:SetPoint("TOPRIGHT", -14, -30)
+        hint:SetJustifyH("LEFT")
+        hint:SetText(
+            "Paste rows from a sheet with Ctrl+V. The first row names the columns: Date, Raid, Player, "
+                .. "and if you have them Kind (present, bench, part, won), Item ID, How, Roll. Dates like 2026-12-12."
+        )
+        local sf = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate")
+        sf:SetPoint("TOPLEFT", 12, -64)
+        sf:SetPoint("BOTTOMRIGHT", -32, 34)
+        local box = CreateFrame("EditBox", nil, sf)
+        box:SetMultiLine(true)
+        box:SetAutoFocus(false)
+        box:SetMaxLetters(0)
+        box:SetFontObject("GameFontHighlightSmall")
+        box:SetWidth(470)
+        box:SetScript("OnEscapePressed", box.ClearFocus)
+        sf:SetScrollChild(box)
+        local go = Button(w, "Import", 100, function()
+            importText(box:GetText())
+        end)
+        go:SetPoint("BOTTOMRIGHT", -8, 6)
+        Tip(go, "Check the pasted rows, then ask before adding them to History.")
+        w.box = box
+        pasteWin = w
+    end
+    pasteWin:Show()
+    pasteWin:Raise()
+    pasteWin.box:SetFocus()
+end
+local importBtn = Button(hp, "Import raids...", 120, showImport)
+importBtn:SetPoint("BOTTOMLEFT", 4, 0)
+Tip(importBtn, "Add raids played before the addon, from a sheet: who was there and who won what.")
 
 local function refreshHistory()
     local hist = NS.DB.history
@@ -200,7 +353,11 @@ local function refreshHistory()
         r.data = ids[i]
         r.cols[1]:SetText(date("%d %b %y", rec.created or 0))
         -- Hosted by someone who was not the group leader: not proof of who won.
-        r.cols[2]:SetText((rec.title or "?") .. (rec.untrusted and " |cff808080(unverified)|r" or ""))
+        r.cols[2]:SetText(
+            (rec.title or "?")
+                .. (rec.untrusted and " |cff808080(unverified)|r" or "")
+                .. (rec.imported and " |cff808080(imported)|r" or "")
+        )
         return ids[i] == histSel
     end)
     local rec = histSel and hist[histSel]
@@ -247,6 +404,7 @@ local function refreshHistory()
     delBtn:SetEnabled(rec ~= nil)
     logBtn:SetEnabled(rec ~= nil)
     copyBtn:SetEnabled(rec ~= nil)
+    csvBtn:SetEnabled(rec ~= nil)
 end
 
 UI.refresh.history = refreshHistory

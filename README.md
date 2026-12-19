@@ -65,7 +65,7 @@ No addon? You can still roll with `/roll`, and reserve by whispering the host `!
 
 ## Also in the box
 
-- **History** of every raid, with an officer log, and **Copy as text** for Discord.
+- **History** of every raid, with an officer log. Attendance and loot go out as a **Discord** message or **CSV**, and **Import raids** brings in raids from before the addon, from a sheet.
 - **Stats:** attendance and items won per player, to check loot is spread fairly.
 - **Roll card:** pops up for each item up for rolls, with a countdown and the live list of rolls.
 - **Catalogue:** every drop the addon has seen, by instance and boss, in foldable 5-man to 40-man sections. Star items for a **wishlist** and get told when one drops.

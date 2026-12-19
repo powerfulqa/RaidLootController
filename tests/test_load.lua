@@ -214,6 +214,7 @@ local G = {
         return 1800000000
     end,
     date = os.date,
+    time = os.time,
     strtrim = function(s)
         return (s:gsub("^%s+", ""):gsub("%s+$", ""))
     end,
@@ -1161,6 +1162,61 @@ try("group demo, joining", function()
     group[2] = { "Ann", "Stub" }
     fire("GROUP_ROSTER_UPDATE")
     runTimers()
+end)
+
+-- History: raids from a sheet come in, and each raid goes out as Discord
+-- text or CSV.
+reset()
+try("history import and export", function()
+    local before = #frames
+    clickButton("Import raids...")
+    local win
+    for i = before + 1, #frames do
+        win = win or (frames[i].box and frames[i])
+    end
+    check(win and win.shown, "Import raids opens the paste window")
+    win.box:SetText("nonsense")
+    clickButton("Import")
+    check(printedHas("first line must name the columns"), "junk is refused with the reason")
+    local rows = { "Date,Raid,Kind,Player,Class,Item ID,How,Roll" }
+    for i = 1, 10 do
+        rows[#rows + 1] = "2026-11-02,Molten Core,,P" .. i .. " Stub,MAGE,,,"
+    end
+    rows[#rows + 1] = "2026-11-02,Molten Core,won,P1 Stub,MAGE,16800,roll,93"
+    rows[#rows + 1] = "2026-11-02,Molten Core,,Not A Name,,,,"
+    reset()
+    win.box:SetText(table.concat(rows, "\n"))
+    clickButton("Import")
+    check(printedHas("Skipped line 13"), "a bad line is named in chat")
+    check(NS.DB.history["import:2026-11-02:Molten Core"] == nil, "nothing is saved before Yes")
+    clickButton("Yes")
+    local rec = NS.DB.history["import:2026-11-02:Molten Core"]
+    check(rec and rec.imported and rec.items["1"].winner == "P1 Stub-Realm", "Yes adds the raid to History")
+    check(NS.DB.classes["P2 Stub-Realm"] == "MAGE" and not win.shown, "with classes, and the window closes")
+    check(printedHas("Imported 1 raid into History."), "and says so")
+    NS.ShowPage("history")
+    runTimers()
+    local copied
+    local showCopy = NS.ShowCopy
+    NS.ShowCopy = function(_, text)
+        copied = text
+    end
+    clickButton("Discord")
+    check(copied and copied:find("**Molten Core**", 1, true) and copied:find("Present (10)", 1, true), "Discord text")
+    clickButton("CSV")
+    check(
+        copied and copied:find(Rules.CSV_HEADER, 1, true) == 1 and copied:find("won,P1 Stub-Realm,MAGE", 1, true),
+        "CSV"
+    )
+    NS.ShowCopy = showCopy
+    -- The demo saves nothing, so it imports nothing.
+    SlashCmdList.RAIDLOOTCONTROLLER("demo")
+    reset()
+    clickButton("Import raids...")
+    check(printedHas("Leave the demo first"), "no import in the demo")
+    SlashCmdList.RAIDLOOTCONTROLLER("demo")
+    NS.DB.history["import:2026-11-02:Molten Core"] = nil
+    NS.historyGen = NS.historyGen + 1
 end)
 
 -- A roll limited to reservers who never roll: after the wait the host may

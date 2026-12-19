@@ -13,7 +13,7 @@ the end as open until someone ticks it off in a real group.
 | File | Owns |
 |---|---|
 | `RLC_Kit.lua` | Serv's shared kit, byte-identical to WoWClearance's `WoWClearance_Kit.lua`: palette, chat printer, `CanRead`, Help `Highlight`, glow, resize grip, copy window, minimap button and tooltip. Edit it here only, then `tools/sync-kit.sh` copies it across (`--check` compares). Loads first. |
-| `RLC_Rules.lua` | The loot rules and session model. Pure Lua, no WoW API. `Apply` (primitive ops), `Intent` (requests -> ops, host only), `Snapshot`, wire codec, roll-line parser. |
+| `RLC_Rules.lua` | The loot rules and session model. Pure Lua, no WoW API. `Apply` (primitive ops), `Intent` (requests -> ops, host only), `Snapshot`, wire codec, roll-line parser, and a saved raid in and out (`HistoryText` for Discord, `HistoryCSV`, `ImportCSV`, `ImportName`). |
 | `RLC_Core.lua` | Saved data, names, roster, `NS.ApplyOps` / `NS.HandleRequest` / `NS.Act`, events, slash commands. Also who has the addon (`NS.versions`, the `CV` ping: `NS.AskVersions`, `NS.OnVersion`), the shared wins index (`NS.Wins`, from `Rules.Wins`), the per-character wishlist (`NS.Wish`) and `NS.IsOnline`. |
 | `RLC_Net.lua` | Addon-message queue (prefix `RLC1`; `RLCD` in a group demo), throttle, chat lockdown wait, trust checks on receive. |
 | `RLC_Loot.lua` | Roll lines from `CHAT_MSG_SYSTEM`, loot window, master loot, trade delivery, tooltip class line, the "RaidLoot:" tooltip lines and the green marks on owed items in bags. |
@@ -510,6 +510,22 @@ only from the session host (and `NEW` only from a leader or assistant).
       at `PLAYER_REGEN_ENABLED`. The host's `/rlc report` lists the demo's
       roll lines marked "(group demo)": a 3-account demo answers item 2
       outside an instance. Every spec has a waiting item (Help: "Best for").
+
+44. History export and import (2026-12-19), unmeasured in game
+    (`tests/test_rules.lua` E1 and `tests/test_load.lua` cover the logic):
+    - `time({year=..., month=..., day=..., hour=..., min=...})` gives a
+      local timestamp on Forever (`time` is listed as a global; the table
+      argument is untested) and `date("%Y-%m-%d", t)` reads it back.
+    - The Import raids paste box (`SetMaxLetters(0)`) takes a few hundred
+      rows pasted from Google Sheets / Excel (tab-separated) in one Ctrl+V,
+      without a long freeze.
+    - The Discord text pastes as intended (bold title and labels), and a
+      40-player raid with many items splits under 2000 characters.
+    - The CSV opens in a spreadsheet with a title starting "=" shown as
+      text, and an exported CSV imported on another officer's copy is
+      refused as a duplicate there only when that copy ran the raid.
+    - The four History buttons and Import raids... fit at the minimum
+      window size.
 
 ## Dev tooling
 

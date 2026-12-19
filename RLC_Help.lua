@@ -130,8 +130,8 @@ local ENTRIES = {
     },
     {
         q = "8. After the raid",
-        a = "The raid host clicks End raid on the Raid tab. On the History tab, Copy as text gives the results "
-            .. "to paste into Discord.",
+        a = "The raid host clicks End raid on the Raid tab. On the History tab, Discord gives the loot and "
+            .. "who was there to paste into Discord, and CSV the same for a spreadsheet.",
         tab = "history",
     },
     {
@@ -527,9 +527,22 @@ local ENTRIES = {
         tab = "history",
     },
     {
-        q = "Can I post a raid's loot in Discord?",
-        a = "Yes. On the History tab, pick the raid and click Copy as text. Click the text, press "
-            .. "Ctrl+C, then paste it anywhere.",
+        q = "Can I post a raid's loot and attendance in Discord?",
+        a = "Yes. On the History tab, pick the raid and click Discord: who won what, then who was present, "
+            .. "on the bench or there for part of the raid. Click the text, press Ctrl+C, then paste it. A long "
+            .. "raid is cut into pieces Discord takes: paste each piece as its own message.\n\n"
+            .. "CSV gives the same raid for a spreadsheet, one row per player and per item won.",
+        tab = "history",
+    },
+    {
+        q = "Can I add raids from before the addon?",
+        a = "Yes, from a sheet. On the History tab click Import raids..., paste the rows (Ctrl+V) and click "
+            .. "Import. The first row names the columns: Date, Raid and Player are enough. Kind (present, "
+            .. "bench, part, won), Item ID, How and Roll add the rest. Dates read like 2026-12-12. A CSV from "
+            .. "the CSV button reads back the same way, so an officer can send raids to another officer.\n\n"
+            .. "You see what will be added before anything is saved, and lines that can't be read are named in "
+            .. "chat. Imported raids count toward regulars like the addon's own. A raid already in History is "
+            .. "never added twice; importing the same raid again replaces it. Delete raid takes one out.",
         tab = "history",
     },
     {

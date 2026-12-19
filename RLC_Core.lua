@@ -349,6 +349,8 @@ local function realm()
     return myRealm or ""
 end
 
+NS.Realm = realm -- ours, as names carry it ("" until the game says)
+
 function NS.Full(name)
     if type(name) ~= "string" or name == "" then
         return nil
