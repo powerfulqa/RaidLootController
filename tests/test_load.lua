@@ -320,6 +320,9 @@ local G = {
     InCombatLockdown = function()
         return false
     end,
+    IsShiftKeyDown = function()
+        return false
+    end,
     GetCursorInfo = function() end,
     GetCursorPosition = function()
         return 0, 0
@@ -1140,6 +1143,24 @@ try("group demo, joining", function()
     fromAnn("RLCD", { "DEMO", "off" })
     check(not NS.Demo.active and NS.DB == real and NS.S() == realS, "the host ending it brings our data back")
     check(printedHas("ended the group demo"), "and says so")
+    -- A pull that started the real raid: no Join box after it.
+    reset()
+    G.InCombatLockdown = function()
+        return true
+    end
+    fromAnn("RLCD", { "DEMO", "on" })
+    realS.phase = "live"
+    G.InCombatLockdown = function()
+        return false
+    end
+    local confirm, asked = NS.Confirm, false
+    NS.Confirm = function()
+        asked = true
+    end
+    fire("PLAYER_REGEN_ENABLED")
+    NS.Confirm = confirm
+    check(not asked and not NS.Demo.active, "no Join box after a pull that started the real raid")
+    realS.phase = "reserve"
     -- Mid-fight the Join box waits for the fight to end.
     reset()
     G.InCombatLockdown = function()
@@ -1188,9 +1209,9 @@ try("history import and export", function()
     win.box:SetText(table.concat(rows, "\n"))
     clickButton("Import")
     check(printedHas("Skipped line 13"), "a bad line is named in chat")
-    check(NS.DB.history["import:2026-11-02:Molten Core"] == nil, "nothing is saved before Yes")
+    check(NS.DB.history["import:2026-11-02:molten core"] == nil, "nothing is saved before Yes")
     clickButton("Yes")
-    local rec = NS.DB.history["import:2026-11-02:Molten Core"]
+    local rec = NS.DB.history["import:2026-11-02:molten core"]
     check(rec and rec.imported and rec.items["1"].winner == "P1 Stub-Realm", "Yes adds the raid to History")
     check(NS.DB.classes["P2 Stub-Realm"] == "MAGE" and not win.shown, "with classes, and the window closes")
     check(printedHas("Imported 1 raid into History."), "and says so")
@@ -1208,14 +1229,39 @@ try("history import and export", function()
         copied and copied:find(Rules.CSV_HEADER, 1, true) == 1 and copied:find("won,P1 Stub-Realm,MAGE", 1, true),
         "CSV"
     )
+    -- A long raid comes to Discord one message per click.
+    local big = { "Date,Raid,Kind,Player,Item ID" }
+    for i = 1, 60 do
+        big[#big + 1] = "2026-11-03,Molten Core,won,P1 Stub," .. (16800 + i)
+    end
+    win.box:SetText(table.concat(big, "\n"))
+    clickButton("Import")
+    clickButton("Yes")
+    reset()
+    clickButton("Discord")
+    local first = copied
+    check(printedHas("Part 1 of 2"), "a long raid: part 1 of 2")
+    clickButton("Discord")
+    check(copied ~= first and printedHas("Part 2 of 2"), "click again: the next part")
+    -- Shift-click: every raid under one header.
+    G.IsShiftKeyDown = function()
+        return true
+    end
+    clickButton("CSV")
+    G.IsShiftKeyDown = function()
+        return false
+    end
+    local _, headers = copied:gsub("Date,Raid,Instance", "")
+    check(headers == 1 and copied:find("2026-11-02", 1, true) and copied:find("2026-11-03", 1, true), "Shift: all")
     NS.ShowCopy = showCopy
+    NS.DB.history["import:2026-11-03:molten core"] = nil
     -- The demo saves nothing, so it imports nothing.
     SlashCmdList.RAIDLOOTCONTROLLER("demo")
     reset()
     clickButton("Import raids...")
     check(printedHas("Leave the demo first"), "no import in the demo")
     SlashCmdList.RAIDLOOTCONTROLLER("demo")
-    NS.DB.history["import:2026-11-02:Molten Core"] = nil
+    NS.DB.history["import:2026-11-02:molten core"] = nil
     NS.historyGen = NS.historyGen + 1
 end)
 
@@ -1233,6 +1279,20 @@ try("a reserved roll nobody rolled in can close", function()
     check(#log == 0, "a solo demo's rolls stay out of the report")
     NS.ShowPage("loot")
     runTimers()
+    -- Items to come that are best for our loot spec carry a tick. (Hidden
+    -- rows keep old text: compare counts.)
+    local function ticks(spec)
+        NS.ApplyOps({ { "SPEC", NS.Me(), spec } })
+        NS.Refresh()
+        runTimers()
+        local n = 0
+        for _, f in ipairs(frames) do
+            n = n + ((type(f.text) == "string" and f.text:find("ReadyCheck-Ready:12", 1, true)) and 1 or 0)
+        end
+        return n
+    end
+    local rogue, mage = ticks("ROGUE.ASSA"), ticks("MAGE.FIRE")
+    check(rogue > mage, "a tick on the rogue items to come for a rogue")
     local serverTime = GetServerTime
     GetServerTime = function()
         return serverTime() + 120

@@ -13,13 +13,13 @@ the end as open until someone ticks it off in a real group.
 | File | Owns |
 |---|---|
 | `RLC_Kit.lua` | Serv's shared kit, byte-identical to WoWClearance's `WoWClearance_Kit.lua`: palette, chat printer, `CanRead`, Help `Highlight`, glow, resize grip, copy window, minimap button and tooltip. Edit it here only, then `tools/sync-kit.sh` copies it across (`--check` compares). Loads first. |
-| `RLC_Rules.lua` | The loot rules and session model. Pure Lua, no WoW API. `Apply` (primitive ops), `Intent` (requests -> ops, host only), `Snapshot`, wire codec, roll-line parser, and a saved raid in and out (`HistoryText` for Discord, `HistoryCSV`, `ImportCSV`, `ImportName`). |
+| `RLC_Rules.lua` | The loot rules and session model. Pure Lua, no WoW API. `Apply` (primitive ops), `Intent` (requests -> ops, host only), `Snapshot`, wire codec, roll-line parser, and a saved raid in and out (`HistoryText` for Discord, `HistoryCSV`, `ImportCSV`, `ImportName`, `NameIndex`). `Rules.Cut` is the one way to shorten text (never splits a UTF-8 letter). |
 | `RLC_Core.lua` | Saved data, names, roster, `NS.ApplyOps` / `NS.HandleRequest` / `NS.Act`, events, slash commands. Also who has the addon (`NS.versions`, the `CV` ping: `NS.AskVersions`, `NS.OnVersion`), the shared wins index (`NS.Wins`, from `Rules.Wins`), the per-character wishlist (`NS.Wish`) and `NS.IsOnline`. |
 | `RLC_Net.lua` | Addon-message queue (prefix `RLC1`; `RLCD` in a group demo), throttle, chat lockdown wait, trust checks on receive. |
 | `RLC_Loot.lua` | Roll lines from `CHAT_MSG_SYSTEM`, loot window, master loot, trade delivery, tooltip class line, the "RaidLoot:" tooltip lines and the green marks on owed items in bags. |
 | `AGENTS.md` | Licence notes for AI coding tools, shipped in the release zip so a tool reading an installed copy sees them. Must stay in step with `LICENSE`. |
 | `Bindings.xml` | The open/close key binding (labels and `RaidLootController_Toggle` in `RLC_Core.lua`). Shipped in the release zip. |
-| `RLC_Catalog.lua` | Loot catalogue by instance and boss. Pure data functions on top (`Record`, `CountKill`, `Digest`, `InstanceOps`, `ApplyOp`), event glue and guild/group sync (prefix `RLCC`) below. |
+| `RLC_Catalog.lua` | Loot catalogue by instance and boss. Pure data functions on top (`Record`, `CountKill`, `Digest`, `InstanceOps`, `ApplyOp`, `InstanceOf`: a raid name in a sheet to its instance), event glue and guild/group sync (prefix `RLCC`) below. |
 | `RLC_Specs.lua` | Which specs an item suits (armor, weapon and stat-group rules; pure `SuitedSpecs`, tested) and the player's own spec from talents (`C_Traits`, tab with the most points) or picked by hand. Own rules, not stat weights: weights cannot tell a hunter from a rogue. |
 | `RLC_Help.lua` | The Help tab: Q&A entries in collapsible sections with search (the WoWClearance help pattern). A page like the others (`NS.UI.page`, `UI.refresh.help`). Update it with any player-facing change. |
 | `RLC_Demo.lua` | `/rlc demo`: swaps `NS.DB` for an in-memory fake raid, history and catalogue; `RLC_Net` sends nothing while it is on. `/rlc groupdemo` (leader or assistant): the same raid for the group. `Demo.group` names its host; joiners swap in the fake history and catalogue and get the raid as a snapshot, all on prefix `RLCD`. No master loot or trade fill in any demo. `tests/test_demo.lua` builds it; `tests/test_load.lua` runs a group demo from both sides. |
@@ -512,7 +512,8 @@ only from the session host (and `NEW` only from a leader or assistant).
       outside an instance. Every spec has a waiting item (Help: "Best for").
 
 44. History export and import (2026-12-19), unmeasured in game
-    (`tests/test_rules.lua` E1 and `tests/test_load.lua` cover the logic):
+    (`tests/test_rules.lua` E1 / E2 and `tests/test_load.lua` cover the
+    logic). Probes: [docs/probes.md](docs/probes.md#44-history-export-and-import).
     - `time({year=..., month=..., day=..., hour=..., min=...})` gives a
       local timestamp on Forever (`time` is listed as a global; the table
       argument is untested) and `date("%Y-%m-%d", t)` reads it back.
@@ -526,6 +527,12 @@ only from the session host (and `NEW` only from a leader or assistant).
       refused as a duplicate there only when that copy ran the raid.
     - The four History buttons and Import raids... fit at the minimum
       window size.
+    - The Yes/No box (`NS.Confirm`, now `FULLSCREEN_DIALOG`) shows over the
+      Import window after Import; a click in the empty paste box types; one
+      Escape closes the window.
+    - A long raid's Discord text comes one part per click ("part 1 of 2").
+    - Loot tab: the `ReadyCheck-Ready` tick on queue rows best for your
+      spec, and the line under an item reads as Why can't I?.
 
 ## Dev tooling
 

@@ -665,7 +665,7 @@ do
     local box = CreateFrame("Frame", nil, f, "BackdropTemplate")
     box:SetSize(360, 100)
     box:SetPoint("CENTER")
-    box:SetFrameStrata("DIALOG")
+    box:SetFrameStrata("FULLSCREEN_DIALOG") -- over the Import window and the copy window
     box:EnableMouse(true) -- clicks stop here, not on the page under it
     box:SetBackdrop(BACKDROP)
     box:SetBackdropColor(0, 0, 0, 0.95)
@@ -1148,11 +1148,20 @@ local function specName(key)
 end
 
 local queueSig -- what the queue list was last built from
+local MINE = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t "
 local function refreshLoot(S)
     local order = S and S.order or {}
+    local mySpec = S and S.specs[NS.Me()]
     -- The queue only changes with items, states, winners, the selection, the
-    -- sort or item data arriving; a want or a roll alone leaves it as it is.
-    local sig = { tostring(selKey), tostring(rowGlowKey), tostring(queue.sortCol), tostring(queue.desc), itemInfoGen }
+    -- sort, our spec or item data arriving; a want or a roll alone leaves it.
+    local sig = {
+        tostring(selKey),
+        tostring(rowGlowKey),
+        tostring(queue.sortCol),
+        tostring(queue.desc),
+        itemInfoGen,
+        tostring(mySpec),
+    }
     for _, key in ipairs(order) do
         local item = S.items[key]
         sig[#sig + 1] = tostring(item) .. "=" .. item.state .. "=" .. tostring(item.winner)
@@ -1176,10 +1185,19 @@ local function refreshLoot(S)
             r.icon:SetTexture(NS.IconOf(item.itemString))
             r.cols[1]:SetText(NS.LinkOf(item.itemString))
             -- "Open" here: the full "Open for interest" does not fit the narrow column.
+            -- A tick: still to come and best for our loot spec.
+            local mine = item.state ~= "done"
+                and item.state ~= "cancelled"
+                and mySpec
+                and item.specs
+                and item.specs[mySpec]
             r.cols[2]:SetText(
-                item.state == "done" and NS.ColorName(item.winner, true)
-                    or item.state == "interest" and "|cffffd100Open|r"
-                    or STATE_TEXT[item.state]
+                (mine and MINE or "")
+                    .. (
+                        item.state == "done" and NS.ColorName(item.winner, true)
+                        or item.state == "interest" and "|cffffd100Open|r"
+                        or STATE_TEXT[item.state]
+                    )
             )
             if not r.SetGlow then
                 AddGlow(r)
@@ -1246,16 +1264,9 @@ local function refreshLoot(S)
         myInfo:SetText("|cffff8800Pick your loot spec on the Raid tab first. Then you can ask for this item.|r")
     elseif canWant then
         myInfo:SetText(wanted and "You want this item." or "You can ask for this item.")
-    elseif item.mode == "normal" and item.specs and S.specs[me] and not item.specs[S.specs[me]] then
-        myInfo:SetText(
-            "|cffff8800This item is not for "
-                .. specName(S.specs[me])
-                .. ". You can roll if nobody it suits wants it.|r"
-        )
-    elseif item.mode == "normal" and S.locks[me] then
-        myInfo:SetText("|cffff8800You already won an item. You can roll if nobody else wants this.|r")
     else
-        myInfo:SetText("|cff999999You can't roll for this item.|r")
+        -- The same reason Why can't I? gives (Rules.WhyNot), never a second one.
+        myInfo:SetText("|cffff8800" .. (Rules.WhyNot(S, item, me, myClass) or "You can't roll for this item.") .. "|r")
     end
     -- Once rolls are open, Roll is all a player needs: wanting changes nothing.
     wantBtn:SetShown(item.state == "interest" and (canWant or wanted))

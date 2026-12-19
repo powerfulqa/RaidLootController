@@ -14,13 +14,14 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - An invite that arrives mid-fight waits: you are asked once the fight ends.
 - `/rlc report` keeps the group demo's /rolls, marked "(group demo)", so a short demo checks that rolls can be read.
 - Why can't I? on another class's item now says it isn't for your class, instead of asking you to pick a loot spec.
-- Close roll now lights for a reserved item when none of its reservers roll.
+- Close roll now lights for a reserved item when none of its reservers roll. After the roll timer it opens the item to everyone it suits; before, the button stayed grey and the item was stuck.
+- Loot tab: a tick marks items to come that are best for your loot spec, and the line under an item you can't take part in gives the same reason as Why can't I?.
 
 **Raid results out, old raids in.**
 
-- History: **Discord** (was Copy as text) now lists who was present, on the bench or there for part of the raid, after the loot. A long raid is cut into messages Discord takes.
-- History: **CSV** gives a raid's attendance and loot for a spreadsheet.
-- History: **Import raids...** adds raids played before the addon from a sheet. Date, Raid and Player are enough. You see what will be added before it is saved, a raid already there is never added twice, and imported raids count toward regulars. They show as (imported). After the roll timer it opens the item to everyone it suits; before, the button stayed grey and the item was stuck.
+- History: **Discord** (was Copy as text) now lists who was present, on the bench or there for part of the raid, after the loot. A long raid comes in parts Discord takes, one per click.
+- History: **CSV** gives a raid's attendance and loot for a spreadsheet. Shift-click for every raid.
+- History: **Import raids...** adds raids played before the addon from a sheet. Date, Raid and Player are enough, and Help has an example. You see what will be added before it is saved, and a day History already has a raid is left out. Raids named as the game names them (or MC, BWL, Naxx) count toward regulars. They show as (imported).
 
 ### v0.12.0
 

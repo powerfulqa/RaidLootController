@@ -30,7 +30,7 @@ read_globals = {
     "GiveMasterLoot", "Constants", "RegionalUniqueNamesEnabled", "C_SpecializationInfo", "C_Traits", "HandleModifiedItemClick", "hooksecurefunc", "IsInGroup", "IsInGuild", "IsModifiedClick", "IsAltKeyDown", "IsInRaid", "ITEM_CLASSES_ALLOWED",
     "LE_PARTY_CATEGORY_INSTANCE", "NUM_BAG_SLOTS", "RANDOM_ROLL_RESULT", "RandomRoll",
     "ButtonFrameTemplate_HidePortrait", "Minimap", "UIParent", "UnitClass", "UnitFullName", "UnitIsGroupAssistant",
-    "UnitIsGroupLeader", "UnitName", "canaccessvalue", "date", "time", "strtrim", "tinsert", "wipe", "GetGuildRosterInfo", "GetNumGuildMembers", "C_GuildInfo",
+    "UnitIsGroupLeader", "UnitName", "canaccessvalue", "date", "time", "IsShiftKeyDown", "strtrim", "tinsert", "wipe", "GetGuildRosterInfo", "GetNumGuildMembers", "C_GuildInfo",
     "GetBuildInfo", "geterrorhandler", "InCombatLockdown", "C_InstanceEncounter", "TradeFrame",
     "ERR_LOOT_MASTER_INV_FULL", "ERR_LOOT_MASTER_UNIQUE_ITEM", "ERR_LOOT_MASTER_OTHER", "BIND_TRADE_TIME_REMAINING",
     "GetLocale", "LinkUtil", "LinkProcessorResponse", "UnitIsUnit", "UnitIsConnected", "UnitGUID", "IsMouseButtonDown", "IsInInstance", "C_PartyInfo", "TooltipDataProcessor", "ItemRefTooltip", "LibStub",

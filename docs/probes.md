@@ -176,6 +176,25 @@ trinket, then:
   melee or spell part: add them to `LINE_PHRASES` / `STAT_KEYS` in
   `RLC_Specs.lua`.
 
+## 44 History export and import
+
+Open Import raids... first (History tab). From the 2026-12-19 review.
+
+1. Date round trip. Expect a number, `2026-12-12 20:00`, then `2026-03-03`
+   (31 Feb rolls over; the import refuses it by the round trip):
+   `/run local t=time({year=2026,month=12,day=12,hour=20,min=0}) print(t,date("%Y-%m-%d %H:%M",t),date("%Y-%m-%d",time({year=2026,month=2,day=31,hour=20})))`
+2. Box limits. Expect `0, 0`:
+   `/dump RaidLootControllerImport.box:GetMaxLetters(),RaidLootControllerImport.box:GetMaxBytes()`
+3. Paste 3 rows of 4 cells from Google Sheets into the box, then run this.
+   Expect `tab 9` and `LF` 2 or 3 (if tabs are lost, the import says the
+   columns are missing: download the sheet as CSV instead):
+   `/run local t=RaidLootControllerImport.box:GetText() print(#t,"tab",select(2,t:gsub("\t","")),"LF",select(2,t:gsub("\n","")),"CR",select(2,t:gsub("\r","")))`
+4. Cost of a big text, in ms (`SetText` stands in for a paste):
+   `/run local b=RaidLootControllerImport.box local s=debugprofilestop() b:SetText(("2026-12-12\tMolten Core\tAbc Def\tpresent\n"):rep(600)) print(#b:GetText(),debugprofilestop()-s)`
+5. Run this, then click Import. The Yes/No box must show over the window.
+   Click No:
+   `/run RaidLootControllerImport.box:SetText("Date,Raid,Player\n2026-12-12,Test,"..table.concat({UnitName("player")}," "))`
+
 ## Performance
 
 Checklist item 39. `C_AddOnProfiler` and `Enum.AddOnProfilerMetric` are in

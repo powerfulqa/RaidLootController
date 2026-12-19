@@ -161,54 +161,147 @@ local delBtn = Button(hp, "Delete raid", 100, function()
     end
 end)
 logBtn:SetPoint("BOTTOMLEFT", 246, 0)
+-- Item names for export; `loading` says one was not loaded yet (asking
+-- for it loads it, so the next click has it).
+local loading
 local function itemName(s)
-    return C_Item.GetItemInfo(s) -- nil until the item has loaded
+    local name = C_Item.GetItemInfo(s)
+    loading = loading or name == nil
+    return name
 end
+local function tellLoading()
+    if loading then
+        NS.Print("Some item names were still loading. Click again in a moment to get them.")
+    end
+end
+local discordAt -- { id, n }: the part of a long raid Discord showed last
 local copyBtn = Button(hp, "Discord", 80, function()
     local rec = histSel and NS.DB.history[histSel]
     if rec then
-        local text = Rules.HistoryText(rec, date("%d %b %y", rec.started or rec.created or 0), function(s)
+        loading = false
+        local _, parts = Rules.HistoryText(rec, date("%d %b %y", rec.started or rec.created or 0), function(s)
             return itemName(s) or ("item " .. (Rules.ItemIDOf(s) or "?"))
         end, NS.Short)
-        NS.ShowCopy("Raid results for Discord", text)
+        -- A long raid comes one message at a time: each click the next.
+        local n = discordAt and discordAt.id == histSel and discordAt.n % #parts + 1 or 1
+        discordAt = { id = histSel, n = loading and n - 1 or n } -- names missing: this part again
+        if #parts > 1 then
+            NS.ShowCopy(("Raid results for Discord, part %d of %d"):format(n, #parts), parts[n])
+            NS.Print("Part %d of %d: paste it as one message, then click Discord for the next.", n, #parts)
+        else
+            NS.ShowCopy("Raid results for Discord", parts[1])
+        end
+        tellLoading()
     end
 end)
+local function classOf(name)
+    local r = NS.roster[name]
+    return r and r.classFile or NS.DB.classes[name] or NS.classHeard[name]
+end
+local function csvOf(rec)
+    return Rules.HistoryCSV(rec, date("%Y-%m-%d %H:%M", rec.started or rec.created or 0), itemName, classOf)
+end
 local csvBtn = Button(hp, "CSV", 60, function()
     local rec = histSel and NS.DB.history[histSel]
-    if rec then
-        local when = date("%Y-%m-%d %H:%M", rec.started or rec.created or 0)
-        NS.ShowCopy(
-            "Raid results as CSV",
-            Rules.HistoryCSV(rec, when, itemName, function(name)
-                local r = NS.roster[name]
-                return r and r.classFile or NS.DB.classes[name] or NS.classHeard[name]
-            end)
-        )
+    loading = false
+    if IsShiftKeyDown() then
+        -- Every raid, oldest first, under one header row.
+        local hist, ids, out = NS.DB.history, {}, {}
+        for id in pairs(hist) do
+            ids[#ids + 1] = id
+        end
+        table.sort(ids, function(a, b)
+            return (hist[a].created or 0) < (hist[b].created or 0)
+        end)
+        for i, id in ipairs(ids) do
+            local text = csvOf(hist[id])
+            out[#out + 1] = i == 1 and text or (text:gsub("^[^\n]*\n?", ""))
+        end
+        NS.ShowCopy("All raids as CSV", #out > 0 and table.concat(out, "\n") or Rules.CSV_HEADER)
+    elseif rec then
+        NS.ShowCopy("Raid results as CSV", csvOf(rec))
     end
+    tellLoading()
 end)
 copyBtn:SetPoint("LEFT", logBtn, "RIGHT", 6, 0)
 csvBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0)
 delBtn:SetPoint("LEFT", csvBtn, "RIGHT", 6, 0) -- the one that deletes, last
 Tip(delBtn, "Delete the picked raid from History. Stats change too.")
-Tip(copyBtn, "The picked raid's loot and who was there, as text to paste into Discord.")
-Tip(csvBtn, "The picked raid's attendance and loot as CSV, for a spreadsheet. Import raids reads it back.")
+Tip(
+    copyBtn,
+    "The picked raid's loot and who was there, as text to paste into Discord. A long raid comes in parts: click again for the next."
+)
+Tip(
+    csvBtn,
+    "The picked raid's attendance and loot as CSV, for a spreadsheet. Shift-click: every raid. Import raids reads it back."
+)
 
 -- Raids played before the addon: paste a sheet (Rules.ImportCSV), read
 -- the summary, then they join History and count like the addon's own.
-local function instanceOf(title)
-    title = title:lower()
-    for id, inst in pairs(NS.DB.catalog or {}) do
-        local name = type(id) == "number" and type(inst) == "table" and type(inst.name) == "string" and inst.name
-        if name and name ~= "" and title:sub(1, #name) == name:lower() then
-            return id
-        end
-    end
-end
 local pasteWin
 local function raids(n)
     return n == 1 and "1 raid" or (n .. " raids")
 end
+-- Players this copy knows, for names a sheet shortens (Rules.NameIndex):
+-- saved classes, History, the group, then guild members not known yet.
+local function nameIndex()
+    local full, shorts = {}, {}
+    local function add(name)
+        if type(name) == "string" and not full[name] then
+            full[name] = true
+            shorts[NS.Short(name):lower()] = true
+        end
+    end
+    for name in pairs(NS.DB.classes) do
+        add(name)
+    end
+    for _, rec in pairs(NS.DB.history) do
+        for name in pairs(Rules.SeenIn(rec)) do
+            add(name)
+        end
+    end
+    for name in pairs(NS.roster) do
+        add(name)
+    end
+    for typed in pairs(NS.GuildClasses()) do
+        if not shorts[typed:lower()] then
+            add(NS.Full(typed))
+        end
+    end
+    local list = {}
+    for name in pairs(full) do
+        list[#list + 1] = name
+    end
+    return Rules.NameIndex(list)
+end
+-- Item names the Catalogue and History know, for a sheet without ids.
+local function itemIndex()
+    local byName = {}
+    local function add(id)
+        local name = id and C_Item.GetItemInfo(id)
+        if name then
+            byName[name:lower()] = id
+        else
+            loading = true
+        end
+    end
+    for _, inst in pairs(NS.DB.catalog or {}) do
+        for _, boss in pairs(type(inst) == "table" and inst.b or {}) do
+            for id in pairs(type(boss) == "table" and boss.i or {}) do
+                add(id)
+            end
+        end
+    end
+    for _, rec in pairs(NS.DB.history) do
+        for _, it in pairs(rec.items or {}) do
+            add(it.itemID)
+        end
+    end
+    return byName
+end
 local function importText(text)
+    local realm, index, byName = NS.Realm() ~= "" and NS.Realm() or nil, nameIndex(), nil
+    loading = false
     local res, why = Rules.ImportCSV(text, {
         by = NS.Me(),
         now = GetServerTime(),
@@ -219,12 +312,18 @@ local function importText(text)
             return date("%Y-%m-%d", t)
         end,
         canon = function(s)
-            return Rules.ImportName(s, NS.Realm() ~= "" and NS.Realm() or nil)
+            return Rules.ImportName(s, realm, index)
         end,
         itemKnown = function(id)
             return C_Item.GetItemInfoInstant(id) ~= nil
         end,
-        instanceOf = instanceOf,
+        itemByName = function(name)
+            byName = byName or itemIndex()
+            return byName[name:lower()]
+        end,
+        instanceOf = function(title)
+            return NS.Catalog.InstanceOf(NS.DB.catalog, title)
+        end,
         history = NS.DB.history,
     })
     if not res then
@@ -238,27 +337,34 @@ local function importText(text)
         end
         NS.Print("Skipped %s.", line)
     end
+    for _, line in ipairs(res.dups) do
+        NS.Print("Left out %s.", line)
+    end
+    if loading and #res.problems > 0 then
+        NS.Print("Some item names were still loading. Click Import again in a moment.")
+    end
     if #res.raids == 0 then
         NS.Print("No raids to import.")
         return
     end
-    local players, items, anyInst = {}, 0, 0
+    local players, items, noInst = {}, 0, 0
     for _, raid in ipairs(res.raids) do
         for name in pairs(Rules.SeenIn(raid)) do
             players[name] = true
         end
         items = items + #raid.order
-        anyInst = anyInst + (raid.inst and 0 or 1)
+        noInst = noInst + (raid.inst and 0 or 1)
     end
     local n = 0
     for _ in pairs(players) do
         n = n + 1
     end
     local msg = ("Import %s: %d players, %d items won?"):format(raids(#res.raids), n, items)
-        .. (res.replaced > 0 and (" %d replace an earlier import."):format(res.replaced) or "")
-        .. " They count toward regulars"
-        .. (anyInst > 0 and (", %d in any raid (instance not in your Catalogue)."):format(anyInst) or ".")
-        .. (#res.problems > 0 and (" %d lines skipped (see chat)."):format(#res.problems) or "")
+        .. (res.replaced > 0 and (" Replaces %s imported before."):format(raids(res.replaced)) or "")
+        .. (noInst > 0 and (" %s can't count toward regulars: name the raid as the game does, like Molten Core."):format(
+            noInst == #res.raids and "They" or raids(noInst)
+        ) or " They count toward regulars.")
+        .. (#res.problems + #res.dups > 0 and " Some rows were left out (see chat)." or "")
     NS.Confirm(msg, function()
         for _, raid in ipairs(res.raids) do
             NS.DB.history[raid.id] = raid
@@ -298,11 +404,12 @@ local function showImport()
         hint:SetPoint("TOPRIGHT", -14, -30)
         hint:SetJustifyH("LEFT")
         hint:SetText(
-            "Paste rows from a sheet with Ctrl+V. The first row names the columns: Date, Raid, Player, "
-                .. "and if you have them Kind (present, bench, part, won), Item ID, How, Roll. Dates like 2026-12-12."
+            "Paste rows from a sheet with Ctrl+V: one row per player per raid, attendance and loot together. "
+                .. "The first row names the columns: Date, Raid and Player, then if you have them Kind (present, "
+                .. "bench, part, won), Item ID or Item, How and Roll. Dates read like 2026-12-12. Help has an example."
         )
         local sf = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate")
-        sf:SetPoint("TOPLEFT", 12, -64)
+        sf:SetPoint("TOPLEFT", 12, -84)
         sf:SetPoint("BOTTOMRIGHT", -32, 34)
         local box = CreateFrame("EditBox", nil, sf)
         box:SetMultiLine(true)
@@ -310,8 +417,14 @@ local function showImport()
         box:SetMaxLetters(0)
         box:SetFontObject("GameFontHighlightSmall")
         box:SetWidth(470)
-        box:SetScript("OnEscapePressed", box.ClearFocus)
+        box:SetScript("OnEscapePressed", function()
+            w:Hide() -- one Escape closes it, focus or not
+        end)
         sf:SetScrollChild(box)
+        -- The empty box is one line tall: a click anywhere in it types.
+        sf:SetScript("OnMouseDown", function()
+            box:SetFocus()
+        end)
         local go = Button(w, "Import", 100, function()
             importText(box:GetText())
         end)

@@ -733,11 +733,7 @@ do
         return (n:gsub("%-.*", ""))
     end)
     check(text:find("^%*%*MC%*%* %- 9 Oct\n"), "history text: title (bold in Discord) and date first")
-    check(text:find("%[Item 1%] %- Ann %(roll 87, delivered%)"), "history text: roll winner with roll, delivered")
-    check(
-        text:find("%[Item 2%] %- Bob %(free roll 50%)\n") or text:find("%[Item 2%] %- Bob %(free roll 50%)$"),
-        "history text: not delivered says nothing"
-    )
+    check(text:find("%[Item 1%] %- Ann %(roll 87%)\n"), "history text: roll winner with roll, delivery left out")
     check(text:find("%[Item 2%] %- Bob %(free roll 50%)"), "history text: free roll")
     check(not text:find("Item 3"), "history text: removed items left out")
     check(R.HistoryText(raid(1, 1, {}), "x", tostring, tostring):find("No items given"), "history text: empty raid")
@@ -2466,8 +2462,18 @@ do -- E1: export a raid (Discord text, CSV) and import raids from a sheet
         R.NewSession("Host-Realm-200", HOST, "Molten Core", os.time({ year = 2026, month = 11, day = 2, hour = 19 }))
     ran.started = ran.created
     got = assert(R.ImportCSV(sheet, importCtx({ ["Host-Realm-200"] = ran })))
-    check(#got.raids == 0 and got.problems[1]:find("already in your History", 1, true), "E1: the addon's raid wins")
-    got = assert(R.ImportCSV(sheet, importCtx({ ["import:2026-11-02:Molten Core"] = {} })))
+    check(
+        #got.raids == 0 and got.dups[1]:find("History has Molten Core that day", 1, true),
+        "E1: the addon's raid wins"
+    )
+    got = assert(
+        R.ImportCSV(
+            sheet:gsub("item id", "item id\tclass"):gsub("\t\n", "\t\tMAGE\n"),
+            importCtx({ ["Host-Realm-200"] = ran })
+        )
+    )
+    check(#got.raids == 0 and next(got.classes) == nil, "E1: no classes from a raid left out")
+    got = assert(R.ImportCSV(sheet, importCtx({ ["import:2026-11-02:molten core"] = {} })))
     check(#got.raids == 1 and got.replaced == 1, "E1: importing again replaces")
 
     -- Imported raids count toward regulars like the addon's own.
@@ -2486,10 +2492,110 @@ do -- E1: export a raid (Discord text, CSV) and import raids from a sheet
     check(#got.raids == 8 and #regs == 10 and regs[1] == "P1 Stub-Realm", "E1: imported raids make regulars")
     check(#R.RegularsFrom(history, nil, 469) == 0, "E1: only in their own instance")
 
+    -- Without an instance, an imported raid shows in History and Stats but
+    -- never picks regulars: it could be any raid.
+    rows[1] = "Date,Raid,Player"
+    for i = 2, #rows do
+        rows[i] = rows[i]:gsub(",409,", ",")
+    end
+    got = assert(R.ImportCSV(table.concat(rows, "\n"), importCtx()))
+    history = {}
+    for _, r in ipairs(got.raids) do
+        history[r.id] = r
+    end
+    check(got.raids[1].inst == nil and #R.RegularsFrom(history, nil, 409) == 0, "E1: no instance, no regulars")
     check(R.ImportName(" ann  stub ", "Realm") == "Ann Stub-Realm", "E1: a typed name gets our realm")
     check(R.ImportName("Ann-Stub-Other", "Realm") == "Ann Stub-Other", "E1: First-Surname-Realm")
     check(R.ImportName("Ann-Realm", "Realm") == "Ann-Realm", "E1: a name without a surname, our realm")
     check(R.ImportName("Ann, Stub", "Realm") == nil and R.ImportName("Ann", "Realm") == nil, "E1: junk is no name")
+end
+
+do -- E2: what sheets really look like (review round, 2026-12-19)
+    local now = os.time({ year = 2026, month = 12, day = 19, hour = 12 })
+    local index = R.NameIndex({ "Serv Aszune-Other", "Ann Stub-Realm", "Kim Lee-Realm", "Kim Park-Realm" })
+    local names = { ["felheart robes"] = 16800 }
+    local function e2ctx(history)
+        return {
+            by = HOST,
+            now = now,
+            time = function(y, m, d, hh, mm)
+                return os.time({ year = y, month = m, day = d, hour = hh, min = mm })
+            end,
+            day = function(t)
+                return os.date("%Y-%m-%d", t)
+            end,
+            canon = function(s)
+                return R.ImportName(s, "Realm", index)
+            end,
+            itemByName = function(n)
+                return names[n:lower()]
+            end,
+            instanceOf = function(title)
+                return title:lower():find("^naxx") and 533 or title:lower():find("^molten core") and 409 or nil
+            end,
+            history = history or {},
+        }
+    end
+    local function import(text, history)
+        return R.ImportCSV(text, e2ctx(history))
+    end
+    -- Names: a first name or a known player fills in, realm and all.
+    check(index.serv == "Serv Aszune-Other" and index.kim == false, "E2: name index, shared first names refused")
+    check(R.ImportName("serv", "Realm", index) == "Serv Aszune-Other", "E2: a first name a known player has")
+    check(R.ImportName("Serv Aszune", "Realm", index) == "Serv Aszune-Other", "E2: a known player keeps their realm")
+    check(R.ImportName("Kim", "Realm", index) == nil, "E2: a first name two players share")
+    check(R.ImportName("=cmd Smith", "Realm") == nil and R.TypedName("+a b") == nil, "E2: a name starts with a letter")
+    check(R.ImportName("Zoë Grün", "Realm") == "Zoë Grün-Realm", "E2: accented names")
+    check(R.Cut("Caf\195\169", 4) == "Caf" and R.Cut("Café", 5) == "Café", "E2: a cut never splits a letter")
+    -- Excel's BOM, CRLF, other column names, absent rows, a second table.
+    local got = assert(
+        import(
+            "\239\187\191Raid Date,Raid Name,Player Name,Attendance\r\n"
+                .. "2026-11-02,Naxx,Serv,Present\r\n2026-11-02,Naxx,Ann Stub,Absent\r\n"
+                .. "2026-11-02,naxx,Kim Lee,Yes\r\n\r\n"
+                .. "Date,Raid,Player,Item\r\n2026-11-02,Naxx,Ann Stub,Felheart Robes\r\n"
+                .. "2026-11-02,Naxx,Kim Lee,Robes of Nothing\r\n"
+        )
+    )
+    local raid = got.raids[1]
+    check(#got.raids == 1 and raid.id == "import:2026-11-02:naxx", "E2: BOM, CRLF, any case of a title: one raid")
+    check(raid.att["Serv Aszune-Other"] == true and raid.inst == 533, "E2: other column names; instance by name")
+    check(raid.items["1"] and raid.items["1"].winner == "Ann Stub-Realm", "E2: loot under its own header, by item name")
+    check(#got.problems == 1 and got.problems[1]:find('^line 8: no item called "Robes of Nothing"'), "E2: unknown item")
+    -- What is wrong is said in the sheet's own words.
+    local _, why = import("Day,Player\n2026-11-02,Ann Stub")
+    check(why and why:find("Missing: Raid.", 1, true), "E2: the missing column is named")
+    got = assert(
+        import(
+            "Date,Raid,Player,Status,Item ID,How\n2026-11-02,MC,Ann Stub,maybe,,\n"
+                .. "2026-11-02,MC,Ann Stub,won,16800,bribe\n2026-11-02,MC,Serv,won,,\n"
+        )
+    )
+    check(got.problems[1]:find('Status says "maybe"', 1, true), "E2: Kind names the sheet's column")
+    check(got.problems[2]:find("How must be", 1, true) and got.problems[3]:find("Wowhead", 1, true), "E2: How, ID")
+    check(#got.raids == 0, "E2: nothing read, nothing to add")
+    _, why = import('Date,Raid,Player\n2026-11-02,"MC,Ann Stub\n2026-11-03,MC,Serv\n')
+    check(why and why:find("Line 2 opens a quote", 1, true), "E2: a quote that never closes stops the import")
+    -- A night the addon has is left out, whatever the sheet calls it.
+    local ranNaxx = R.NewSession("h-1", HOST, "Naxx 12/12", os.time({ year = 2026, month = 11, day = 2, hour = 19 }))
+    ranNaxx.started, ranNaxx.inst = ranNaxx.created, 533
+    local sheet = "Date,Raid,Player\n2026-11-02,Naxxramas,Serv\n2026-11-02,Molten Core,Serv\n2026-11-02,Other,Serv"
+    got = assert(import(sheet, { ["h-1"] = ranNaxx }))
+    check(#got.dups == 2 and got.raids[1].title == "Molten Core", "E2: same night left out; another raid comes in")
+    -- Discord: a huge list still fits messages.
+    local big = R.NewSession("b", HOST, "Big", 1)
+    big.att = {}
+    for i = 1, 150 do
+        big.att[("Player%03d Longsurname-Realm"):format(i)] = true
+    end
+    local _, parts = R.HistoryText(big, "x", tostring, function(n)
+        return (n:gsub("%-.*", ""))
+    end)
+    local fits = #parts > 1
+    for _, part in ipairs(parts) do
+        fits = fits and #part <= R.DISCORD_MAX
+    end
+    check(fits, "E2: 150 players split into messages Discord takes")
 end
 
 print(string.format("test_rules: %d passed, %d failed", passed, failed))

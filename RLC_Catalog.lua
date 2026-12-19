@@ -53,7 +53,7 @@ local function cleanName(s)
     if type(s) ~= "string" then
         return nil
     end
-    s = s:gsub("[%c%^|]", ""):sub(1, 60)
+    s = Rules.Cut(s:gsub("[%c%^|]", ""), 60)
     return s ~= "" and s or nil
 end
 
@@ -359,6 +359,53 @@ local KNOWN_SIZE = {
     [2804] = 40, -- The Crystal Vale
     [2856] = 40, -- Scarlet Enclave
 }
+
+-- Raid names a sheet may use for an instance above (Catalog.InstanceOf):
+-- the game's name and the short ones guilds type, lower case.
+local RAID_NAMES = {
+    [229] = { "blackrock spire", "ubrs" },
+    [309] = { "zul'gurub", "zg" },
+    [509] = { "ruins of ahn'qiraj", "aq20" },
+    [2832] = { "nightmare grove" },
+    [3039] = { "krol'dok stronghold" },
+    [249] = { "onyxia's lair", "onyxia", "ony" },
+    [409] = { "molten core", "mc" },
+    [469] = { "blackwing lair", "bwl" },
+    [531] = { "temple of ahn'qiraj", "aq40" },
+    [533] = { "naxxramas", "naxx" },
+    [2789] = { "the tainted scar", "tainted scar" },
+    [2791] = { "storm cliffs" },
+    [2804] = { "the crystal vale", "crystal vale" },
+    [2856] = { "scarlet enclave" },
+}
+
+-- The instance a raid title names ("Molten Core", "MC week 3", "Naxx
+-- 12/12"): the catalogue's own names first (as the game spells them, new
+-- raids too), then RAID_NAMES. A name must end at a word's end. nil when
+-- none does.
+function Catalog.InstanceOf(cat, title)
+    title = tostring(title or ""):lower()
+    local function starts(name)
+        return name ~= "" and title:sub(1, #name) == name and not title:sub(#name + 1, #name + 1):find("[%w\128-\255]")
+    end
+    for id, inst in pairs(cat or {}) do
+        if
+            type(id) == "number"
+            and type(inst) == "table"
+            and type(inst.name) == "string"
+            and starts(inst.name:lower())
+        then
+            return id
+        end
+    end
+    for id, list in pairs(RAID_NAMES) do
+        for _, name in ipairs(list) do
+            if starts(name) then
+                return id
+            end
+        end
+    end
+end
 
 -- The Catalogue's sections, by group size. A section shows only when an
 -- instance is in it.

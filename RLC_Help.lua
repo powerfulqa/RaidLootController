@@ -48,6 +48,7 @@ local ENTRIES = {
     {
         q = "5. Say you want an item (Loot tab)",
         a = "After a boss dies, its loot shows on the Loot tab, and a small roll card pops up. "
+            .. "A tick marks items to come that are best for your loot spec. "
             .. "Click the item, check Best for (the specs it is for), and click "
             .. GREEN
             .. "I want this"
@@ -530,19 +531,36 @@ local ENTRIES = {
         q = "Can I post a raid's loot and attendance in Discord?",
         a = "Yes. On the History tab, pick the raid and click Discord: who won what, then who was present, "
             .. "on the bench or there for part of the raid. Click the text, press Ctrl+C, then paste it. A long "
-            .. "raid is cut into pieces Discord takes: paste each piece as its own message.\n\n"
-            .. "CSV gives the same raid for a spreadsheet, one row per player and per item won.",
+            .. "raid comes in parts Discord takes: paste one, then click Discord again for the next.\n\n"
+            .. "CSV gives the same raid for a spreadsheet, one row per player and per item won. Shift-click CSV "
+            .. "for every raid at once. Pasted into a sheet, it lands in one column: use Split text to columns "
+            .. "(Google Sheets) or Text to Columns (Excel).",
         tab = "history",
     },
     {
         q = "Can I add raids from before the addon?",
-        a = "Yes, from a sheet. On the History tab click Import raids..., paste the rows (Ctrl+V) and click "
-            .. "Import. The first row names the columns: Date, Raid and Player are enough. Kind (present, "
-            .. "bench, part, won), Item ID, How and Roll add the rest. Dates read like 2026-12-12. A CSV from "
-            .. "the CSV button reads back the same way, so an officer can send raids to another officer.\n\n"
-            .. "You see what will be added before anything is saved, and lines that can't be read are named in "
-            .. "chat. Imported raids count toward regulars like the addon's own. A raid already in History is "
-            .. "never added twice; importing the same raid again replaces it. Delete raid takes one out.",
+        a = "Yes, from a sheet. Do it on the copy of whoever hosts your raids: regulars come from the "
+            .. "host's History. On the History tab click Import raids..., paste the rows (Ctrl+V) and click "
+            .. "Import. A sheet like this works:\n\n"
+            .. "Date, Raid, Player, Kind, Item ID\n"
+            .. "2026-11-02, Molten Core, Tarin Ashvale, present,\n"
+            .. "2026-11-02, Molten Core, Mira Holt, bench,\n"
+            .. "2026-11-02, Molten Core, Tarin Ashvale, won, 16800\n\n"
+            .. "- One row per player per raid. Rows with the same date and raid name are one raid.\n"
+            .. "- Dates read like 2026-12-12 (Google Sheets: Format > Number > Custom date and time).\n"
+            .. "- Names as the game shows them, First Surname. A first name alone works when the addon knows "
+            .. "just one such player.\n"
+            .. "- Kind is present, bench, part or won. Rows marked absent or no are skipped. A column called "
+            .. "Status, Attendance or Present works too.\n"
+            .. "- A win needs its Item ID (the number in the item's Wowhead link), or an Item name the "
+            .. "Catalogue knows. How (roll, free roll, reserve, given) and Roll are optional.\n"
+            .. "- Attendance and loot in one paste: put the loot rows, with their own header row, under the "
+            .. "attendance. Importing the same raid again replaces it.\n"
+            .. "- Name the raid as the game does (Molten Core, or MC, BWL, Naxx). Only then does it count "
+            .. "toward regulars, for that raid.\n\n"
+            .. "Click CSV on any raid to see the layout. You see what will be added before anything is saved, "
+            .. "and rows that can't be read are named in chat. A day History already has a raid is left out, so "
+            .. "a night never counts twice. Delete raid takes one out.",
         tab = "history",
     },
     {

@@ -102,7 +102,7 @@ local function logRoll(what, text)
     log[#log + 1] = {
         t = GetServerTime(),
         what = what,
-        text = text and text:sub(1, 120),
+        text = text and Rules.Cut(text, 120),
         n = 1,
         fight = C_InstanceEncounter.IsEncounterInProgress() == true,
         demo = demo or nil,

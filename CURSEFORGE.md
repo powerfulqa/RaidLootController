@@ -33,7 +33,7 @@ If a raider can't roll on something, a Why can't I? button tells them which rule
 
 Set loot to Master Looter, click New raid on the Raid tab, then Start raid (or just pull the first boss). For each item: Start, Call roll, Close roll. The Next line at the top of the window always says what to click next, and the button to click glows.
 
-Officers can set how long the raid gets to roll (15 to 60 seconds), bench players who sit out so they keep their regular status, and undo a win given by mistake. History keeps every raid, sends its loot and attendance to Discord or a CSV file, and imports raids from before the addon, and Stats shows attendance and items won per player.
+Officers can set how long the raid gets to roll (15 to 60 seconds), bench players who sit out so they keep their regular status, and undo a win given by mistake. History keeps every raid and gives its loot and attendance as a Discord message or CSV. It also imports raids from before the addon. Stats shows attendance and items won per player.
 
 ## Also in it
 

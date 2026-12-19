@@ -452,7 +452,7 @@ local function ask(sender)
     )
 end
 NS.On("PLAYER_REGEN_ENABLED", function()
-    if askAfterFight and Demo.invite and not Demo.group and NS.roster[Demo.invite] then
+    if askAfterFight and Demo.invite and not Demo.group and NS.roster[Demo.invite] and not realRaidLive() then
         ask(Demo.invite)
     end
     askAfterFight = false

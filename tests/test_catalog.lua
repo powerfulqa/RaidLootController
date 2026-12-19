@@ -531,5 +531,13 @@ do -- seen by: the senders of a CD or CE, once each, capped, gone with Forget he
     check(rec.by == nil and rec.n == 1, "Forget heard drops the names, keeps our own drop")
 end
 
+do -- Which instance a raid name in a sheet means (Import raids).
+    local cat = { [2001] = { name = "Barrow Deeps" } }
+    check(C.InstanceOf(cat, "Barrow Deeps week 2") == 2001, "instance: the catalogue's own name")
+    check(C.InstanceOf(cat, "MC week 3") == 409 and C.InstanceOf(cat, "Naxx 12/12") == 533, "instance: short names")
+    check(C.InstanceOf(cat, "Molten Core") == 409, "instance: the game's name")
+    check(C.InstanceOf(cat, "mcdonald run") == nil and C.InstanceOf(cat, "") == nil, "instance: whole words only")
+end
+
 print(string.format("test_catalog: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

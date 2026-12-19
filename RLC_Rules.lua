@@ -128,6 +128,18 @@ end
 
 -- ---- small helpers -------------------------------------------------------
 
+-- s cut to at most n bytes without splitting a UTF-8 character (names and
+-- titles carry accents; a half character shows as junk and breaks ids).
+function Rules.Cut(s, n)
+    s = tostring(s or "")
+    local b = s:byte(n + 1)
+    s = s:sub(1, n)
+    if b and b >= 128 and b < 192 then -- the cut is inside a character
+        s = s:gsub("[\192-\255][\128-\191]*$", "")
+    end
+    return s
+end
+
 -- Seconds of the interest wait and of the roll wait in session S.
 function Rules.InterestWait(S)
     return S and S.wait or Rules.INTEREST_MIN
@@ -179,7 +191,7 @@ function Rules.TypedName(s)
         s = s:gsub("^([^%-]+)%-([^%-]+)$", "%1 %2") -- "First-Surname"
     end
     local first, last = s:match("^([^%s%-|,%^]+) ([^%s%-|,%^]+)$")
-    if not first or #s > 48 then
+    if not first or #s > 48 or not (first .. " " .. last):find("^[%a\128-\255][^ ]* [%a\128-\255]") then
         return nil
     end
     local function cap(w) -- the rest as typed: "McDonald" stays
@@ -730,7 +742,7 @@ function Rules.Apply(S, op)
         if type(op[2]) ~= "string" or op[2] == "" or not Rules.ValidName(op[3]) then
             return nil, "bad NEW"
         end
-        local title = tostring(op[4] or ""):gsub("[%c%^|]", ""):sub(1, 40)
+        local title = Rules.Cut(tostring(op[4] or ""):gsub("[%c%^|]", ""), 40)
         return Rules.NewSession(op[2], op[3], title, Rules.Int(op[5], 0, Rules.MAX_ID) or 0)
     end
     if not S then
@@ -1883,9 +1895,10 @@ function Rules.Wins(history)
     return out
 end
 
--- A saved raid as plain text, one line per item given, for pasting into
--- Discord or a forum. itemName(itemString) and short(name) come from the
--- caller (the client knows item names); when is the raid's date as text.
+-- A saved raid as text for Discord: one line per item given, then who was
+-- there. itemName(itemString) and short(name) come from the caller (the
+-- client knows item names); when is the raid's date as text. Returns the
+-- text and its parts, each one Discord message (under DISCORD_MAX).
 local HOW_WORDS = { roll = "roll", open = "free roll", reserve = "reserve", manual = "given" }
 function Rules.HistoryText(rec, when, itemName, short)
     local lines = { "**" .. (rec.title and rec.title ~= "" and rec.title or "Raid") .. "** - " .. when }
@@ -1897,9 +1910,6 @@ function Rules.HistoryText(rec, when, itemName, short)
             if roll and (it.how == "roll" or it.how == "open") then
                 how = how .. " " .. roll
             end
-            if it.delivered then
-                how = how .. ", delivered"
-            end
             lines[#lines + 1] = string.format("[%s] - %s (%s)", itemName(it.itemString), short(it.winner), how)
         end
     end
@@ -1909,12 +1919,17 @@ function Rules.HistoryText(rec, when, itemName, short)
     local p = Rules.RaidPeople(rec)
     local function names(list, label, minutes)
         if #list > 0 then
-            local out = {}
+            -- A long list wraps so no line is over a message.
+            local line = "**" .. label .. " (" .. #list .. "):** "
             for i, name in ipairs(list) do
                 local m = minutes and p.minutes[name]
-                out[i] = short(name) .. (m and " (" .. m .. " min)" or "")
+                local word = short(name) .. (m and " (" .. m .. " min)" or "") .. (i < #list and ", " or "")
+                if #line + #word > Rules.DISCORD_MAX - 100 then
+                    lines[#lines + 1], line = line, ""
+                end
+                line = line .. word
             end
-            lines[#lines + 1] = "**" .. label .. " (" .. #list .. "):** " .. table.concat(out, ", ")
+            lines[#lines + 1] = line
         end
     end
     names(p.present, "Present")
@@ -1929,7 +1944,7 @@ function Rules.HistoryText(rec, when, itemName, short)
         cur = cur == "" and line or (cur .. "\n" .. line)
     end
     parts[#parts + 1] = cur
-    return table.concat(parts, "\n\n" .. Rules.NEXT_MESSAGE .. "\n\n")
+    return table.concat(parts, "\n\n" .. Rules.NEXT_MESSAGE .. "\n\n"), parts
 end
 Rules.DISCORD_MAX = 2000
 Rules.NEXT_MESSAGE = "----- paste the rest as a new message -----"
@@ -2061,7 +2076,7 @@ function Rules.RegularsFrom(history, currentID, inst, tonight)
             and rec.started
             and not (tonight and math.abs(tonight - (tonumber(rec.started) or 0)) <= Rules.NIGHT)
             and not rec.untrusted
-            and (not inst or rec.inst == inst or (rec.inst == nil and rec.attSpan == nil))
+            and (not inst or rec.inst == inst or (rec.inst == nil and rec.attSpan == nil and not rec.imported))
         then
             raids[#raids + 1] = { rec = rec }
         end
@@ -2208,33 +2223,65 @@ function Rules.HistoryCSV(rec, when, itemName, classOf)
     return table.concat(rows, "\n")
 end
 
+-- Known players for the import, by how a sheet may shorten them: "first
+-- surname" and "first" (lower case) to the full name, false when two
+-- players share it. From full names ("First Surname-Realm").
+function Rules.NameIndex(fullNames)
+    local index = {}
+    local function put(key, full)
+        if index[key] == nil or index[key] == full then
+            index[key] = full
+        else
+            index[key] = false
+        end
+    end
+    for _, full in ipairs(fullNames) do
+        local short = full:match("^(.-)%-[^%-]+$")
+        if short and short:find(" ", 1, true) then
+            put(short:lower(), full)
+            put(short:match("^%S+"):lower(), full)
+        end
+    end
+    return index
+end
+
 -- A player name as a sheet may spell it: "First Surname" or
--- "First-Surname", either with "-Realm". `realm` is ours, for a name
--- without one. "Name-Realm" with our realm is a name without a surname.
--- nil when it is not a name.
-function Rules.ImportName(s, realm)
+-- "First-Surname", either with "-Realm", or a first name alone. Without a
+-- realm, a known player (index, Rules.NameIndex) is that player, realm
+-- and all; else it gets ours (`realm`). "Name-Realm" with our realm is a
+-- name without a surname. nil when it is not a name, or a first name
+-- nobody (or more than one player) known has.
+function Rules.ImportName(s, realm, index)
+    index = index or {}
     s = tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local base, r = s:match("^(.- .-)%-([^%s%-]+)$")
     if not base then
         base, r = s:match("^([^%s%-]+%-[^%s%-]+)%-([^%s%-]+)$")
     end
     if not base and realm and s:match("^[^%s%-]+%-(.+)$") == realm then
-        return Rules.ValidName(s) and s or nil
+        return Rules.ValidName(s) and s:find("^[%a\128-\255]") and s or nil
+    end
+    if not base and s:find("^[%a\128-\255][^%s%-]*$") then
+        return index[s:lower()] or nil -- a first name alone
     end
     local typed = Rules.TypedName(base or s)
+    if typed and not r and index[typed:lower()] then
+        return index[typed:lower()]
+    end
     local name = typed and typed .. "-" .. (r or realm or "")
-    return Rules.ValidName(name) and name or nil
+    return Rules.ValidName(name) and not (r or ""):find("^[^%a\128-\255]") and name or nil
 end
 
 -- CSV (or tab-separated, as a spreadsheet copies cells, or ;) into rows of
 -- fields. Quoted fields may hold the separator, "" and line breaks. Blank
--- rows are left out; row.n is the line it started on.
+-- rows are left out; row.n is the line it started on. Second return: the
+-- line of a quote that never closes (the rest would be one field).
 local function csvRows(text)
     local first = text:match("^[^\r\n]*")
     local sep = first:find("\t", 1, true) and "\t"
         or (first:find(";", 1, true) and not first:find(",", 1, true)) and ";"
         or ","
-    local rows, row, field, i, n, quoted, line = {}, { n = 1 }, {}, 1, #text, false, 1
+    local rows, row, field, i, n, quoted, line, opened = {}, { n = 1 }, {}, 1, #text, false, 1, 1
     local function endField()
         row[#row + 1] = table.concat(field)
         field = {}
@@ -2259,7 +2306,7 @@ local function csvRows(text)
                 line = line + (c == "\n" and 1 or 0)
             end
         elseif c == '"' and #field == 0 then
-            quoted = true
+            quoted, opened = true, line
         elseif c == sep then
             endField()
         elseif c == "\n" or c == "\r" then
@@ -2274,22 +2321,33 @@ local function csvRows(text)
         i = i + 1
     end
     endRow()
-    return rows
+    return rows, quoted and opened
 end
 
+-- Column names a sheet may use (lower case, letters only).
 local IMPORT_COLUMNS = {
     date = "date",
+    raiddate = "date",
+    day = "date",
     raid = "raid",
+    raidname = "raid",
     instance = "instance",
     kind = "kind",
     status = "kind",
+    attendance = "kind",
+    attended = "kind",
+    present = "kind",
     player = "player",
+    playername = "player",
     name = "player",
     character = "player",
+    charactername = "player",
     class = "class",
     minutes = "minutes",
     itemid = "itemid",
     item = "item",
+    itemname = "item",
+    loot = "item",
     how = "how",
     roll = "roll",
 }
@@ -2297,55 +2355,88 @@ local IMPORT_KIND = {
     [""] = "present",
     present = "present",
     yes = "present",
+    y = "present",
+    x = "present",
+    ["1"] = "present",
+    ["true"] = "present",
+    attended = "present",
     bench = "bench",
+    benched = "bench",
     part = "part",
+    partial = "part",
+    late = "part",
     won = "won",
     win = "won",
+    loot = "won",
     absent = false,
     no = false,
+    n = false,
+    ["0"] = false,
+    ["false"] = false,
 }
 local IMPORT_HOW = { [""] = "manual", given = "manual", manual = "manual", roll = "roll", reserve = "reserve" }
 IMPORT_HOW["free roll"], IMPORT_HOW["open roll"], IMPORT_HOW.open = "open", "open", "open"
 Rules.IMPORT_MAX_TEXT, Rules.IMPORT_MAX_RAIDS = 512 * 1024, 200
 
--- Raids played before the addon, from CSV text (the columns of
--- HistoryCSV; Date, Raid and Player are enough). Pasted text is untrusted:
--- every field is checked, and a bad line is skipped and named. ctx:
+-- Raids played before the addon, from rows of a sheet: CSV, or cells
+-- copied from a spreadsheet (tabs). The columns of HistoryCSV, named in a
+-- header row; Date, Raid and Player are enough. A second header row (loot
+-- pasted under attendance) starts new columns. Rows with the same date and
+-- raid name are one raid. Pasted text is untrusted: every field is checked,
+-- and a bad line is skipped and named. ctx:
 --   by, now        the importer and the server time
 --   time(y, m, d, hh, mm)   the local date as a timestamp
 --   day(t)         a timestamp as "YYYY-MM-DD"
 --   canon(text)    a typed name as a full player name, or nil
---   itemKnown(id), instanceOf(title)   optional checks
+--   itemKnown(id), itemByName(name), instanceOf(title)   optional
 --   history        saved raids, to find ones already there
 -- Returns { raids = {rec...}, classes = {name = token}, replaced = n,
--- problems = {"line N: ..."} }, or nil and a reason.
+-- problems = {"line N: ..."}, dups = {"..."} }, or nil and a reason.
 function Rules.ImportCSV(text, ctx)
     if type(text) ~= "string" or text:find("^%s*$") then
         return nil, "Paste the raids first."
     elseif #text > Rules.IMPORT_MAX_TEXT then
         return nil, "That is too much at once. Import a few months at a time."
     end
-    local rows = csvRows(text)
-    local col = {}
-    for i, h in ipairs(rows[1] or {}) do
-        local key = IMPORT_COLUMNS[h:lower():gsub("[^%a]", "")]
-        col[key or ""] = col[key or ""] or i
+    local rows, open = csvRows(text)
+    if open then
+        return nil, "Line " .. open .. ' opens a quote (") that never closes. Fix it, then paste again.'
     end
-    if not (col.date and col.raid and col.player) then
-        return nil, "The first line must name the columns, at least Date, Raid and Player."
+    -- A header row: the columns it names, and how the sheet wrote them.
+    local function header(r)
+        local col, names = {}, {}
+        for i, h in ipairs(r) do
+            local key = IMPORT_COLUMNS[h:lower():gsub("[^%a]", "")]
+            if key and not col[key] then
+                col[key], names[key] = i, (h:gsub("^%s+", ""):gsub("%s+$", ""))
+            end
+        end
+        return col, names
     end
-    local out = { raids = {}, classes = {}, replaced = 0, problems = {} }
+    local col, names = header(rows[1] or {})
+    local missing = {}
+    for _, key in ipairs({ "date", "raid", "player" }) do
+        missing[#missing + 1] = not col[key] and (key:sub(1, 1):upper() .. key:sub(2)) or nil
+    end
+    if #missing > 0 then
+        return nil,
+            "The first line must name the columns. Missing: "
+                .. table.concat(missing, ", ")
+                .. ". If you pasted from a sheet, try downloading it as CSV."
+    end
+    local out = { raids = {}, classes = {}, replaced = 0, problems = {}, dups = {} }
     local byKey, order = {}, {}
-    local function bad(line, why)
-        out.problems[#out.problems + 1] = "line " .. line .. ": " .. why
-    end
-    for idx = 2, #rows do
-        local r = rows[idx]
+    -- One row: nil when read or skipped (a problem is noted), else a
+    -- reason that stops the whole import.
+    local function read(r)
         local line = r.n
         local function get(key)
             local v = col[key] and r[col[key]] or ""
             v = v:gsub("^%s+", ""):gsub("%s+$", "")
             return (v:gsub("^'([=+%-@])", "%1")) -- csvField's guard
+        end
+        local function bad(why)
+            out.problems[#out.problems + 1] = "line " .. line .. ": " .. why
         end
         local y, mo, d, rest = get("date"):match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)(.*)$")
         local hh, mm = (rest or ""):match("^[ T](%d%d?):(%d%d)")
@@ -2354,96 +2445,155 @@ function Rules.ImportCSV(text, ctx)
         local day = y and mo and d and string.format("%04d-%02d-%02d", y, mo, d)
         local t = day and hh and mm and ctx.time(y, mo, d, hh, mm)
         t = t and ctx.day(t) == day and t -- not 31 Feb
-        local title = get("raid"):gsub("[%c%^|]", ""):sub(1, 40)
-        local kind = IMPORT_KIND[get("kind"):lower()]
-        local itemID = Rules.Int(get("itemid"), 1, Rules.MAX_ID)
-        if kind == "present" and get("kind") == "" and get("itemid") ~= "" then
+        local title = Rules.Cut(get("raid"):gsub("[%c%^|]", ""), 40)
+        local kindText = get("kind")
+        local kind = IMPORT_KIND[kindText:lower()]
+        if kind == "present" and kindText == "" and (get("itemid") ~= "" or get("item") ~= "") then
             kind = "won"
         end
-        local name = ctx.canon(get("player"))
-        if not t then
-            bad(line, "the date must read like 2026-12-12 (or 2026-12-12 20:00)")
+        if kind == false then
+            return -- an absent row: nothing to add
+        elseif not t then
+            return bad("the date must read like 2026-12-12 (or 2026-12-12 20:00)")
         elseif t > ctx.now + 86400 then
-            bad(line, "that date has not happened yet")
+            return bad("that date has not happened yet")
         elseif title == "" then
-            bad(line, "no raid name")
+            return bad("no raid name")
         elseif kind == nil then
-            bad(line, "Kind must be present, bench, part or won")
-        elseif kind and not name then
-            bad(line, '"' .. get("player"):sub(1, 40) .. '" is not a player name')
-        elseif kind == "won" and not itemID then
-            bad(line, "a win needs the item's number (Item ID)")
-        elseif kind == "won" and ctx.itemKnown and not ctx.itemKnown(itemID) then
-            bad(line, "no item has ID " .. itemID)
-        elseif kind then
-            local key = day .. ":" .. title
-            local raid = byKey[key]
-            if not raid then
-                if #order >= Rules.IMPORT_MAX_RAIDS then
-                    return nil, "That is more than " .. Rules.IMPORT_MAX_RAIDS .. " raids. Import fewer at a time."
-                end
-                raid = Rules.NewSession("import:" .. key, ctx.by, title, t)
-                raid.phase, raid.started, raid.ended, raid.imported, raid.att = "ended", t, t, true, {}
-                raid.inst = Rules.Int(get("instance"), 1, Rules.MAX_ID) or (ctx.instanceOf and ctx.instanceOf(title))
-                raid.day = day
-                byKey[key], order[#order + 1] = raid, raid
+            return bad(
+                (names.kind or "Kind")
+                    .. ' says "'
+                    .. Rules.Cut(kindText, 20)
+                    .. '": it must be present, bench, part or won (absent and no rows are skipped)'
+            )
+        end
+        local name = ctx.canon(get("player"))
+        if not name then
+            return bad(
+                '"'
+                    .. Rules.Cut(get("player"), 40)
+                    .. '" is not a player the addon knows: write the full name, First Surname, as the game shows it'
+            )
+        end
+        local itemID, how, roll
+        if kind == "won" then
+            local item = get("item")
+            itemID = Rules.Int(get("itemid"), 1, Rules.MAX_ID)
+                or (get("itemid") == "" and item ~= "" and ctx.itemByName and ctx.itemByName(item))
+            how, roll = IMPORT_HOW[get("how"):lower()], Rules.Int(get("roll"), 1, 1000000)
+            if not itemID then
+                return bad(
+                    item ~= ""
+                            and get("itemid") == ""
+                            and ('no item called "' .. Rules.Cut(item, 40) .. '" in your Catalogue: add its Item ID')
+                        or "a win needs its Item ID (the number in the item's Wowhead link)"
+                )
+            elseif ctx.itemKnown and not ctx.itemKnown(itemID) then
+                return bad("no item has ID " .. itemID)
+            elseif not how then
+                return bad("How must be roll, free roll, reserve or given")
             end
-            local token = get("class"):upper()
-            out.classes[name] = Rules.CLASS_ID[token] and token or out.classes[name]
-            if kind == "won" then
-                if #raid.order >= Rules.MAX_ITEMS then
-                    return nil, "A raid has more than " .. Rules.MAX_ITEMS .. " items."
-                end
-                local how = IMPORT_HOW[get("how"):lower()] or "manual"
-                local roll = Rules.Int(get("roll"), 1, 1000000)
-                local k = tostring(#raid.order + 1)
-                raid.items[k] = {
-                    key = k,
-                    itemString = "item:" .. itemID,
-                    itemID = itemID,
-                    state = "done",
-                    mode = (how == "open" or how == "reserve") and how or "normal",
-                    classMask = 0,
-                    wants = { [name] = true },
-                    rolls = roll and { [name] = roll } or {},
-                    worn = {},
-                    winner = name,
-                    how = how,
-                }
-                raid.order[#raid.order + 1], raid.seq, raid.locks[name] = k, #raid.order + 1, true
-                raid.att[name] = raid.att[name] or true -- a winner was there
-            elseif not roomFor(raid.att, name) then
-                return nil, "A raid has more than " .. Rules.MAX_NAMES .. " players."
-            elseif kind == "bench" then
-                raid.bench[name] = true
-            elseif kind == "part" then
-                local m = Rules.Int(get("minutes"), 0, 24 * 60)
-                raid.att[name] = raid.att[name] == true and true or (m or 0) * 60
-            else
-                raid.att[name] = true
+        end
+        local key = day .. ":" .. title:lower()
+        local raid = byKey[key]
+        if not raid then
+            if #order >= Rules.IMPORT_MAX_RAIDS then
+                return "That is more than " .. Rules.IMPORT_MAX_RAIDS .. " raids. Import fewer at a time."
+            end
+            raid = Rules.NewSession("import:" .. key, ctx.by, title, t)
+            raid.phase, raid.started, raid.ended, raid.imported, raid.att = "ended", t, t, true, {}
+            raid.inst = Rules.Int(get("instance"), 1, Rules.MAX_ID) or (ctx.instanceOf and ctx.instanceOf(title))
+            raid.day = day
+            byKey[key], order[#order + 1] = raid, raid
+        end
+        if not roomFor(kind == "bench" and raid.bench or raid.att, name) then
+            return "A raid has more than " .. Rules.MAX_NAMES .. " players."
+        end
+        local token = get("class"):upper()
+        out.classes[name] = Rules.CLASS_ID[token] and token or out.classes[name]
+        if kind == "won" then
+            if #raid.order >= Rules.MAX_ITEMS then
+                return "A raid has more than " .. Rules.MAX_ITEMS .. " items."
+            end
+            local k = tostring(#raid.order + 1)
+            raid.items[k] = {
+                key = k,
+                itemString = "item:" .. itemID,
+                itemID = itemID,
+                state = "done",
+                mode = (how == "open" or how == "reserve") and how or "normal",
+                classMask = 0,
+                wants = { [name] = true },
+                rolls = roll and { [name] = roll } or {},
+                worn = {},
+                winner = name,
+                how = how,
+            }
+            raid.order[#raid.order + 1] = k
+            raid.seq = #raid.order
+            raid.locks[name] = true
+            raid.att[name] = raid.att[name] or true -- a winner was there
+        elseif kind == "bench" then
+            raid.bench[name] = true
+        elseif kind == "part" then
+            local m = Rules.Int(get("minutes"), 0, 24 * 60)
+            raid.att[name] = raid.att[name] == true and true or (m or 0) * 60
+        else
+            raid.att[name] = true
+        end
+    end
+    for idx = 2, #rows do
+        local c2, n2 = header(rows[idx])
+        if c2.date and c2.raid and c2.player then
+            col, names = c2, n2 -- another table pasted under the first
+        else
+            local stop = read(rows[idx])
+            if stop then
+                return nil, stop
             end
         end
     end
-    -- A raid the addon ran (or one sent to us) is already there: never twice.
-    -- An earlier import of the same raid is replaced.
+    -- A day the addon already has a raid in this instance (or either has
+    -- none known) is left out: never one night twice. An earlier import of
+    -- the same raid is replaced.
     for _, raid in ipairs(order) do
         local dup
-        for id, rec in pairs(ctx.history or {}) do
+        for _, rec in pairs(ctx.history or {}) do
             if
                 not rec.imported
-                and (rec.title or ""):lower() == raid.title:lower()
                 and ctx.day(tonumber(rec.started or rec.created) or 0) == raid.day
+                and (
+                    (rec.title or ""):lower() == raid.title:lower()
+                    or not raid.inst
+                    or not rec.inst
+                    or rec.inst == raid.inst
+                )
             then
-                dup = id
+                dup = rec
             end
         end
         if dup then
-            out.problems[#out.problems + 1] = raid.title .. " on " .. raid.day .. " is already in your History"
+            out.dups[#out.dups + 1] = raid.title
+                .. " on "
+                .. raid.day
+                .. ": History has "
+                .. ((dup.title or "") ~= "" and dup.title or "a raid")
+                .. " that day"
         else
             out.replaced = out.replaced + ((ctx.history or {})[raid.id] and 1 or 0)
             raid.day = nil
             out.raids[#out.raids + 1] = raid
         end
+    end
+    -- Classes of players in a raid that is coming in only.
+    local seen = {}
+    for _, raid in ipairs(out.raids) do
+        for name in pairs(Rules.SeenIn(raid)) do
+            seen[name] = true
+        end
+    end
+    for name in pairs(out.classes) do
+        out.classes[name] = seen[name] and out.classes[name] or nil
     end
     return out
 end
