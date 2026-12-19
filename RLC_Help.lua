@@ -183,7 +183,8 @@ local ENTRIES = {
         q = "How do I show the addon to a few people at once?",
         a = "Form a group with them, then the group leader types /rlc groupdemo. Everyone in the group with "
             .. "the newest version gets a Join box. Yes puts them in the same made-up raid: they say I want this, "
-            .. "/roll and win items, while the leader runs the loot with the glowing buttons. Your real raids "
+            .. "/roll and win items, while the leader runs the loot with the glowing buttons. Every class has "
+            .. "an item waiting. Your real raids "
             .. "and saved data are left alone, and no item is ever traded or given.\n\n"
             .. "/rlc groupdemo again asks anyone who missed it, or brings everyone back after the leader "
             .. "reloads. /rlc demo leaves; from the leader it ends the demo for everyone. End it before the "

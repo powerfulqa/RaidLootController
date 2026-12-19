@@ -305,9 +305,10 @@ function NS.BugReport()
     add("Roll lines seen as host (last %d): %s", NS.Loot.ROLL_LOG_MAX, #rolls > 0 and "" or "none")
     for _, e in ipairs(rolls) do
         add(
-            "  %s%s %s%s",
+            "  %s%s%s %s%s",
             date("%m-%d %H:%M:%S", e.t or 0),
             e.fight and " (fight)" or "",
+            e.demo and " (group demo)" or "",
             e.what == "secret" and ("secret x" .. (e.n or 1)) or tostring(e.what),
             e.text and (": " .. e.text) or ""
         )

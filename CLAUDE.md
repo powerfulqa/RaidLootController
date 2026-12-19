@@ -506,6 +506,10 @@ only from the session host (and `NEW` only from a leader or assistant).
       back into the new raid without a Join box.
     - A v0.12.0 copy in the party sees nothing, and no real raid's History
       or Catalogue on any copy gains anything.
+    - An invite that lands in combat prints one line and opens the Join box
+      at `PLAYER_REGEN_ENABLED`. The host's `/rlc report` lists the demo's
+      roll lines marked "(group demo)": a 3-account demo answers item 2
+      outside an instance. Every spec has a waiting item (Help: "Best for").
 
 ## Dev tooling
 

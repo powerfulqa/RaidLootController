@@ -42,6 +42,7 @@ end
 NS.historyGen = 0
 NS.Loot = { OwedChanged = function() end }
 NS.Net = { DemoSwitched = function() end }
+NS.On = function() end
 
 assert(loadfile("RLC_Demo.lua"))("RaidLootController", NS)
 

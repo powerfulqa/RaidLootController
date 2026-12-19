@@ -89,7 +89,9 @@ NS.On("PLAYER_ENTERING_WORLD", resetHidden)
 Loot.ROLL_LOG_MAX = 30
 local function logRoll(what, text)
     local log = RaidLootControllerDB and RaidLootControllerDB.rollLog
-    if not log or (NS.Demo and NS.Demo.active) then
+    -- A group demo's rolls are real players' /rolls: worth keeping (marked).
+    local demo = NS.Demo and NS.Demo.active
+    if not log or (demo and not NS.Demo.group) then
         return
     end
     local last = log[#log]
@@ -103,6 +105,7 @@ local function logRoll(what, text)
         text = text and text:sub(1, 120),
         n = 1,
         fight = C_InstanceEncounter.IsEncounterInProgress() == true,
+        demo = demo or nil,
     }
     while #log > Loot.ROLL_LOG_MAX do
         table.remove(log, 1)

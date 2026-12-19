@@ -1009,6 +1009,17 @@ try("group demo, hosting", function()
     check(NS.Demo.active and NS.Demo.group == NS.Me() and NS.DB ~= real, "the leader's group demo is on")
     check(NS.IsHost() and NS.S() ~= realS, "and they host its made-up raid")
     check(NS.S().active == nil, "with nothing up yet, so joiners' specs go in")
+    local missing = {}
+    for _, keys in pairs(Rules.CLASS_SPECS) do
+        for _, key in ipairs(keys) do
+            local found
+            for _, item in pairs(NS.S().items) do
+                found = found or (item.state == "pending" and item.specs and item.specs[key])
+            end
+            missing[#missing + 1] = not found and key or nil
+        end
+    end
+    check(next(Rules.CLASS_SPECS) and #missing == 0, "every spec has a waiting item: " .. table.concat(missing, ","))
     check(sentWith("RLCD") == "DEMO on" and sentWith("RLC1") == "", "the group is asked on the demo prefix only")
     reset()
     fromAnn("RLCD", { "DEMO", "join" })
@@ -1029,6 +1040,14 @@ try("group demo, hosting", function()
     drain()
     check(sentWith("RLCD") == "SPEC Ann Stub-Realm", "a request runs and is answered on the demo prefix")
     check(NS.S().specs["Ann Stub-Realm"] == "ROGUE.ASSA", "the joiner's spec is on record")
+    -- Real players' /rolls: the report keeps them, marked.
+    local log = RaidLootControllerDB.rollLog
+    for i = #log, 1, -1 do
+        log[i] = nil
+    end
+    fire("CHAT_MSG_SYSTEM", "Ann Stub rolls 42 (1-100)")
+    check(#log == 1 and log[1].what == "read" and log[1].demo, "a group demo's roll line is logged")
+    check(NS.BugReport():find("(group demo) read", 1, true), "and marked in the report")
     reset()
     fromAnn("RLC1", { "?SPEC", "ROGUE.ASSA" })
     fromAnn("RLCC", { "CD", 409, "Molten Core", 663, "Lucifron", "item:16802", "E663:9", 100 })
@@ -1120,11 +1139,21 @@ try("group demo, joining", function()
     fromAnn("RLCD", { "DEMO", "off" })
     check(not NS.Demo.active and NS.DB == real and NS.S() == realS, "the host ending it brings our data back")
     check(printedHas("ended the group demo"), "and says so")
-    -- The host leaving the group ends it too.
+    -- Mid-fight the Join box waits for the fight to end.
     reset()
+    G.InCombatLockdown = function()
+        return true
+    end
     fromAnn("RLCD", { "DEMO", "on" })
     clickButton("Yes")
-    check(NS.Demo.group == "Ann Stub-Realm", "joined again")
+    check(not NS.Demo.active and printedHas("after this fight"), "no Join box mid-fight")
+    G.InCombatLockdown = function()
+        return false
+    end
+    fire("PLAYER_REGEN_ENABLED")
+    clickButton("Yes")
+    check(NS.Demo.group == "Ann Stub-Realm", "it asks once the fight ends")
+    -- The host leaving the group ends it too.
     group[2] = nil
     fire("GROUP_ROSTER_UPDATE")
     runTimers()
@@ -1140,6 +1169,12 @@ reset()
 try("a reserved roll nobody rolled in can close", function()
     NS.Demo.Toggle()
     NS.ApplyOps({ { "CANCEL", "6" }, { "ITEM", "7", "rolling", "reserve", 0, "Fenna-Demo,Tavik-Demo" } })
+    local log = RaidLootControllerDB.rollLog
+    for i = #log, 1, -1 do
+        log[i] = nil
+    end
+    fire("CHAT_MSG_SYSTEM", "Ann Stub rolls 42 (1-100)")
+    check(#log == 0, "a solo demo's rolls stay out of the report")
     NS.ShowPage("loot")
     runTimers()
     local serverTime = GetServerTime

@@ -1763,7 +1763,7 @@ end
 
 do -- W1: Why can't I? names the one rule in the way
     local function S0()
-        return { specs = { [A] = "WARRIOR_ARMS" }, locks = {}, dry = {}, reserves = {} }
+        return { specs = { [A] = "WARRIOR.ARMS" }, locks = {}, dry = {}, reserves = {} }
     end
     local function it(t)
         t.state = t.state or "interest"
@@ -1777,8 +1777,14 @@ do -- W1: Why can't I? names the one rule in the way
     check(R.WhyNot(S, it({ state = "pending" }), A, 1) == nil, "W1: not up yet: no button")
     check(R.WhyNot(S, it({ state = "rolling", rolls = { [A] = 5 } }), A, 1) == nil, "W1: rolled already: no button")
     check(R.WhyNot(S, it({ classMask = R.ClassBit(8) }), A, 1):find("class"), "W1: class")
-    check(R.WhyNot(S, it({ specs = { WARRIOR_PROT = true } }), A, 1):find("loot spec"), "W1: spec")
-    check(R.WhyNot(S, it({ specs = { WARRIOR_PROT = true } }), B, 1):find("Pick your loot spec"), "W1: no spec")
+    R.CLASS_SPECS.WARRIOR = { "WARRIOR.ARMS", "WARRIOR.FURY", "WARRIOR.PROT" } -- RLC_Specs.lua fills it in game
+    check(R.WhyNot(S, it({ specs = { ["WARRIOR.PROT"] = true } }), A, 1):find("loot spec"), "W1: spec")
+    check(R.WhyNot(S, it({ specs = { ["WARRIOR.PROT"] = true } }), B, 1):find("Pick your loot spec"), "W1: no spec")
+    R.CLASS_SPECS.WARRIOR = nil
+    -- Another class's item: picking a spec would not help, so say why.
+    local rogueItem = it({ specs = { ["ROGUE.COMBAT"] = true } })
+    check(R.WhyNot(S, rogueItem, A, 1):find("isn't for your class"), "W1: another class's item")
+    check(R.WhyNot(S, rogueItem, B, 1):find("isn't for your class"), "W1: and before a spec is picked")
     S.locks[A] = true
     check(R.WhyNot(S, it({}), A, 1):find("already won"), "W1: locked")
     check(R.WhyNot(S, it({ mode = "open" }), A, 1) == nil, "W1: open: a lock does not matter")

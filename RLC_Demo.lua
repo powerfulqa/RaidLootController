@@ -60,6 +60,17 @@ local RAIDERS = {
 
 local BARROW, HYJAL = 2001, 2002 -- made-up instance keys for the demo catalogue
 
+-- Waiting items in a group demo, with the specs each is best for.
+local GROUP_ITEMS = {
+    { 16731, "WARRIOR.ARMS,WARRIOR.FURY,WARRIOR.PROT" }, -- Helm of Valor
+    { 16693, "PRIEST.DISC,PRIEST.HOLY,PRIEST.SHADOW" }, -- Devout Crown
+    { 16688, "MAGE.ARCANE,MAGE.FIRE,MAGE.FROST" }, -- Magister's Robes
+    { 16698, "WARLOCK.AFFLI,WARLOCK.DEMO,WARLOCK.DESTRO" }, -- Dreadmist Mask
+    { 16669, "SHAMAN.ELE,SHAMAN.ENH,SHAMAN.RESTO" }, -- Pauldrons of Elements
+    { 18879, "DRUID.BEAR,PALADIN.PROT,WARRIOR.PROT" }, -- a tank ring
+    { 18814, "DRUID.BALANCE,DRUID.RESTO,PALADIN.HOLY" }, -- a caster neck
+}
+
 local function full(short)
     return short .. "-" .. REALM
 end
@@ -166,6 +177,17 @@ local function buildSession(now, group)
     S = apply(S, { "ADD", "10", "item:21405" })
     S = apply(S, { "CANCEL", "10" })
     S = apply(S, { "ADD", "11", "item:18821" })
+    if group then
+        -- Something for every spec of the players who join, so each one
+        -- meets "Best for" and I want this on an item of their own. IDs from
+        -- CATALOG below (checked against the client).
+        S = apply(S, { "ITEM", "11", "pending", "normal", 0, "", "DRUID.CAT,PALADIN.RET" }) -- a melee ring
+        for i, it in ipairs(GROUP_ITEMS) do
+            local key = tostring(12 + i)
+            S = apply(S, { "ADD", key, "item:" .. it[1] })
+            S = apply(S, { "ITEM", key, "pending", "normal", 0, "", it[2] })
+        end
+    end
 
     -- Officer log: the new kinds, so History has one of each.
     local by = full("Lyssa")
@@ -418,6 +440,24 @@ end
 -- host asking again (after their /reload) gets a fresh join: its answer
 -- brings us their raid again.
 local lastAsked = -60 -- GetTime() of the last Join box
+local askAfterFight = false -- an invite came in combat: ask once it ends
+local function ask(sender)
+    NS.Show()
+    NS.Confirm(
+        NS.Short(sender)
+            .. " started a group demo: a made-up raid to learn the addon together. Your real raid data stays safe. Join? (/rlc demo leaves)",
+        function()
+            Demo.Join(sender)
+        end
+    )
+end
+NS.On("PLAYER_REGEN_ENABLED", function()
+    if askAfterFight and Demo.invite and not Demo.group and NS.roster[Demo.invite] then
+        ask(Demo.invite)
+    end
+    askAfterFight = false
+end)
+
 function Demo.Heard(op, sender)
     local what = op[2]
     if what == "on" and not Demo.group and NS.IsLeadOrAssist(sender) then
@@ -425,14 +465,12 @@ function Demo.Heard(op, sender)
             NS.Print("%s started a group demo. Your raid is running, so you were not asked.", NS.ColorName(sender))
         elseif GetTime() - lastAsked >= 10 then -- a leader spamming it can't keep the box up
             lastAsked, Demo.invite = GetTime(), sender
-            NS.Show()
-            NS.Confirm(
-                NS.Short(sender)
-                    .. " started a group demo: a made-up raid to learn the addon together. Your real raid data stays safe. Join? (/rlc demo leaves)",
-                function()
-                    Demo.Join(sender)
-                end
-            )
+            if InCombatLockdown() then
+                askAfterFight = true -- no box popping up mid-pull
+                NS.Print("%s started a group demo. You will be asked to join after this fight.", NS.ColorName(sender))
+            else
+                ask(sender)
+            end
         end
     elseif what == "on" and Demo.group == sender and sender ~= NS.Me() then
         NS.Net.Queue({ "DEMO", "join" })

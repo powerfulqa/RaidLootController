@@ -640,7 +640,10 @@ function Rules.WhyNot(S, item, name, classID)
     end
     if item.mode ~= "open" and item.specs then
         local spec = S.specs[name]
-        if not spec then
+        if not classInSpecs(item.specs, classID, true) then
+            -- Before the spec: picking one would not help.
+            return "It isn't for your class. You can roll if nobody it suits wants it."
+        elseif not spec then
             return "Pick your loot spec on the Raid tab first."
         elseif not item.specs[spec] then
             return "It isn't for your loot spec. You can roll if nobody it suits wants it."
