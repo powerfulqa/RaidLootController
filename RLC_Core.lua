@@ -219,7 +219,12 @@ function NS.BugReport()
         known, stale = known + 1, stale + (r.stale and 1 or 0)
     end
     add("Roster: %d known, %d not readable right now", known, stale)
-    add("Demo: %s, debug: %s", tostring(NS.Demo and NS.Demo.active or false), tostring(NS.debug or false))
+    local demo = NS.Demo or {}
+    add(
+        "Demo: %s, debug: %s",
+        demo.group and ("group, host " .. demo.group) or tostring(demo.active or false),
+        tostring(NS.debug or false)
+    )
     add(
         "Settings: min quality %s, announce %s, tooltip lines %s, DaylightUI %s, look %s, opacity %s",
         tostring(NS.DB.minQuality),
@@ -1622,6 +1627,17 @@ NS.Commands = {
         end,
         fn = function()
             NS.Demo.Toggle()
+        end,
+    },
+    {
+        section = "Everyone",
+        cmd = "groupdemo",
+        text = "Run the made-up raid for your whole group, to learn it together (group leader)",
+        when = function()
+            return IsInGroup() and (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player"))
+        end,
+        fn = function()
+            NS.Demo.StartGroup()
         end,
     },
     {

@@ -49,6 +49,7 @@ With DaylightUI installed, the window takes its look (`/rlc daylight` turns that
 |---|---|
 | `/rlc` | Open the window |
 | `/rlc demo` | Look around a made-up raid (nothing is sent or saved) |
+| `/rlc groupdemo` | Group leader: run the made-up raid for your whole group, to learn it together |
 | `/rlc reserve <item>` | Reserve an item before the raid starts |
 | `/rlc versions` | See who in your group and guild has the addon |
 | `/rlc timer <15-60>` | Officers: seconds to say I want this, then to roll |

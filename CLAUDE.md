@@ -15,14 +15,14 @@ the end as open until someone ticks it off in a real group.
 | `RLC_Kit.lua` | Serv's shared kit, byte-identical to WoWClearance's `WoWClearance_Kit.lua`: palette, chat printer, `CanRead`, Help `Highlight`, glow, resize grip, copy window, minimap button and tooltip. Edit it here only, then `tools/sync-kit.sh` copies it across (`--check` compares). Loads first. |
 | `RLC_Rules.lua` | The loot rules and session model. Pure Lua, no WoW API. `Apply` (primitive ops), `Intent` (requests -> ops, host only), `Snapshot`, wire codec, roll-line parser. |
 | `RLC_Core.lua` | Saved data, names, roster, `NS.ApplyOps` / `NS.HandleRequest` / `NS.Act`, events, slash commands. Also who has the addon (`NS.versions`, the `CV` ping: `NS.AskVersions`, `NS.OnVersion`), the shared wins index (`NS.Wins`, from `Rules.Wins`), the per-character wishlist (`NS.Wish`) and `NS.IsOnline`. |
-| `RLC_Net.lua` | Addon-message queue (prefix `RLC1`), throttle, chat lockdown wait, trust checks on receive. |
+| `RLC_Net.lua` | Addon-message queue (prefix `RLC1`; `RLCD` in a group demo), throttle, chat lockdown wait, trust checks on receive. |
 | `RLC_Loot.lua` | Roll lines from `CHAT_MSG_SYSTEM`, loot window, master loot, trade delivery, tooltip class line, the "RaidLoot:" tooltip lines and the green marks on owed items in bags. |
 | `AGENTS.md` | Licence notes for AI coding tools, shipped in the release zip so a tool reading an installed copy sees them. Must stay in step with `LICENSE`. |
 | `Bindings.xml` | The open/close key binding (labels and `RaidLootController_Toggle` in `RLC_Core.lua`). Shipped in the release zip. |
 | `RLC_Catalog.lua` | Loot catalogue by instance and boss. Pure data functions on top (`Record`, `CountKill`, `Digest`, `InstanceOps`, `ApplyOp`), event glue and guild/group sync (prefix `RLCC`) below. |
 | `RLC_Specs.lua` | Which specs an item suits (armor, weapon and stat-group rules; pure `SuitedSpecs`, tested) and the player's own spec from talents (`C_Traits`, tab with the most points) or picked by hand. Own rules, not stat weights: weights cannot tell a hunter from a rogue. |
 | `RLC_Help.lua` | The Help tab: Q&A entries in collapsible sections with search (the WoWClearance help pattern). A page like the others (`NS.UI.page`, `UI.refresh.help`). Update it with any player-facing change. |
-| `RLC_Demo.lua` | `/rlc demo`: swaps `NS.DB` for an in-memory fake raid, history and catalogue; `RLC_Net` sends nothing while it is on. `tests/test_demo.lua` builds it. |
+| `RLC_Demo.lua` | `/rlc demo`: swaps `NS.DB` for an in-memory fake raid, history and catalogue; `RLC_Net` sends nothing while it is on. `/rlc groupdemo` (leader or assistant): the same raid for the group. `Demo.group` names its host; joiners swap in the fake history and catalogue and get the raid as a snapshot, all on prefix `RLCD`. No master loot or trade fill in any demo. `tests/test_demo.lua` builds it; `tests/test_load.lua` runs a group demo from both sides. |
 | `RLC_Daylight.lua` | DaylightUI look, through its public API only (`DaylightUI/API.md` in the game's AddOns folder; `API.major == 1`). Loads last and returns at once without DaylightUI. Skins the window, flyout and copy window (`Kit.Window`, `Kit.Auto` after each `NS.Refresh`), leaves `UI.nextBox` its own border, and adds `/rlc daylight` to `NS.Commands` (`RaidLootControllerDB.daylightLook`, on unless false). |
 | `RLC_UI.lua` | The window (resizable, size saved in `RaidLootControllerDB.window`), the shared widgets (`NS.UI`: `Text`, `Button`, `List`, `InputBox`, `ItemTooltip`, `page`, `itemKey`), the redraw dispatch (`UI.refresh[tab](S)`, for every tab including Loot, Raid and Help), the Loot page, the next-step glow that ties Loot and Raid together (`UI.STEP_BUTTON`; the Raid page adds its buttons), the copy window (`NS.ShowCopy`), the spec menus and the minimap button. |
 | `RLC_UI_Raid.lua`, `RLC_UI_History.lua`, `RLC_UI_Stats.lua`, `RLC_UI_Catalog.lua`, `RLC_UI_Versions.lua`, `RLC_UI_Commands.lua` | One page each, loaded after `RLC_UI.lua`. Each builds its page from `NS.UI` and sets `UI.refresh[page key]` to its redraw. A new tab is a new file like these (plus its line in the `.toc` and in `TABS`). Versions and Commands have no tab: `PARENT_TAB` in `RLC_UI.lua` lights Raid / Help for them, and buttons on those pages open them. The Commands page renders `NS.Commands` (in `RLC_Core.lua`, the single list behind `/rlc`, `/rlc help` and the Run buttons; `when(S)` filters by role). Add a slash command there, never as a new `if` in the handler. |
@@ -72,8 +72,11 @@ only from the session host (and `NEW` only from a leader or assistant).
   Also `for f in RLC_*.lua; do luac5.1 -p $f; done`: `tests/test_load.lua` loads every file the `.toc` lists
   with the game stubbed and draws every tab, but only the compiler sees the 200-locals-per-chunk limit (`RLC_UI.lua` holds
   137 after the Raid page moved to `RLC_UI_Raid.lua` on 2026-12-06; luac5.1 -p is the check).
-- Two addon-message prefixes: `RLC1` (live session) and `RLCC` (catalogue),
-  so a catalogue upload never takes the send budget live rolls need.
+- Three addon-message prefixes: `RLC1` (live session), `RLCC` (catalogue),
+  so a catalogue upload never takes the send budget live rolls need, and
+  `RLCD` (group demo), so a demo never reaches a real raid or a copy older
+  than it. The client gives each prefix its own allowance (10 at once, then
+  1 per second, read 2026-12-19 from warcraft.wiki.gg via Context7).
 
 ## Not measured yet (in-game checklist)
 
@@ -487,6 +490,22 @@ only from the session host (and `NEW` only from a leader or assistant).
     roll, Close roll, Undo win), only state-fitting buttons shown, glow lands
     on it. Solo loot no longer opens the window (`IsInGroup` on
     `LOOT_OPENED`, `NS.IsOfficer` false for an ended raid).
+
+43. Group demo (2026-12-19), unmeasured. Two or three accounts in a party:
+    - `RLCD` registers (`/dump C_ChatInfo.GetRegisteredAddonMessagePrefixes()`
+      lists three) and `DEMO on` from the leader opens the window with the
+      Join box on every copy; an assistant's works in a raid.
+    - After Yes the raid arrives within about 10 s (13 messages). It starts
+      with nothing up, so the joiner's spec goes in at once; I want this,
+      /roll (read from the party's system lines by the host), Call roll and
+      Close roll work for real members. Invites are skipped, and
+      `/rlc groupdemo` refused, while the real raid is live.
+    - `/rlc demo` from the host ends it on every copy; a joiner's
+      `/rlc demo`, leaving the party, or the host leaving ends it for them.
+      After the host's `/reload`, their `/rlc groupdemo` brings the joiners
+      back into the new raid without a Join box.
+    - A v0.12.0 copy in the party sees nothing, and no real raid's History
+      or Catalogue on any copy gains anything.
 
 ## Dev tooling
 

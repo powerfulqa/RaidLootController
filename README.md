@@ -78,6 +78,8 @@ No addon? You can still roll with `/roll`, and reserve by whispering the host `!
 
 Type `/rlc demo` to fill the window with a made-up raid and click around without one. `/rlc demo` again turns it off.
 
+To show it to a few people, group up and have the leader type `/rlc groupdemo`. Everyone in the group with the newest version is asked to join the same made-up raid, so you can say I want this, roll and win together. Real raids and saved data are left alone.
+
 ## FAQ
 
 ### Rolling and winning

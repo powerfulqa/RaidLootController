@@ -274,6 +274,9 @@ local function owe(winner, itemString)
     owed[winner] = owed[winner] or {}
     table.insert(owed[winner], itemString)
     Loot.OwedChanged()
+    if NS.Demo and NS.Demo.active then
+        return -- listed to show the step; a demo never trades
+    end
     NS.Print(
         "Trade %s to %s. It goes in the trade window when you trade them.",
         NS.LinkOf(itemString),
@@ -326,7 +329,9 @@ function Loot.Deliver(item)
     local winner = item.winner
     -- ponytail: master loot is unmeasured on Forever (checklist 3); without
     -- the API the item falls through to the owed list and a trade.
-    if Loot.lootOpen and GetMasterLootCandidate and GiveMasterLoot and select(2, masterLooterUnit()) then
+    -- A demo win is made up: it never gives a real item away.
+    local demo = NS.Demo and NS.Demo.active
+    if not demo and Loot.lootOpen and GetMasterLootCandidate and GiveMasterLoot and select(2, masterLooterUnit()) then
         -- Only the slot this drop was added from (two copies of one item on
         -- a boss: give the right one), and only for a win the rules decided.
         -- An item typed in by ID, or given by hand, is the master looter's
@@ -467,6 +472,10 @@ local tradeWho, given = nil, {}
 
 NS.On("TRADE_SHOW", function()
     wipe(given)
+    tradeWho = nil
+    if NS.Demo and NS.Demo.active then
+        return -- the demo's owed list is made up: never put real items in a trade
+    end
     -- The trade partner, by unit: their roster name is the one owed lists
     -- use, however the realm part reads for "npc".
     local who

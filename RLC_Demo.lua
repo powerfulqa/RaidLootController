@@ -16,10 +16,20 @@
 --     is on, and announcements stay out of raid chat, so nothing reaches
 --     the group or the guild.
 -- You are the host, so every officer button works on the fake raid.
+--
+-- /rlc groupdemo: the same raid for a few people at once, to learn the
+-- addon together. The group leader (or an assistant) hosts it; everyone in
+-- the group with this version is asked to join. Each joiner swaps in the
+-- same made-up history and catalogue, and gets tonight's raid from the
+-- host like a real one, so I want this, /roll and the officer buttons all
+-- run through the real request path. Its messages go on their own prefix
+-- (RLC_Net.lua), which real raids and older copies never read. Items are
+-- never handed over: no master loot, no trade fill (RLC_Loot.lua).
 local _, NS = ...
 local Rules = NS.Rules
 
-local Demo = { active = false }
+-- group: in a group demo, its host's full name (ours when we run it).
+local Demo = { active = false, group = nil }
 NS.Demo = Demo
 
 local REALM = "Demo"
@@ -58,8 +68,20 @@ local function classOf(spec)
     return spec:match("^(%u+)%.")
 end
 
+local leave
+
 -- Keeps the fake raiders in the roster (RefreshRoster calls this).
 function Demo.AddRoster(roster)
+    -- A group demo ends for us once its host is no longer in our group
+    -- (they left, or we did): nobody would answer our clicks. Next frame,
+    -- as leaving rebuilds the roster.
+    if Demo.group and not roster[Demo.group] then
+        C_Timer.After(0, function()
+            if Demo.group and not NS.roster[Demo.group] then
+                leave("The group demo ended: its host is no longer in your group. Your real raid data is back.")
+            end
+        end)
+    end
     for _, r in ipairs(RAIDERS) do
         local token = classOf(r[2])
         roster[full(r[1])] = {
@@ -87,9 +109,13 @@ local function wonItem(S, key, itemID, specs, mode, winner, how, rolls, t)
 end
 
 -- The live raid: a mix of every item state, one item being rolled for now.
-local function buildSession(now)
+-- In a group demo nothing is up yet: a first spec is held while an item is
+-- up (Specs.Report), and the host puts the first item up for everyone.
+local function buildSession(now, group)
     local me = NS.Me()
-    local S = apply(nil, { "NEW", me .. "-demo", me, "Barrow Deeps (demo)", now - 5400 })
+    -- A new id each time: a group demo started again after the host's
+    -- /reload must not read as a resend of the raid joiners already hold.
+    local S = apply(nil, { "NEW", me .. "-demo-" .. now, me, "Barrow Deeps (demo)", now - 5400 })
     for _, r in ipairs(RAIDERS) do
         S = apply(S, { "SPEC", full(r[1]), r[2] })
     end
@@ -121,10 +147,15 @@ local function buildSession(now)
     -- Up now: a rogue dagger. Shade already has an item, so only Vex can
     -- roll unless nobody else wants it.
     S = apply(S, { "ADD", "6", "item:21404" })
-    S = apply(S, { "ITEM", "6", "rolling", "normal", 0, "", "ROGUE.ASSA,ROGUE.COMBAT,ROGUE.SUB" })
-    S = apply(S, { "WANT", "6", full("Vex"), 1 })
-    S = apply(S, { "WANT", "6", full("Shade"), 1 })
-    S = apply(S, { "ROLL", "6", full("Vex"), 74 })
+    S = apply(
+        S,
+        { "ITEM", "6", group and "pending" or "rolling", "normal", 0, "", "ROGUE.ASSA,ROGUE.COMBAT,ROGUE.SUB" }
+    )
+    if not group then
+        S = apply(S, { "WANT", "6", full("Vex"), 1 })
+        S = apply(S, { "WANT", "6", full("Shade"), 1 })
+        S = apply(S, { "ROLL", "6", full("Vex"), 74 })
+    end
 
     -- Waiting their turn.
     S = apply(S, { "ADD", "7", "item:16677" }) -- reserved by two hunters
@@ -228,27 +259,16 @@ local function buildCatalog(now)
     return cat
 end
 
-function Demo.Toggle()
-    if not NS.DB then
-        return
-    end
-    if Demo.active then
-        Demo.active = false
-        NS.DB = RaidLootControllerDB
-        NS.RefreshRoster()
-        NS.historyGen = NS.historyGen + 1
-        NS.Loot.OwedChanged() -- also redraws
-        NS.Print("Demo mode off. Your real raid data is back.")
-        return
-    end
-    local real = NS.DB
-    local now = GetServerTime()
+-- The demo's saved data: made-up history and catalogue, no raid yet.
+-- Settings come from the real data and are not saved back.
+local function fakeDB(now)
+    local real = RaidLootControllerDB
     local db = {
         history = {},
         classes = {},
-        owed = { [full("Shade")] = { "item:16453" } },
+        owed = {},
         wish = {},
-        catalog = {},
+        catalog = buildCatalog(now),
         mySpec = CopyTable(real.mySpec or {}), -- your spec choice; a demo pick is not saved
         announce = false,
         minQuality = real.minQuality,
@@ -260,9 +280,6 @@ function Demo.Toggle()
         db.classes[full(r[1])] = classOf(r[2])
     end
     db.classes[full("Kaelen")] = "PRIEST" -- on the bench, not in the group
-    Demo.active = true
-    NS.DB = db
-    db.session = buildSession(now)
     local past = {
         pastRaid("Barrow Deeps", BARROW, 7, {
             { 16698, "Morv", "roll", { Morv = 61, Zev = 33 } },
@@ -283,16 +300,153 @@ function Demo.Toggle()
     for _, S in ipairs(past) do
         db.history[S.id] = S
     end
+    return db
+end
+
+-- Swap the demo data in, or the real data back. The window redraws.
+local function swap(db)
+    Demo.active = db ~= RaidLootControllerDB
+    NS.DB = db
+    NS.Net.DemoSwitched()
+    NS.RefreshRoster()
+    NS.historyGen = NS.historyGen + 1
+    NS.Loot.OwedChanged() -- also redraws
+end
+
+function leave(text)
+    Demo.group = nil
+    swap(RaidLootControllerDB)
+    NS.Print(text)
+end
+
+-- Demo mode on with the made-up raid, hosted by us.
+local function start(group)
+    local now = GetServerTime()
+    local db = fakeDB(now)
+    db.owed[full("Shade")] = { "item:16453" }
+    swap(db)
+    db.session = buildSession(now, group)
     db.history[db.session.id] = db.session
     -- Regulars roll first tonight, from the demo history (the host does this at Start raid).
     for _, name in ipairs(Rules.RegularsFrom(db.history, db.session.id, BARROW)) do
         db.session = apply(db.session, { "DRY", name })
     end
-    db.catalog = buildCatalog(now)
-    NS.RefreshRoster()
-    NS.historyGen = NS.historyGen + 1
-    NS.Loot.OwedChanged()
     NS.Show()
+end
+
+function Demo.Toggle()
+    if not NS.DB then
+        return
+    elseif Demo.active then
+        Demo.Stop()
+        return
+    end
+    start()
     NS.Print("Demo mode on: a made-up raid to look around. Nothing is sent or saved. /rlc demo again to leave.")
     NS.Print("Real Forever raids and bosses, but which boss drops which item is made up.")
+end
+
+-- Leave demo mode. The host of a group demo ends it for everyone in it.
+function Demo.Stop()
+    if Demo.group == NS.Me() then
+        NS.Net.Queue({ "DEMO", "off" }) -- queued while still on the demo lane
+    end
+    leave(
+        Demo.group and "Group demo over. Your real raid data is back." or "Demo mode off. Your real raid data is back."
+    )
+end
+
+-- A real raid is running here: joining or hosting a group demo would stop
+-- this client seeing (or, for its host, running) it.
+local function realRaidLive()
+    local S = RaidLootControllerDB.session
+    return S ~= nil and S.phase == "live"
+end
+
+-- /rlc groupdemo: start a group demo, or ask the group again (for a player
+-- who joined the group late, reloaded or said No).
+function Demo.StartGroup()
+    if not NS.DB then
+        return
+    elseif realRaidLive() then
+        NS.Notice("A raid is running. Start a group demo once it has ended.")
+        return
+    elseif not IsInGroup() then
+        NS.Notice("Join a group first. A group demo shows the made-up raid to everyone in your group.")
+        return
+    elseif not (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) then
+        NS.Notice("Only the group leader or an assistant can start a group demo.")
+        return
+    elseif Demo.group and Demo.group ~= NS.Me() then
+        NS.Notice("You are in " .. NS.Short(Demo.group) .. "'s group demo. /rlc demo leaves it.")
+        return
+    end
+    if Demo.group ~= NS.Me() then
+        start(true) -- a fresh raid, also in place of a solo demo
+        Demo.group, Demo.joined = NS.Me(), {}
+    end
+    NS.Net.Queue({ "DEMO", "on" })
+    NS.Print(
+        "Group demo on: everyone in your group with the newest version is asked to join. Nothing is saved. Options... > Versions shows who has it."
+    )
+    NS.Print(
+        "You run the loot: click the glowing buttons and leave I want this to the others. /rlc groupdemo asks again, /rlc demo ends it for everyone."
+    )
+end
+
+-- Join the group demo `host` runs: the same made-up history and catalogue,
+-- and tonight's raid from the host (it answers the join with the raid).
+function Demo.Join(host)
+    if Demo.invite ~= host then
+        NS.Print("That group demo has ended.")
+        return
+    elseif Demo.group or not NS.roster[host] or realRaidLive() then
+        return -- joined one meanwhile, they left the group, or a raid started
+    end
+    Demo.invite, Demo.group = nil, host
+    swap(fakeDB(GetServerTime()))
+    NS.Net.Queue({ "DEMO", "join" })
+    NS.Show()
+    NS.Print(
+        "You joined %s's group demo. The raid arrives in a few seconds. Nothing is saved. /rlc demo leaves it.",
+        NS.ColorName(host)
+    )
+end
+
+-- A group demo message from `sender`, a group member (RLC_Net.lua): "on"
+-- asks us to join, "join" tells the host who did, "off" ends it. Our own
+-- host asking again (after their /reload) gets a fresh join: its answer
+-- brings us their raid again.
+local lastAsked = -60 -- GetTime() of the last Join box
+function Demo.Heard(op, sender)
+    local what = op[2]
+    if what == "on" and not Demo.group and NS.IsLeadOrAssist(sender) then
+        if realRaidLive() then
+            NS.Print("%s started a group demo. Your raid is running, so you were not asked.", NS.ColorName(sender))
+        elseif GetTime() - lastAsked >= 10 then -- a leader spamming it can't keep the box up
+            lastAsked, Demo.invite = GetTime(), sender
+            NS.Show()
+            NS.Confirm(
+                NS.Short(sender)
+                    .. " started a group demo: a made-up raid to learn the addon together. Your real raid data stays safe. Join? (/rlc demo leaves)",
+                function()
+                    Demo.Join(sender)
+                end
+            )
+        end
+    elseif what == "on" and Demo.group == sender and sender ~= NS.Me() then
+        NS.Net.Queue({ "DEMO", "join" })
+    elseif what == "join" and Demo.group == NS.Me() then
+        if not Demo.joined[sender] then
+            Demo.joined[sender] = true
+            NS.Print("%s joined the group demo.", NS.ColorName(sender))
+        end
+        -- Urgent once per player per 5 min (Net.SendSnapshot): a join sent
+        -- again and again can't keep the raid resending.
+        NS.Net.SendSnapshot(true, sender)
+    elseif what == "off" and Demo.invite == sender then
+        Demo.invite = nil -- a Yes on the box still open now says it ended
+    elseif what == "off" and Demo.group == sender then
+        leave(NS.Short(sender) .. " ended the group demo. Your real raid data is back.")
+    end
 end

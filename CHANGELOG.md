@@ -4,6 +4,14 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### Unreleased
+
+**Learn it together: a group demo.**
+
+- `/rlc groupdemo`: the group leader runs the made-up raid for the whole group. Everyone with this version gets a Join box, then you all say I want this, roll and win in the same raid. Your real raids and saved data are left alone, and no item is traded or given.
+- `/rlc groupdemo` again asks anyone who missed it, and after the leader reloads it brings everyone back. `/rlc demo` leaves; from the leader it ends the demo for everyone. It can't start, and nobody is asked to join, while a raid is running.
+- Close roll now lights for a reserved item when none of its reservers roll. After the roll timer it opens the item to everyone it suits; before, the button stayed grey and the item was stuck.
+
 ### v0.12.0
 
 **Easier to set up and run a raid.**

@@ -80,7 +80,8 @@ local ENTRIES = {
         q = "1. Before the raid",
         a = "Set loot to Master Looter, with yourself or an officer who has the addon as master looter.\n\n"
             .. "After New raid, the Raid tab shows a checklist: Master Looter, who has the addon, and when to start. "
-            .. "Options... > Versions lists who has the addon.",
+            .. "Options... > Versions lists who has the addon.\n\n"
+            .. "First time? Group a few raiders and type /rlc groupdemo to walk through a made-up raid together.",
         tab = "versions",
     },
     {
@@ -172,6 +173,21 @@ local ENTRIES = {
         a = "With CurseForge, update it there. Otherwise run the same installer again. It replaces the old version and keeps your settings and "
             .. "loot history. If the game is open, type /reload afterwards.\n\n"
             .. "The addon tells you in chat when someone in your guild or group has a newer version.",
+    },
+    {
+        q = "What is demo mode?",
+        a = "Type /rlc demo to fill the window with a made-up raid, history and catalogue, to see how "
+            .. "everything looks. Nothing is sent or saved. Type /rlc demo again to leave it.",
+    },
+    {
+        q = "How do I show the addon to a few people at once?",
+        a = "Form a group with them, then the group leader types /rlc groupdemo. Everyone in the group with "
+            .. "the newest version gets a Join box. Yes puts them in the same made-up raid: they say I want this, "
+            .. "/roll and win items, while the leader runs the loot with the glowing buttons. Your real raids "
+            .. "and saved data are left alone, and no item is ever traded or given.\n\n"
+            .. "/rlc groupdemo again asks anyone who missed it, or brings everyone back after the leader "
+            .. "reloads. /rlc demo leaves; from the leader it ends the demo for everyone. End it before the "
+            .. "real raid. It can't start while a raid is running.",
     },
 
     { section = "rolling", title = "Rolling for loot" },
@@ -609,11 +625,6 @@ local ENTRIES = {
         q = "I didn't see the raid chat announcement.",
         a = "The game can block chat messages sent by addons, so the addon also shows "
             .. "its announcements in its own lines in your chat window.",
-    },
-    {
-        q = "What is demo mode?",
-        a = "Type /rlc demo to fill the window with a made-up raid, history and catalogue, to see how "
-            .. "everything looks. Nothing is sent or saved. Type /rlc demo again to leave it.",
     },
 }
 

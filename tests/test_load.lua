@@ -959,5 +959,240 @@ try("setup checklist and options", function()
     clickButton("Options...")
     check(onScreen("^Roll timer$"), "Options lists the roll timer")
 end)
+
+-- Group demo: the leader's made-up raid reaches the group on its own
+-- prefix (RLCD). Real raids, the catalogue and older copies never see it.
+local function fromAnn(prefix, op)
+    fire("CHAT_MSG_ADDON", prefix, Rules.EncodeOp(op), "RAID", "Ann Stub")
+end
+-- What we sent with `prefix` since the last reset, as "KIND second-field".
+local function sentWith(prefix)
+    local out = {}
+    for _, m in ipairs(sent) do
+        if m.prefix == prefix then
+            for _, op in ipairs(Rules.Decode(m.msg)) do
+                out[#out + 1] = op[1] .. (op[2] and op[2] ~= "" and " " .. op[2] or "")
+            end
+        end
+    end
+    return table.concat(out, ",")
+end
+-- The send ticker until every queue is empty: a raid takes many messages.
+local function drain()
+    for _ = 1, 400 do
+        runTimers()
+    end
+end
+local function printedHas(text)
+    for _, line in ipairs(printed) do
+        if line:find(text, 1, true) then
+            return true
+        end
+    end
+end
+reset()
+try("group demo, hosting", function()
+    local real, realS = NS.DB, NS.S()
+    G.UnitIsGroupLeader = function(unit)
+        return unit == "raid1" or unit == "player"
+    end
+    fire("GROUP_ROSTER_UPDATE")
+    runTimers()
+    -- Never over a running raid: its host would stop running it.
+    realS.phase = "live"
+    SlashCmdList.RAIDLOOTCONTROLLER("groupdemo")
+    check(not NS.Demo.active, "no group demo while a raid is running")
+    realS.phase = "reserve"
+    sent = {}
+    SlashCmdList.RAIDLOOTCONTROLLER("groupdemo")
+    runTimers()
+    check(NS.Demo.active and NS.Demo.group == NS.Me() and NS.DB ~= real, "the leader's group demo is on")
+    check(NS.IsHost() and NS.S() ~= realS, "and they host its made-up raid")
+    check(NS.S().active == nil, "with nothing up yet, so joiners' specs go in")
+    check(sentWith("RLCD") == "DEMO on" and sentWith("RLC1") == "", "the group is asked on the demo prefix only")
+    reset()
+    fromAnn("RLCD", { "DEMO", "join" })
+    check(printedHas("joined the group demo"), "the host hears who joined")
+    drain()
+    check(sentWith("RLCD"):find("NEW " .. NS.S().id .. ",", 1, true) == 1, "and sends them the raid at once")
+    -- A join sent again and again gets no quick resend, and one line.
+    sent, printed = {}, {}
+    now = now + 10
+    fromAnn("RLCD", { "DEMO", "join" })
+    drain()
+    check(sentWith("RLCD") == "" and not printedHas("joined"), "a repeated join is not answered at once")
+    reset()
+    drain()
+    check(sentWith("RLCD"):find("NEW", 1, true) == 1, "only at the normal pace")
+    sent = {}
+    fromAnn("RLCD", { "?SPEC", "ROGUE.ASSA" })
+    drain()
+    check(sentWith("RLCD") == "SPEC Ann Stub-Realm", "a request runs and is answered on the demo prefix")
+    check(NS.S().specs["Ann Stub-Realm"] == "ROGUE.ASSA", "the joiner's spec is on record")
+    reset()
+    fromAnn("RLC1", { "?SPEC", "ROGUE.ASSA" })
+    fromAnn("RLCC", { "CD", 409, "Molten Core", 663, "Lucifron", "item:16802", "E663:9", 100 })
+    drain()
+    check(#sent == 0, "real raid and catalogue messages are ignored")
+    check(real.catalog[409].b[663].i[16802] == nil, "the real catalogue is untouched")
+    reset()
+    SlashCmdList.RAIDLOOTCONTROLLER("demo")
+    drain()
+    check(not NS.Demo.active and NS.Demo.group == nil and NS.DB == real, "/rlc demo ends it")
+    check(NS.S() == realS, "the real raid is back")
+    check(sentWith("RLCD") == "DEMO off", "and the group is told it is over")
+    -- Started again (after a /reload), it is a new raid, not a resend.
+    local serverTime, ids = GetServerTime, {}
+    for i = 1, 2 do
+        GetServerTime = function()
+            return serverTime() + i * 60
+        end
+        SlashCmdList.RAIDLOOTCONTROLLER("groupdemo")
+        ids[i] = NS.S().id
+        SlashCmdList.RAIDLOOTCONTROLLER("demo")
+    end
+    GetServerTime = serverTime
+    drain()
+    check(ids[1] ~= ids[2], "each group demo raid has its own id")
+end)
+
+reset()
+try("group demo, joining", function()
+    local real, realS = NS.DB, NS.S()
+    fromAnn("RLCD", { "DEMO", "on" })
+    clickButton("Yes")
+    check(not NS.Demo.active, "an invite from a player who does not lead is ignored")
+    G.UnitIsGroupLeader = function(unit)
+        return unit == "raid2"
+    end
+    fire("GROUP_ROSTER_UPDATE")
+    runTimers()
+    -- Not while a raid is running, and not once the host has ended it.
+    realS.phase = "live"
+    fromAnn("RLCD", { "DEMO", "on" })
+    clickButton("Yes")
+    check(not NS.Demo.active and printedHas("not asked"), "no Join box while a raid is running")
+    realS.phase = "reserve"
+    reset()
+    fromAnn("RLCD", { "DEMO", "on" })
+    fromAnn("RLCD", { "DEMO", "off" })
+    clickButton("Yes")
+    check(not NS.Demo.active and printedHas("has ended"), "a Yes after the host ended it joins nothing")
+    reset()
+    fromAnn("RLCD", { "DEMO", "on" })
+    check(not NS.Demo.active, "the leader's invite asks first")
+    clickButton("Yes")
+    drain()
+    check(NS.Demo.active and NS.Demo.group == "Ann Stub-Realm" and NS.DB ~= real, "Yes joins it")
+    check(NS.S() == nil and next(NS.DB.history) ~= nil, "with the demo history, and no raid until the host sends it")
+    check(sentWith("RLCD") == "DEMO join" and sentWith("RLC1") == "", "the host is told, on the demo prefix only")
+    reset()
+    local t = GetServerTime() - 600
+    local id = "Ann Stub-Realm-" .. t
+    fromAnn("RLCD", { "NEW", id, "Ann Stub-Realm", "Barrow Deeps (demo)", t })
+    fromAnn("RLCD", { "PHASE", "live", t })
+    fromAnn("RLCD", { "ADD", "1", "item:16800" })
+    check(NS.S() and NS.S().id == id and NS.S().items["1"], "the host's raid arrives")
+    -- A real raid started meanwhile goes to neither copy.
+    fromAnn("RLC1", { "NEW", "Ann Stub-Realm-" .. (t + 1), "Ann Stub-Realm", "Real", t + 1 })
+    check(NS.S().id == id and real.session == realS, "a real raid's ops are ignored in the demo")
+    -- Only the demo's host starts its raid, even on the demo prefix.
+    group[3] = { "Bob", "Stub" }
+    fire("GROUP_ROSTER_UPDATE")
+    runTimers()
+    local bobID = "Bob Stub-Realm-" .. t
+    fire("CHAT_MSG_ADDON", "RLCD", Rules.EncodeOp({ "NEW", bobID, "Bob Stub-Realm", "Mine", t }), "RAID", "Bob Stub")
+    check(NS.S().id == id, "another group member can't replace the demo raid")
+    group[3] = nil
+    fire("GROUP_ROSTER_UPDATE")
+    runTimers()
+    drain()
+    NS.Act("WANT", "1")
+    drain()
+    local out = sentWith("RLCD")
+    check(out:find("?SPEC", 1, true) and out:find("?WANT 1", 1, true), "our spec and clicks go to the demo host")
+    check(sentWith("RLC1") == "", "and never to a real raid")
+    reset()
+    fromAnn("RLCD", { "DEMO", "on" })
+    drain()
+    check(sentWith("RLCD") == "DEMO join", "our host asking again (after a reload) gets a fresh join")
+    reset()
+    fromAnn("RLCD", { "DEMO", "off" })
+    check(not NS.Demo.active and NS.DB == real and NS.S() == realS, "the host ending it brings our data back")
+    check(printedHas("ended the group demo"), "and says so")
+    -- The host leaving the group ends it too.
+    reset()
+    fromAnn("RLCD", { "DEMO", "on" })
+    clickButton("Yes")
+    check(NS.Demo.group == "Ann Stub-Realm", "joined again")
+    group[2] = nil
+    fire("GROUP_ROSTER_UPDATE")
+    runTimers()
+    check(not NS.Demo.active and NS.DB == real, "the host leaving the group ends it")
+    group[2] = { "Ann", "Stub" }
+    fire("GROUP_ROSTER_UPDATE")
+    runTimers()
+end)
+
+-- A roll limited to reservers who never roll: after the wait the host may
+-- close it (it widens), so Close roll lights instead of staying grey.
+reset()
+try("a reserved roll nobody rolled in can close", function()
+    NS.Demo.Toggle()
+    NS.ApplyOps({ { "CANCEL", "6" }, { "ITEM", "7", "rolling", "reserve", 0, "Fenna-Demo,Tavik-Demo" } })
+    NS.ShowPage("loot")
+    runTimers()
+    local serverTime = GetServerTime
+    GetServerTime = function()
+        return serverTime() + 120
+    end
+    NS.Refresh()
+    runTimers()
+    local lit = false
+    for _, f in ipairs(frames) do
+        lit = lit or (type(f.text) == "string" and f.text:find("Next: click Close roll.", 1, true) ~= nil)
+    end
+    GetServerTime = serverTime
+    NS.Demo.Toggle()
+    runTimers()
+    check(lit, "Next says Close roll once the wait is over")
+end)
+
+-- A demo win is made up: trading the winner never hands over a real item.
+reset()
+try("a demo never trades real items", function()
+    local saved = { G.C_Container, G.UnitIsUnit, G.ClickTradeButton }
+    G.C_Container = {
+        GetContainerNumSlots = function(bag)
+            return bag == 0 and 1 or 0
+        end,
+        GetContainerItemLink = function()
+            return "|cff0070dd|Hitem:16800::::::::60|h[Item]|h|r"
+        end,
+        PickupContainerItem = function() end,
+    }
+    G.UnitIsUnit = function(a, b)
+        return a == b or (a == "raid2" and b == "npc")
+    end
+    local placed = 0
+    G.ClickTradeButton = function()
+        placed = placed + 1
+    end
+    G.TradeFrame.shown = true
+    local function tradeAnn()
+        NS.DB.owed["Ann Stub-Realm"] = { "item:16800" }
+        fire("TRADE_SHOW")
+        runTimers()
+        NS.DB.owed["Ann Stub-Realm"] = nil
+    end
+    tradeAnn()
+    check(placed == 1, "a real win owed to Ann goes in the trade window")
+    NS.Demo.Toggle()
+    tradeAnn()
+    NS.Demo.Toggle()
+    check(placed == 1, "a demo win owed to Ann does not")
+    G.C_Container, G.UnitIsUnit, G.ClickTradeButton = saved[1], saved[2], saved[3]
+    G.TradeFrame.shown = false
+end)
 print(string.format("test_load: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

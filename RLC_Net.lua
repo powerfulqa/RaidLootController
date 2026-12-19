@@ -22,6 +22,9 @@ NS.Net = Net
 -- live rolls need (the client throttles per prefix).
 local PREFIX = "RLC1" -- live session; trailing 1 = protocol version
 local CAT_PREFIX = "RLCC" -- loot catalogue sharing
+-- A group demo (/rlc groupdemo, RLC_Demo.lua) on a prefix of its own: real
+-- raids never read its ops, and copies older than it never hear it.
+local DEMO_PREFIX = "RLCD"
 local LIMIT = 250 -- bytes per message; the client hard limit is 255
 local BURST, REGEN = 6, 1 -- messages in a burst, messages per second after
 
@@ -29,6 +32,7 @@ local BURST, REGEN = 6, 1 -- messages in a burst, messages per second after
 -- for a prefix, and the symptom is silence, not an error.
 C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
 C_ChatInfo.RegisterAddonMessagePrefix(CAT_PREFIX)
+C_ChatInfo.RegisterAddonMessagePrefix(DEMO_PREFIX)
 
 local function groupChannel()
     if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
@@ -44,14 +48,15 @@ local function guildChannel()
     return IsInGuild() and "GUILD" or nil
 end
 
-local tokens = { [PREFIX] = BURST, [CAT_PREFIX] = BURST }
+local tokens = { [PREFIX] = BURST, [CAT_PREFIX] = BURST, [DEMO_PREFIX] = BURST }
 -- Served in this order every tick, so live traffic always goes first.
 local lanes = {
     { prefix = PREFIX, channel = groupChannel, queue = {} },
+    { prefix = DEMO_PREFIX, channel = groupChannel, queue = {} },
     { prefix = CAT_PREFIX, channel = groupChannel, queue = {} },
     { prefix = CAT_PREFIX, channel = guildChannel, queue = {} },
 }
-local LIVE, CAT_GROUP, CAT_GUILD = lanes[1], lanes[2], lanes[3]
+local LIVE, DEMO, CAT_GROUP, CAT_GUILD = lanes[1], lanes[2], lanes[3], lanes[4]
 -- Each lane's queue is read from `head`: sent ops stay in place (no shift,
 -- and no holes that would break #queue) until the queue empties.
 for _, lane in ipairs(lanes) do
@@ -62,15 +67,26 @@ local function pending(lane)
 end
 
 -- Demo mode sends nothing: its session, history and catalogue are fake.
+-- A group demo's raid goes to the group, on its own lane.
 local function demo()
     return NS.Demo ~= nil and NS.Demo.active == true
 end
+local function groupDemo()
+    return demo() and NS.Demo.group ~= nil
+end
+-- The lane our session's ops travel on: none in a solo demo.
+local function sessionLane()
+    if not demo() then
+        return LIVE
+    end
+    return groupDemo() and DEMO or nil
+end
 
 function Net.Queue(op)
-    if demo() then
-        return
+    local lane = sessionLane()
+    if lane then
+        lane.queue[#lane.queue + 1] = Rules.EncodeOp(op)
     end
-    LIVE.queue[#LIVE.queue + 1] = Rules.EncodeOp(op)
 end
 
 -- dest: "GROUP" or "GUILD".
@@ -160,6 +176,13 @@ function Net.SendSnapshot(urgent, who)
     end
 end
 
+-- Demo mode went on or off: a snapshot asked for, or one being skipped,
+-- belongs to the session we just left.
+local skipSnap
+function Net.DemoSwitched()
+    skipSnap, snapshotWanted, snapshotUrgent = nil, false, false
+end
+
 -- Catalogue ops still waiting to go to "GROUP" or "GUILD": an answer is
 -- skipped while the last one is still on its way.
 function Net.CatalogBacklog(dest)
@@ -169,8 +192,9 @@ end
 -- For the bug report: ops waiting per lane, and the send budget left.
 function Net.Status()
     return string.format(
-        "queued live %d, catalogue group %d, guild %d; budget live %.1f, catalogue %.1f; channel %s",
+        "queued live %d, demo %d, catalogue group %d, guild %d; budget live %.1f, catalogue %.1f; channel %s",
         pending(LIVE),
+        pending(DEMO),
         pending(CAT_GROUP),
         pending(CAT_GUILD),
         tokens[PREFIX],
@@ -186,12 +210,15 @@ C_Timer.NewTicker(0.25, function()
     -- One snapshot for the whole group, at least 30 s after the last one
     -- FINISHED sending: it covers everyone who asked, and players taking
     -- turns asking cannot keep the live lane busy with snapshots.
-    local idle = pending(LIVE) <= 0
+    local own = sessionLane()
+    local idle = not own or pending(own) <= 0
     if snapshotSending and idle then
         snapshotSending, lastSnapshot = false, GetTime()
     end
-    local gap = snapshotUrgent and 30 or 120
-    if snapshotWanted and not snapshotSending and idle and GetTime() - lastSnapshot >= gap then
+    -- A group demo is a few players joining one after another, each
+    -- waiting on an empty window: a first join gets the raid within seconds.
+    local gap = snapshotUrgent and (groupDemo() and 5 or 30) or 120
+    if snapshotWanted and not snapshotSending and own and idle and GetTime() - lastSnapshot >= gap then
         snapshotWanted, snapshotUrgent, snapshotSending = false, false, true
         local S = NS.S()
         if S then
@@ -210,10 +237,8 @@ C_Timer.NewTicker(0.25, function()
             end
             ops[1][6] = n
             enc[1] = Rules.EncodeOp(ops[1])
-            if not demo() then
-                for _, s in ipairs(enc) do
-                    LIVE.queue[#LIVE.queue + 1] = s
-                end
+            for _, s in ipairs(enc) do
+                own.queue[#own.queue + 1] = s
             end
         end
     end
@@ -275,9 +300,15 @@ function Net.Dropped()
     return #out > 0 and table.concat(out, ", ") or "none"
 end
 -- A snapshot of the session we already hold that we did not ask for (sent
--- for someone else): { host, left = ops still to skip, untilT }.
-local skipSnap
+-- for someone else): { host, left = ops still to skip, untilT } (skipSnap,
+-- declared above Net.DemoSwitched).
 local function acceptNew(S, op, sender)
+    if groupDemo() then
+        -- Only from the host of the group demo we are in. Not counted
+        -- against them: a demo started three times must not lock out the
+        -- leader's real raid (Rules.NEW_BURST).
+        return sender == NS.Demo.group and op[3] == sender
+    end
     newCtx.now, newCtx.me, newCtx.inRaid = GetServerTime(), NS.Me(), IsInRaid()
     return Rules.AcceptNew(S, op, sender, newCtx)
 end
@@ -292,7 +323,11 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
     if not NS.CanRead(prefix, msg, channel, sender) then
         return
     end
-    if (prefix ~= PREFIX and prefix ~= CAT_PREFIX) or demo() then
+    -- Our session's own prefix (none in a solo demo). Group demo invites
+    -- reach everyone; the catalogue waits until any demo is over.
+    local lane = sessionLane()
+    local session = lane ~= nil and prefix == lane.prefix
+    if not session and prefix ~= DEMO_PREFIX and (prefix ~= CAT_PREFIX or demo()) then
         return
     end
     NS.FlushRoster()
@@ -325,9 +360,24 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
         drop(GROUP_CHANNELS[channel] and "not in group" or "not a group channel")
         return
     end
+    local ops = Rules.Decode(msg)
+    if prefix == DEMO_PREFIX then
+        local rest = {}
+        for _, op in ipairs(ops) do
+            if op[1] == "DEMO" then
+                NS.Demo.Heard(op, sender)
+            else
+                rest[#rest + 1] = op
+            end
+        end
+        if not groupDemo() then
+            return -- not in a group demo (or that message ended it)
+        end
+        ops = rest
+    end
     local S = NS.S()
     local stateOps, wantSync = {}, false
-    for _, op in ipairs(Rules.Decode(msg)) do
+    for _, op in ipairs(ops) do
         local kind = op[1] or ""
         local snapN = kind == "NEW" and Rules.Int(op[6], 1, 100000)
         if skipSnap and (skipSnap.left <= 0 or GetTime() > skipSnap.untilT) then

@@ -162,6 +162,7 @@ The **Catalogue** tab is a loot browser built from real drops. Search it, shift-
 | `/rlc bench <First Surname>` | Officers: put a player who is not in the group on the bench |
 | `/rlc timer <15-60>` | Officers: seconds to say I want this, and then to roll |
 | `/rlc demo` | Fill the window with a made-up raid to look around (nothing is sent or saved) |
+| `/rlc groupdemo` | Group leader: the same made-up raid for everyone in your group, to learn it together |
 | `/rlc report` | Make a bug report to copy and paste |
 | `/rlc debug` | Debug output in chat on or off |
 

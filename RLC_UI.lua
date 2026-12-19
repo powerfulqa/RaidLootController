@@ -177,12 +177,10 @@ local function closeState(S, item)
     end
     local _, open = upFor(S, item)
     local wait = math.max(0, Rules.RollWait(S) + 1 - open)
-    -- Nobody rolled: only a regulars-first roll closes (it opens to everyone).
-    local dryOnly = item.mode == "normal" and item.restrict ~= nil and next(item.restrict) ~= nil
-    for name in pairs(item.restrict or {}) do
-        dryOnly = dryOnly and S.dry ~= nil and S.dry[name] == true
-    end
-    local ok = (rolled or dryOnly) and (all or wait == 0)
+    -- Nobody rolled: a roll limited to some players (regulars, reservers,
+    -- a tie) widens after the wait, as the host's CLOSE does.
+    local limited = item.restrict ~= nil and next(item.restrict) ~= nil
+    local ok = (rolled or limited) and (all or wait == 0)
     return ok, all and 0 or wait
 end
 
