@@ -203,6 +203,13 @@ end
 -- session at all (`urgent`: joined late, or reloaded with nothing saved).
 -- The asker sets that flag, so it counts once per 5 min per asker.
 local snapshotWanted, snapshotUrgent, snapshotSending, lastSnapshot = false, false, false, -600
+-- The host's fingerprint of the raid (Rules.Digest), every BEAT_EVERY
+-- seconds while its queue is idle: a copy that missed an op without
+-- noticing (no later op failed) finds out and asks for the raid again.
+-- At most BEAT_SYNCS such asks per raid: a difference the fingerprint
+-- shows for some reason a resync can't fix must not resend the raid to
+-- everyone every minute ("behind the host" in /rlc report counts them).
+local BEAT_EVERY, BEAT_SYNCS, lastBeat, beatSyncs = 60, 3, 0, {}
 local lastUrgent = {} -- asker -> GetTime() of their last urgent ask
 function Net.SendSnapshot(urgent, who)
     snapshotWanted = true
@@ -284,6 +291,13 @@ C_Timer.NewTicker(0.25, function()
             for _, s in ipairs(enc) do
                 own.queue[#own.queue + 1] = s
             end
+        end
+    end
+    local S = NS.S()
+    if own and idle and not snapshotSending and S and S.phase ~= "ended" and NS.IsHost() then
+        if GetTime() - lastBeat >= BEAT_EVERY then
+            lastBeat = GetTime()
+            own.queue[#own.queue + 1] = Rules.EncodeOp({ "BEAT", Rules.Digest(S) })
         end
     end
     for _, lane in ipairs(lanes) do
@@ -437,14 +451,17 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
         ops = rest
     end
     local S = NS.S()
-    local stateOps, wantSync = {}, false
+    local stateOps, wantSync, beat = {}, false, nil
     for _, op in ipairs(ops) do
         local kind = op[1] or ""
         local snapN = kind == "NEW" and Rules.Int(op[6], 1, 100000)
         if skipSnap and (skipSnap.left <= 0 or GetTime() > skipSnap.untilT) then
             skipSnap = nil
         end
-        if skipSnap and sender == skipSnap.host and kind:sub(1, 1) ~= "?" then
+        if kind == "BEAT" then
+            -- Compared once this message's ops are in; never part of a snapshot.
+            beat = S and sender == S.host and S.phase ~= "ended" and op[2] or beat
+        elseif skipSnap and sender == skipSnap.host and kind:sub(1, 1) ~= "?" then
             skipSnap.left = skipSnap.left - 1 -- part of a snapshot we already hold
             skipSnap.untilT = GetTime() + 30 -- a snapshot can take minutes to arrive
         elseif
@@ -531,6 +548,13 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
     local bad = #stateOps > 0 and NS.ApplyOps(stateOps, false) or 0
     if bad > 0 then
         drop("op refused", bad)
+    end
+    S = NS.S()
+    if beat and not skipSnap and S and S.host == sender and Rules.Digest(S) ~= beat then
+        drop("behind the host")
+        if (beatSyncs[S.id] or 0) < BEAT_SYNCS and NS.RequestSync() then
+            beatSyncs[S.id] = (beatSyncs[S.id] or 0) + 1
+        end
     end
     if bad > 0 or wantSync then
         NS.RequestSync()

@@ -152,6 +152,10 @@ local function inSync(label)
     check(ok, label .. ": client copy matches host (differs at " .. tostring(where) .. ")")
     ok, where = same(host, rebuild(host), "S")
     check(ok, label .. ": snapshot replay matches host (differs at " .. tostring(where) .. ")")
+    check(
+        R.Digest(host) == R.Digest(client) and R.Digest(host) == R.Digest(rebuild(host)),
+        label .. ": the host's fingerprint matches the client's and a replay's"
+    )
 end
 
 -- Members of `set` in roster order.

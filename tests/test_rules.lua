@@ -2959,5 +2959,36 @@ do -- WL13: a session saved before wishlists does not crash
     check(R.Apply(S, { "RES", A, "5" }) and R.Wished(S, A, 5), "WL13: a RES makes the table")
 end
 
+do -- DG1: the host's fingerprint (BEAT) tells a copy that missed an op
+    fresh()
+    act(A, { "RES", "500,501" })
+    act(B, { "SPEC", "PALADIN.HOLY" })
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "START", "1" })
+    act(A, { "WANT", "1", 1 })
+    check(R.Digest(host) == R.Digest(client), "DG1: same session, same fingerprint")
+    local function missed(op)
+        local before = R.Digest(client)
+        assert(R.Apply(host, op))
+        local differs = R.Digest(host) ~= before
+        assert(R.Apply(client, op)) -- caught up again
+        return differs
+    end
+    check(missed({ "WANT", "1", B, 1 }), "DG1: a missed want shows")
+    act(HOST, { "CALL", "1" })
+    check(missed({ "ROLL", "1", A, 40 }), "DG1: a missed roll shows")
+    check(missed({ "SPEC", C, "MAGE.FIRE" }), "DG1: a missed spec shows")
+    check(missed({ "ADD", "2", "item:2" }), "DG1: a missed item shows")
+    act(HOST, { "CLOSE", "1" })
+    check(R.Digest(host) == R.Digest(client), "DG1: still the same after a win")
+    local wl = R.Apply(nil, { "NEW", "x-1", HOST, "x", 1 })
+    local before = R.Digest(wl)
+    R.Apply(wl, { "RES", A, "5" })
+    check(R.Digest(wl) ~= before, "DG1: a wishlist shows")
+    R.Apply(wl, { "RES", A, "" })
+    check(R.Digest(wl) == before, "DG1: an emptied wishlist is no wishlist")
+end
+
 print(string.format("test_rules: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

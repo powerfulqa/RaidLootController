@@ -2938,3 +2938,46 @@ function Rules.Snapshot(S)
     end
     return ops
 end
+
+-- A short fingerprint of what the wire carries of a session: phase, items
+-- (state, winner, wants, rolls), specs and wishlists. The host sends it now
+-- and then (BEAT); a copy whose own fingerprint differs missed something
+-- and asks for the raid again. Same session, same string, on every copy.
+function Rules.Digest(S)
+    local h = 7
+    local function add(s)
+        s = tostring(s)
+        for i = 1, #s do
+            h = (h * 31 + s:byte(i)) % 2147483629
+        end
+        h = (h * 31 + 59) % 2147483629 -- ";" between parts
+    end
+    add(S.phase)
+    add(S.active or "")
+    add(S.seq or 0)
+    for _, key in ipairs(S.order) do
+        local item = S.items[key]
+        local wants, rolls, sum = 0, 0, 0
+        for _ in pairs(item.wants) do
+            wants = wants + 1
+        end
+        for _, n in pairs(item.rolls) do
+            rolls, sum = rolls + 1, sum + n
+        end
+        add(key .. item.state .. (item.winner or "") .. wants .. "." .. rolls .. "." .. sum)
+    end
+    local names = {}
+    for name in pairs(S.specs) do
+        names[#names + 1] = name
+    end
+    for name in pairs(S.wishes or {}) do
+        if not S.specs[name] then
+            names[#names + 1] = name
+        end
+    end
+    table.sort(names)
+    for _, name in ipairs(names) do
+        add(name .. "=" .. (S.specs[name] or "") .. "=" .. table.concat(Rules.WishList(S, name), ","))
+    end
+    return tostring(h)
+end

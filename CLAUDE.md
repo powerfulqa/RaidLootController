@@ -569,6 +569,11 @@ only from the session host (and `NEW` only from a leader or assistant).
       `DEMO again` every 30 s for 5 minutes while a member has not joined;
       a copy that saw the first invite ignores it. "Events refused:" lists
       event names `RegisterEvent` threw on (`NS.On`).
+    - The host sends `BEAT <Rules.Digest>` alone on its lane every 60 s
+      while idle; a copy whose own digest differs asks `?SYNC` (at most 3
+      per raid; "behind the host" in Dropped counts every mismatch). On a
+      clean night that count stays 0: if it climbs, the digest and the
+      clients' state disagree for some reason a resync does not fix.
     - A raid and a group demo sync between a copy installed before
       2026-11-20 and a fresh one. Raids run on `RLC2`; a v0.12 copy hears
       nothing from them (Versions still lists it, on `RLCC`).

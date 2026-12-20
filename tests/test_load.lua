@@ -28,6 +28,7 @@ setmetatable(mock, mt)
 
 local now = 1000
 local sendResult = 0 -- what SendAddonMessage answers
+local beats = {} -- the host's BEAT messages, kept out of `sent`
 local timers, tickers, sent, tooltipCalls = {}, {}, {}, {}
 -- The group and place the stubs report; the tests change these.
 local group = {} -- raid units in order: { first, surname }
@@ -389,7 +390,12 @@ local G = {
             return true
         end,
         SendAddonMessage = function(prefix, msg, channel)
-            sent[#sent + 1] = { prefix = prefix, msg = msg, channel = channel }
+            local m = { prefix = prefix, msg = msg, channel = channel }
+            if msg:find("^BEAT") and not msg:find("^", 1, true) then
+                beats[#beats + 1] = m -- alone in its message: sent while idle
+            else
+                sent[#sent + 1] = m
+            end
             return sendResult
         end,
         SendChatMessage = function() end,
@@ -1152,6 +1158,11 @@ try("group demo, hosting", function()
     now = now + 30
     drain()
     check(sentWith("RLCD") == "", "and asks no more once everyone joined")
+    beats = {}
+    now = now + 61
+    drain()
+    check(#beats == 1 and beats[1].prefix == "RLCD", "the host sends its fingerprint once a minute")
+    check(Rules.Decode(beats[1].msg)[1][2] == Rules.Digest(NS.S()), "of the raid as it is")
     -- A join sent again and again gets no quick resend, and one line.
     sent, printed = {}, {}
     now = now + 10
@@ -1238,6 +1249,19 @@ try("group demo, joining", function()
     fromAnn("RLCD", { "PHASE", "live", t })
     fromAnn("RLCD", { "ADD", "1", "item:16800" })
     check(NS.S() and NS.S().id == id and NS.S().items["1"], "the host's raid arrives")
+    sent = {}
+    now = now + 31
+    fromAnn("RLCD", { "BEAT", Rules.Digest(NS.S()) })
+    drain()
+    check(not sentWith("RLCD"):find("?SYNC", 1, true), "a matching fingerprint asks nothing")
+    fromAnn("RLCD", { "BEAT", "1" })
+    drain()
+    check(sentWith("RLCD"):find("?SYNC", 1, true), "one that differs asks for the raid again")
+    check(NS.S().id == id, "and keeps the raid meanwhile")
+    beats = {}
+    now = now + 61
+    drain()
+    check(#beats == 0, "a raider's copy sends no fingerprint")
     -- A real raid started meanwhile goes to neither copy.
     fromAnn("RLC2", { "NEW", "Ann Stub-" .. (t + 1), "Ann Stub", "Real", t + 1 })
     check(NS.S().id == id and real.session == realS, "a real raid's ops are ignored in the demo")
@@ -1257,6 +1281,13 @@ try("group demo, joining", function()
     local out = sentWith("RLCD")
     check(out:find("?SPEC", 1, true) and out:find("?WANT 1", 1, true), "our spec and clicks go to the demo host")
     check(sentWith("RLC2") == "", "and never to a real raid")
+    for _ = 1, 3 do
+        sent = {}
+        now = now + 31
+        fromAnn("RLCD", { "BEAT", "1" })
+        drain()
+    end
+    check(not sentWith("RLCD"):find("?SYNC", 1, true), "but only three times per raid")
     reset()
     fromAnn("RLCD", { "DEMO", "on" })
     drain()

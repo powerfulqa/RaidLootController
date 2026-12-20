@@ -12,6 +12,7 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - Copies older than this one no longer hear a raid run by this one, and the other way round. Options... > Versions shows who needs the update, and Whisper link sends it.
 - `/rlc demo` no longer stops with an error when the game can't read your name yet; it says so instead.
 - Sending is steadier: when the game says to slow down, the addon waits longer each time and sends the same message again; a message that fails three times is dropped instead of holding up every later one; nothing is sent in the first seconds after a loading screen. `/rlc report` names the last send the game refused.
+- The raid host's copy checks in once a minute. A raider's copy that missed an update (a loading screen, a dropped message) notices and fetches the raid again, up to three times a raid.
 - A group demo asks again every 30 seconds for 5 minutes while someone in the group has not joined, so an invite lost to a loading screen still reaches them. Someone who said No is not asked again.
 
 **Learn it together: a group demo.**
