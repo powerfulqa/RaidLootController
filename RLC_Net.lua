@@ -189,6 +189,9 @@ local function serve(lane)
         gaveUp[p], lane.failRun, lane.failCode = (gaveUp[p] or 0) + 1, 0, nil
     else
         lane.failRun, lane.failCode = 0, nil
+        if PERMANENT[result] then -- dropped at once: still worth a line in /rlc report
+            failCode[p], gaveUp[p] = result, (gaveUp[p] or 0) + 1
+        end
     end
     tokens[p] = tokens[p] - 1
     lane.head = nextHead -- drop the ops that went out, and oversize ones skipped
@@ -503,6 +506,7 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
                 -- A refusal of our own request belongs in our window; a note
                 -- is for the whole raid and stays in chat.
                 if kind == "ERR" then
+                    NS.lastErrAt = GetTime() -- NS.SyncWishes: a refused list waits
                     NS.Notice(text)
                 else
                     NS.Print(text)
@@ -561,6 +565,9 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
         if (beatSyncs[S.id] or 0) < BEAT_SYNCS and NS.RequestSync() then
             beatSyncs[S.id] = (beatSyncs[S.id] or 0) + 1
         end
+    end
+    if beat and S and S.host == sender then
+        NS.SyncWishes(nil, true) -- a wishlist request the host never got goes again
     end
     if bad > 0 or wantSync then
         NS.RequestSync()

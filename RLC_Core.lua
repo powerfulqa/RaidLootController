@@ -534,9 +534,12 @@ local myName
 function NS.Me()
     -- Not cached while the name is unreadable or still has no realm part
     -- ("Name-" on a client without surnames, before login knows the realm).
+    -- Nor a name without a surname on a client that has surnames: read too
+    -- early, it would spell us differently from every other copy.
     if not myName then
         local me = unitIdentity("player")
-        myName = me and Rules.ValidName(me) and me or nil
+        local surnames = RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled()
+        myName = me and Rules.ValidName(me) and (not surnames or me:find(" ", 1, true)) and me or nil
         return myName or me
     end
     return myName
@@ -889,17 +892,35 @@ local function wishBase(S)
     return Rules.WishList(S, NS.Me())
 end
 
+-- Items taken off by hand since login: never starred again from the host's list.
+local unstarred = {}
+
 -- The list this raid should have for us (sorted item IDs). `add`: one more
 -- item, starred already.
 function NS.RaidWishes(S, add)
+    -- An item the host holds for us with no star here (a list made by
+    -- whisper, a reserve from an older version, a reinstall) gets one, so
+    -- a sync never drops it without the player asking.
+    local wish = NS.Wish()
+    for _, id in ipairs(Rules.WishList(S, NS.Me())) do
+        if not wish[id] and not unstarred[id] then
+            wish[id] = true
+            NS.wishGen = NS.wishGen + 1
+        end
+    end
     local cur = { unpack(wishBase(S)) }
     cur[#cur + 1] = add
     return NS.Catalog.RaidWishes(NS.DB.catalog, NS.Wish(), NS.RaidInstance(S), cur, Rules.MAX_WISH, suitsMe)
 end
 
-function NS.SyncWishes(add)
+-- onBeat: the host's check-in (RLC_Net.lua BEAT). A request it never
+-- answered (dropped as too many, or lost) goes again; one it refused
+-- (an ERR since) waits for a change.
+function NS.SyncWishes(add, onBeat)
     local S, me = NS.S(), NS.Me()
     if not me or not NS.WishesOpen(S) then
+        return
+    elseif onBeat and wishSent and wishSent.id == S.id and (NS.lastErrAt or -1) >= wishSent.at then
         return
     end
     local want = NS.RaidWishes(S, add)
@@ -938,7 +959,7 @@ local function star(id)
     elseif suitsMe(id) == false then
         return nil, "That item doesn't suit your loot spec."
     end
-    wish[id] = true
+    wish[id], unstarred[id] = true, nil
     NS.wishGen = NS.wishGen + 1
     return true
 end
@@ -956,7 +977,7 @@ end
 -- item left on the host's list that is not starred.
 function NS.Unstar(ids)
     for _, id in ipairs(ids) do
-        NS.Wish()[id] = nil
+        NS.Wish()[id], unstarred[id] = nil, true
     end
     NS.wishGen = NS.wishGen + 1
     NS.SyncWishes()
@@ -1538,6 +1559,8 @@ function NS.DropRealms(DB)
         local host, r2, t = v:match("^([^%s%-]+ [^%s%-]+)%-([^%s%-]*)%-(%d+)$")
         return host and realms[r2] and (host .. "-" .. t) or v
     end
+    -- Typed text is never a player: a raid title "Night Run-Aszune" stays.
+    local TEXT = { title = true, inst = true }
     local seen = {}
     local function walk(t)
         if seen[t] then
@@ -1548,7 +1571,7 @@ function NS.DropRealms(DB)
         for k, v in pairs(t) do
             if type(v) == "table" then
                 walk(v)
-            elseif fix(v) ~= v then
+            elseif not TEXT[k] and fix(v) ~= v then
                 t[k] = fix(v) -- an existing key: allowed while iterating
             end
             if fix(k) ~= k then
@@ -1558,8 +1581,10 @@ function NS.DropRealms(DB)
         for _, k in ipairs(moves) do
             local nk = fix(k)
             if t[nk] == nil then
-                t[nk] = t[k] -- a name saved both ways keeps the newer entry
-            end
+                t[nk] = t[k]
+            elseif type(t[nk]) == "number" and type(t[k]) == "number" then
+                t[nk] = math.max(t[nk], t[k]) -- attendance seen both ways: the longer
+            end -- else a name saved both ways keeps the newer entry
             t[k] = nil
         end
     end

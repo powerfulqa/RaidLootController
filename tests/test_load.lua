@@ -578,8 +578,8 @@ do
             ["Ann Stub-Realm-100"] = {
                 id = "Ann Stub-Realm-100",
                 host = "Ann Stub-Realm",
-                title = "Blackwing Lair-Thursday",
-                att = { ["Kim Lee-Other"] = 60 },
+                title = "Night Run-Realm", -- typed text that looks like a name
+                att = { ["Kim Lee-Other"] = 60, ["Kim Lee"] = 30 },
                 items = { ["1"] = { winner = "Kim Lee-Other", s = "item:16800" } },
                 log = { { by = "Ann Stub-Realm", name = "Kim Lee-Other" } },
             },
@@ -591,10 +591,16 @@ do
     check(db.classes["Ann Stub"] == "MAGE" and db.classes["Kim Lee"] == "PRIEST", "N2: class keys lose the realm")
     check(db.wish["Ann Stub"][1] and not db.wish["Ann Stub-Realm"], "N2: a name saved both ways keeps the newer")
     check(rec and rec.id == "Ann Stub-100" and rec.host == "Ann Stub", "N2: a raid's id and host")
-    check(rec.att["Kim Lee"] == 60 and rec.items["1"].winner == "Kim Lee", "N2: another realm seen in attendance")
+    check(
+        rec.att["Kim Lee"] == 60 and rec.items["1"].winner == "Kim Lee",
+        "N2: attendance saved both ways keeps the longer"
+    )
     check(rec.log[1].by == "Ann Stub" and rec.log[1].name == "Kim Lee", "N2: the officer log")
     check(db.catalog[1].b[1].i[1].by[2] == "Kim Lee", "N2: the Catalogue's seen-by")
-    check(rec.title == "Blackwing Lair-Thursday" and rec.items["1"].s == "item:16800", "N2: other text is kept")
+    check(
+        rec.title == "Night Run-Realm" and rec.items["1"].s == "item:16800",
+        "N2: a raid title and other text are kept"
+    )
 end
 
 local TABS = { "raid", "loot", "history", "stats", "catalog", "versions", "commands", "help" }
@@ -1461,6 +1467,30 @@ try("wishlist, raiding", function()
     NS.SyncWishes()
     drain()
     check(not sentWith("RLC2"):find("?RES", 1, true), "W8: and not again while the answer is on its way")
+    -- The host never answered (the request was dropped): its check-in
+    -- sends it again; once it refused (ERR), it waits for a change.
+    now = now + 11
+    sent = {}
+    fromAnn("RLC2", { "BEAT", Rules.Digest(NS.S()) })
+    drain()
+    check(sentWith("RLC2"):find("?RES", 1, true), "W8: the host's check-in sends an unanswered list again")
+    fromAnn("RLC2", { "ERR", NS.Me(), "That item doesn't suit your class or loot spec." })
+    now = now + 11
+    sent = {}
+    fromAnn("RLC2", { "BEAT", Rules.Digest(NS.S()) })
+    drain()
+    check(not sentWith("RLC2"):find("?RES", 1, true), "W8: a refused list waits for a change")
+    -- An item the host holds for us with no star here (a whispered list,
+    -- an old reserve, a reinstall) is kept and starred, not dropped.
+    now = now + 11
+    sent = {}
+    NS.ApplyOps({ { "RES", NS.Me(), "17002,17010" } })
+    drain()
+    check(NS.Wish()[17010] and not sentWith("RLC2"):find("?RES", 1, true), "W8: the host's item gets a star")
+    NS.Unstar({ 17010 })
+    drain()
+    check(sentWith("RLC2"):find("?RES 17002", 1, true), "W8: taken off by hand, it goes")
+    sent = {}
     NS.ApplyOps({ { "PHASE", "live", t } })
     now = now + 60
     NS.Star(17003)
