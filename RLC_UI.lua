@@ -172,7 +172,7 @@ local function closeState(S, item)
             or (
                 c ~= nil
                 and Rules.Eligible(S, item, name, c)
-                and (item.mode ~= "reserve" or S.reserves[name] == item.itemID)
+                and (item.mode ~= "reserve" or Rules.Wished(S, name, item.itemID))
             )
     end
     local _, open = upFor(S, item)
@@ -1319,7 +1319,7 @@ local function refreshLoot(S)
     people:Sort(names, {
         NS.Short,
         function(name)
-            return (item.wants[name] and 2 or 0) + (S.reserves[name] == item.itemID and 1 or 0)
+            return (item.wants[name] and 2 or 0) + (Rules.Wished(S, name, item.itemID) and 1 or 0)
         end,
         function(name)
             return item.rolls[name] or -1
@@ -1334,8 +1334,8 @@ local function refreshLoot(S)
             local lvl = wornLevel(item.worn and item.worn[name])
             tags[#tags + 1] = "wants it" .. (lvl and ("|cff999999 (wears ilvl " .. lvl .. ")|r") or "")
         end
-        if S.reserves[name] == item.itemID then
-            tags[#tags + 1] = "|cff66ccffreserved|r"
+        if Rules.Wished(S, name, item.itemID) then
+            tags[#tags + 1] = "|cff66ccffwishlist|r"
         end
         if S.dry and S.dry[name] then
             tags[#tags + 1] = "|cff66ff66regular|r"
@@ -1719,7 +1719,7 @@ local function myStep(S)
             }
         end
         -- Reserving is optional: a soft glow, and not on the minimap.
-        if S.phase == "reserve" and next(S.items) == nil and not S.reserves[me] and picked then
+        if S.phase == "reserve" and next(S.items) == nil and #Rules.WishList(S, me) == 0 and picked then
             return {
                 id = "reserve",
                 tab = "raid",

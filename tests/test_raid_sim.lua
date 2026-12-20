@@ -166,7 +166,7 @@ local function ordered(set, present)
 end
 
 -- ---- one raid night ----------------------------------------------------------
--- o = { id, present, drops, reserves, roll, wantPct, owned, history, strict }
+-- o = { id, present, drops, wishes, roll, wantPct, owned, history, strict }
 -- Raiders want what suits them and they do not own yet. With o.history the
 -- host passes Rules.RegularsFrom at the start: regulars roll first. Returns
 -- items won and who wanted something, by name.
@@ -175,8 +175,8 @@ local function runNight(o, label)
     for _, n in ipairs(o.present) do
         o.owned[n] = o.owned[n] or {}
         act(n, { "SPEC", SPEC[n] })
-        if o.reserves[n] then
-            act(n, { "RES", o.reserves[n] })
+        if o.wishes[n] then
+            act(n, { "RES", table.concat(o.wishes[n], ",") })
         end
     end
     ctx.dry = o.history and function()
@@ -234,7 +234,8 @@ end
 -- ---- A. golden path ----------------------------------------------------------
 do
     local o = { id = 1, present = NAMES, roll = rng(20261009), wantPct = 100, owned = {}, strict = true }
-    o.reserves = { ["Ice-Realm"] = 302, ["Blink-Realm"] = 302, ["Brick-Realm"] = 501, ["Bark-Realm"] = 105 }
+    o.wishes =
+        { ["Ice-Realm"] = { 302 }, ["Blink-Realm"] = { 302, 303 }, ["Brick-Realm"] = { 501 }, ["Bark-Realm"] = { 105 } }
     o.drops = { 101, 102, 103, 201, 202, 301, 302, 303, 401, 402, 501, 502, 503 }
     runNight(o, "golden")
     for _, key in ipairs(host.order) do
@@ -401,22 +402,22 @@ do -- UNDO and re-award; a tie; a player leaves mid-roll
     inSync("chaos undo/tie/leave")
 end
 
-do -- reserves: an absent reserver, an off-spec reserver
+do -- wishlists: an absent wisher, an off-spec wisher
     newRaid(106)
-    act("Totem-Realm", { "RES", 105 })
-    act("Ice-Realm", { "RES", 101 }) -- a mage reserves a tank item
+    act("Totem-Realm", { "RES", "105,102" })
+    act("Ice-Realm", { "RES", "101" }) -- a mage wishes for a tank item
     act(HOST, { "PHASE", "live" })
     CLASS["Totem-Realm"] = nil -- did not come tonight
     local k1, absent = up(105)
     act("Mend-Realm", { "WANT", k1, 1 })
     act(HOST, { "CALL", k1 })
-    should(absent.winner ~= "Totem-Realm", "Absent player's reserve wins on CALL [L710,723-730]")
+    should(absent.winner ~= "Totem-Realm", "Absent player's wish wins on CALL [L710,723-730]")
     CLASS["Totem-Realm"] = 7
     local k2, tank = up(101)
     act("Brick-Realm", { "WANT", k2, 1 })
     act(HOST, { "CALL", k2 })
-    should(tank.winner ~= "Ice-Realm", "Documented: reserve ignores Best for [L292-293]")
-    inSync("chaos reserves")
+    should(tank.winner ~= "Ice-Realm", "Documented: a wish ignores Best for [L292-293]")
+    inSync("chaos wishlists")
 end
 
 do -- the host's client reloads mid-raid; forged ops
@@ -447,7 +448,7 @@ end
 
 -- ---- C. eight weeks, one roster ------------------------------------------------
 -- 85% attendance, each boss item drops with 40% chance, raiders want an item
--- that suits them with 70% chance, everyone present reserves one item.
+-- that suits them with 70% chance, everyone present wishes for 1 to 5 items.
 local WEEKS = 8
 local function season(useRegulars)
     local world, luck = rng(4242), rng(777) -- world (attendance, drops) is the same in both variants
@@ -457,7 +458,7 @@ local function season(useRegulars)
         total[n], drought[n], longest[n] = 0, 0, 0
     end
     for week = 1, WEEKS do
-        local o = { id = week, present = {}, drops = {}, reserves = {}, roll = luck, wantPct = 70, owned = owned }
+        local o = { id = week, present = {}, drops = {}, wishes = {}, roll = luck, wantPct = 70, owned = owned }
         o.history = history
         for _, n in ipairs(NAMES) do
             if n == HOST or world(100) <= 85 then
@@ -478,7 +479,12 @@ local function season(useRegulars)
                     need[#need + 1] = id
                 end
             end
-            o.reserves[n] = need[1] and need[luck(#need)]
+            local list = {}
+            for _ = 1, math.min(#need, luck(R.MAX_WISH)) do
+                local i = luck(#need)
+                list[#list + 1] = table.remove(need, i)
+            end
+            o.wishes[n] = list[1] and list
         end
         local got, wanted = runNight(o, (useRegulars and "regulars" or "base") .. " week " .. week)
         if history then -- what the host's client saw (RLC_Core keeps it)

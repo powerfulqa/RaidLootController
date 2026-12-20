@@ -192,7 +192,7 @@ players.frame:SetPoint("BOTTOMLEFT", rpg, "BOTTOMLEFT", 4, 62)
 players.frame:SetPoint("BOTTOMRIGHT", rpg, "BOTTOMRIGHT", -26, 62)
 players.onEnter = function(row, name)
     local S = NS.S()
-    local id = S and S.reserves[name]
+    local id = S and Rules.WishList(S, name)[1]
     if id then
         ItemTooltip(row, "item:" .. id)
         GameTooltip:AddLine(" ")
@@ -444,7 +444,7 @@ local function refreshRaid(S)
 
     mySpecLabel:SetPoint("TOPLEFT", 0, y)
 
-    local mine = S and S.reserves[me]
+    local mine = S and Rules.WishList(S, me)[1]
     resLabel:SetText(
         (reserving and "2. " or "")
             .. (S and S.phase == "ended" and "Your reserve last raid: " or "Your reserve: ")
@@ -469,7 +469,7 @@ local function refreshRaid(S)
         for name in pairs(NS.roster) do
             all[name] = true
         end
-        for _, set in ipairs(S and { S.reserves, S.locks, S.bench or {}, S.dry or {} } or {}) do
+        for _, set in ipairs(S and { S.wishes, S.locks, S.bench or {}, S.dry or {} } or {}) do
             for name in pairs(set) do
                 all[name] = true
             end
@@ -509,7 +509,7 @@ local function refreshRaid(S)
         -- Reserving: who in the group has not reserved yet.
         local none = {}
         for name in pairs(NS.roster) do
-            if not S.reserves[name] then
+            if not S.wishes[name] then
                 none[name] = true
             end
         end
@@ -532,7 +532,7 @@ local function refreshRaid(S)
     end
     local won = {}
     if S then
-        for name in pairs(S.reserves) do
+        for name in pairs(S.wishes) do
             add(name)
         end
         for name in pairs(S.locks) do
@@ -555,7 +555,7 @@ local function refreshRaid(S)
             return spec and specName(spec) or ""
         end,
         function(name)
-            local res = S and S.reserves[name]
+            local res = S and Rules.WishList(S, name)[1]
             return res and itemKey("item:" .. res) or ""
         end,
         function(name)
@@ -570,7 +570,7 @@ local function refreshRaid(S)
         r.data = name
         -- Bench or gone: said in Status, where it has room (not after the name).
         r.cols[1]:SetText(nameOf(name))
-        local res = S and S.reserves[name]
+        local res = S and Rules.WishList(S, name)[1]
         local spec = S and S.specs[name]
         r.cols[2]:SetText(spec and specName(spec) or "|cff999999-|r")
         r.cols[3]:SetText(res and NS.LinkOf("item:" .. res) or "")

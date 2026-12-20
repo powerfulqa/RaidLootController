@@ -77,7 +77,7 @@ check(
     "catalogue: two raids with boss kills"
 )
 check(next(real.history) == nil and next(real.catalog) == nil, "real saved data untouched")
-check(S.locks["Shade-Demo"] and not S.reserves["Gorrum-Demo"], "winners locked, a won reserve is used up")
+check(S.locks["Shade-Demo"] and not S.wishes["Gorrum-Demo"], "winners locked, a won reserve is used up")
 
 -- Every new view has something to show.
 local u = S.items["12"].undone

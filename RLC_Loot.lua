@@ -730,15 +730,15 @@ local function annotate(tooltip)
     end
     local lines = {}
     local S = NS.S()
-    if S and next(S.reserves) then
-        local set, n = Rules.Reservers(S, id)
+    if S and S.wishes and next(S.wishes) then
+        local set, n = Rules.Wishers(S, id)
         if n > 0 then
             local names = {}
             for name in pairs(set) do
                 names[#names + 1] = NS.Short(name)
             end
             table.sort(names)
-            lines[#lines + 1] = "Reserved by " .. table.concat(names, ", ")
+            lines[#lines + 1] = "Wishlisted by " .. table.concat(names, ", ")
         end
     end
     local owed = owedMap()[id]

@@ -416,7 +416,7 @@ function UI.card(S)
             local roll = item.rolls[n]
             r.name:SetText(NS.ColorName(n))
             r.tag:SetText(
-                S.reserves[n] == item.itemID and "|cff66ccffreserved|r" or (item.wants[n] and "wants it" or "")
+                NS.Rules.Wished(S, n, item.itemID) and "|cff66ccffwishlist|r" or (item.wants[n] and "wants it" or "")
             )
             r.num:SetText(roll and tostring(roll) or "")
             r.bar:SetShown(roll ~= nil)

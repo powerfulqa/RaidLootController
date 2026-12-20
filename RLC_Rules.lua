@@ -15,16 +15,17 @@
 --
 -- The rules this addon exists for:
 --   * Everyone gets one item before anyone gets two. Winning an item LOCKS
---     the winner for the rest of the raid. A reserve win counts too.
+--     the winner for the rest of the raid. A wishlist win counts too.
 --   * A locked player can roll again only when the item is opened to all,
 --     which happens when no unlocked eligible player wants it, or when an
 --     officer opens it by hand. Officers can also unlock a player.
 --   * A win on an item opened to all (a free roll, usually off-spec) does
---     not lock the winner and does not touch their reserve.
---   * A soft reserve made before the raid starts wins the item outright. If
---     several players reserved it, only they roll (unlocked ones first). A
---     regular who wins another item first keeps the reserve: it pays out when
---     it drops, as a second item. Anyone else uses it up with that win.
+--     not lock the winner and does not touch their wishlist.
+--   * A wishlist (up to MAX_WISH items per player) is made before the raid
+--     starts. The players here who wished for an item come first on it: one
+--     of them wins it outright, several roll. Those without a win this raid
+--     step ahead of those with one, unless every wisher has already won.
+--     Winning an item takes it off the winner's wishlist.
 --   * Regulars (present for most of the last 8 raids) roll first on an item
 --     they want.
 --   * An officer can restrict an item to some classes.
@@ -92,7 +93,7 @@ local ITEM_KINDS = {
 -- Never dropped while any other entry can go: the evidence of who gave,
 -- took back, closed, wiped, removed or unlocked what.
 local KEEP_LOGS = { award = true, undo = true, close = true, void = true, mlgive = true, cancel = true, unlock = true }
--- Players per name set (reserves, specs, wants, rolls...): a raid has 40,
+-- Players per name set (wishlists, specs, wants, rolls...): a raid has 40,
 -- so a host cannot grow every client's saved data without end.
 Rules.MAX_NAMES = 200
 -- Defaults; officers can set a longer wait for a raid (S.wait, the "timer" log entry).
@@ -102,6 +103,7 @@ Rules.MAX_BENCH = 40 -- players on the bench at once (names can be typed in)
 Rules.WAIT_LO, Rules.WAIT_HI = 15, 60 -- never under 15: see FAIRNESS_AUDIT O4
 Rules.MAX_ITEMS = 500 -- per raid session; far above any real raid
 Rules.MAX_ID = 2147483647 -- item ids and session keys: rejects "1e999" (inf) and NaN
+Rules.MAX_WISH = 5 -- wishlist items per player per raid
 
 local function count(set)
     local n = 0
@@ -578,7 +580,7 @@ function Rules.NewSession(id, host, title, t)
         officers = {},
         locks = {}, -- name -> true: has won an item this raid
         specs = {}, -- name -> spec key, locked once the raid starts
-        reserves = {}, -- name -> itemID
+        wishes = {}, -- name -> { [itemID] = true }, up to Rules.MAX_WISH
         items = {}, -- key -> item
         order = {}, -- keys in the order they were added
         active = nil, -- key of the item being rolled for
@@ -635,10 +637,10 @@ function Rules.WhyNot(S, item, name, classID)
     end
     if item.restrict and not item.restrict[name] then
         if item.mode == "reserve" then
-            if item.itemID and S.reserves[name] == item.itemID then
-                return "Reservers without an item roll first, regulars before others."
+            if item.itemID and Rules.Wished(S, name, item.itemID) then
+                return "Wishlisters without an item roll first, regulars before others."
             end
-            return "It was reserved. Only the players who reserved it roll."
+            return "It was on wishlists. Only the players who wished for it roll."
         end
         local dry = next(item.restrict) ~= nil
         for n in pairs(item.restrict) do
@@ -670,16 +672,90 @@ function Rules.WhyNot(S, item, name, classID)
     return "You can't roll for this item right now."
 end
 
--- Set of players who reserved itemID, and how many.
-function Rules.Reservers(S, itemID)
+-- Wishlists: S.wishes[name] = { [itemID] = true }. Reads tolerate a session
+-- saved before wishlists (no S.wishes).
+function Rules.Wished(S, name, itemID)
+    local w = S.wishes and S.wishes[name]
+    return w ~= nil and w[itemID] == true
+end
+
+-- Set of players who wished for itemID, and how many.
+function Rules.Wishers(S, itemID)
     local set, n = {}, 0
-    for name, id in pairs(S.reserves) do
-        if id == itemID then
+    for name, w in pairs(S.wishes or {}) do
+        if w[itemID] then
             set[name] = true
             n = n + 1
         end
     end
     return set, n
+end
+
+local function hasWish(S, name)
+    return S.wishes ~= nil and S.wishes[name] ~= nil and next(S.wishes[name]) ~= nil
+end
+
+-- One player's wishlist as a sorted array of item IDs.
+function Rules.WishList(S, name)
+    local t = {}
+    for id in pairs(S.wishes and S.wishes[name] or {}) do
+        t[#t + 1] = id
+    end
+    table.sort(t)
+    return t
+end
+
+-- A wishlist set from a list of IDs on the wire ("" = none), or nil and a
+-- reason. All or nothing: one bad entry refuses the whole list.
+local function parseWish(csv)
+    csv = csv == nil and "" or tostring(csv)
+    local set, n = {}, 0
+    if csv ~= "" and csv ~= "0" then
+        for part in (csv .. ","):gmatch("([^,]*),") do
+            local id = part:match("^%d+$") and Rules.Int(part, 1, Rules.MAX_ID)
+            if not id then
+                return nil, "Not an item."
+            elseif set[id] then
+                return nil, "An item can be on your wishlist only once."
+            end
+            set[id], n = true, n + 1
+            if n > Rules.MAX_WISH then
+                return nil, ("A wishlist holds up to %d items."):format(Rules.MAX_WISH)
+            end
+        end
+    end
+    return set, n
+end
+
+local function wishCSV(set)
+    local t = {}
+    for id in pairs(set or {}) do
+        t[#t + 1] = id
+    end
+    table.sort(t)
+    return table.concat(t, ",")
+end
+
+-- The players who come first on item: those here who wished for it and
+-- suit it. Without a win this raid, they. Else, when two or more wishers
+-- all won already, those. A lone wisher with a win has no priority.
+-- Returns the set and its size (0 = the normal flow).
+local function wishGroup(S, item, classOf)
+    local all, unlocked, na, nu = {}, {}, 0, 0
+    for name in pairs((Rules.Wishers(S, item.itemID))) do
+        if classOf(name) and Rules.Suits(S, item, name, classOf(name)) then
+            all[name], na = true, na + 1
+            if not S.locks[name] then
+                unlocked[name], nu = true, nu + 1
+            end
+        end
+    end
+    if nu > 0 then
+        return unlocked, nu
+    elseif na >= 2 then
+        return all, na
+    end
+    return {}, 0
 end
 
 -- Highest roll. Returns winner, nil, roll - or nil, tiedSet, roll on a tie -
@@ -712,14 +788,15 @@ end
 --   PHASE   phase time              reserve | live | ended
 --   OFF     name 0|1                officer flag
 --   LOCK    name 0|1                lockout flag
---   RES     name itemID             0 clears the reserve
+--   RES     name ids                the whole wishlist: item IDs, comma list
+--                                   ("" clears it)
 --   ADD     key itemString          new pending item
 --   ITEM    key state mode mask csv csv = restricted names ("" = none)
 --   WANT    key name 0|1
 --   ROLL    key name roll
 --   REROLL  key csv                 tie: only these roll again
---   AWARD   key name how time [r] [res]  locks the winner; res = a reserve
---                                   the win used up (an undo gives it back)
+--   AWARD   key name how time [r]  locks the winner; r = used a wishlist item
+--                                   (an undo gives it back)
 --   CANCEL  key
 --   SPEC    name specKey            "" clears it
 --   UNDO    key                     reverses an award
@@ -872,7 +949,8 @@ function Rules.Apply(S, op)
     end
     if kind == "OFF" or kind == "LOCK" or kind == "RES" then
         local name = op[2]
-        local set = kind == "OFF" and S.officers or kind == "LOCK" and S.locks or S.reserves
+        S.wishes = S.wishes or {}
+        local set = kind == "OFF" and S.officers or kind == "LOCK" and S.locks or S.wishes
         if not Rules.ValidName(name) or not roomFor(set, name) then
             return nil, "bad name"
         end
@@ -881,11 +959,11 @@ function Rules.Apply(S, op)
         elseif kind == "LOCK" then
             S.locks[name] = bool(op[3]) or nil
         else
-            local id = Rules.Int(op[3], 0, Rules.MAX_ID)
-            if not id then
-                return nil, "bad item"
+            local wish, n = parseWish(op[3])
+            if not wish then
+                return nil, "bad wishlist"
             end
-            S.reserves[name] = id > 0 and id or nil
+            S.wishes[name] = n > 0 and wish or nil
         end
         return S
     end
@@ -1005,18 +1083,20 @@ function Rules.Apply(S, op)
         -- Worn gear only helps officers judge a live roll. Dropping it here
         -- keeps it out of saved history and out of every snapshot.
         item.worn = nil
-        -- A free roll (item open to all) never locks. Only winning the
-        -- reserved item itself uses up a reserve.
+        -- A free roll (item open to all) never locks.
         if op[4] ~= "open" then
             S.locks[op[3]] = true
         end
-        -- Winning the reserved item uses the reserve. A snapshot marks it
-        -- "r" because it replays reserves after the items.
+        -- Winning a wished item takes it off the winner's list. A snapshot
+        -- marks it "r" because it replays wishlists after the items.
         item.usedReserve = nil
-        item.spentRes = Rules.Int(op[7], 1, Rules.MAX_ID)
-        if S.reserves[op[3]] == item.itemID or op[6] == "r" then
-            if S.reserves[op[3]] == item.itemID then
-                S.reserves[op[3]] = nil
+        local wish = S.wishes and S.wishes[op[3]]
+        if (wish and wish[item.itemID]) or op[6] == "r" then
+            if wish and wish[item.itemID] then
+                wish[item.itemID] = nil
+                if not next(wish) then
+                    S.wishes[op[3]] = nil
+                end
             end
             item.usedReserve = true
         end
@@ -1040,13 +1120,18 @@ function Rules.Apply(S, op)
     elseif kind == "UNDO" then
         -- A win given by mistake: the item goes back to waiting, and the
         -- winner is unlocked unless another locking win holds them. A taken
-        -- back reserve win gives the reserve back.
+        -- back wishlist win puts the item back on the list.
         local winner = item.winner
         if item.state ~= "done" or not winner then
             return nil, "bad UNDO"
         end
-        if item.usedReserve and not S.reserves[winner] then
-            S.reserves[winner] = item.itemID
+        if item.usedReserve and item.itemID then
+            S.wishes = S.wishes or {}
+            local wish = S.wishes[winner] or {}
+            if count(wish) < Rules.MAX_WISH then
+                wish[item.itemID] = true
+                S.wishes[winner] = wish
+            end
         end
         -- What was taken back stays on the item, for History.
         local rolls = {}
@@ -1055,7 +1140,6 @@ function Rules.Apply(S, op)
         end
         item.undone = { winner = winner, how = item.how, rolls = rolls }
         item.state, item.winner, item.how, item.awardedAt, item.usedReserve = "pending", nil, nil, nil, nil
-        item.spentRes = nil
         item.delivered = nil
         item.mode, item.restrict, item.wants, item.rolls, item.worn = "normal", nil, {}, {}, {}
         local other = false
@@ -1182,19 +1266,13 @@ local function asked(S, name)
     return cur ~= nil and cur.state == "interest" and cur.wants[name] == true
 end
 
--- The AWARD op, and a RES op when the win uses up a reserve: a reserve pays
--- out as a second item only to a regular. AWARD carries that reserve so an
--- undo can give it back.
-local function awardOps(S, item, name, how, now)
-    local res = S.reserves[name]
-    if how ~= "open" and res and res ~= item.itemID and not (S.dry and S.dry[name]) then
-        return { "AWARD", item.key, name, how, now, "", res }, { "RES", name, 0 }
-    end
+-- The AWARD op. Applying it takes the item off the winner's wishlist.
+local function awardOps(_, item, name, how, now)
     return { "AWARD", item.key, name, how, now }
 end
 
--- Whether any item is on the list: reserves close at the first one, so
--- nobody reserves a drop after seeing it (an added item is seen at once).
+-- Whether any item is on the list: wishlists close at the first one, so
+-- nobody wishes for a drop after seeing it (an added item is seen at once).
 local function anyAdded(S)
     return next(S.items) ~= nil
 end
@@ -1240,28 +1318,37 @@ function Rules.Intent(S, who, req, ctx)
         return { { "WANT", item.key, who, on and 1 or 0, worn } }
     elseif kind == "RES" then
         if S.phase ~= "reserve" or anyAdded(S) then
-            return nil, "Reserves are closed once the raid starts or the first item is up."
+            return nil, "Wishlists are closed once the raid starts or the first item is up."
         end
-        local id = Rules.Int(req[2], 0, Rules.MAX_ID)
-        if not id then
-            return nil, "Not an item."
+        local wish, n = parseWish(req[2])
+        if not wish then
+            return nil, (select(2, parseWish(req[2])))
         end
-        if (S.reserves[who] or 0) == id then
+        local same = n == #Rules.WishList(S, who)
+        for id in pairs(wish) do
+            same = same and Rules.Wished(S, who, id)
+        end
+        if same then
             return {} -- nothing changed: send nothing
         end
-        if id > 0 and ctx.itemKnown and not ctx.itemKnown(id) then
-            return nil, "No item has that ID."
-        end
-        if id > 0 and ctx.describe then
-            -- Only gear your class and loot spec can use (when the host
-            -- knows the item; an unknown one reads as fitting everyone).
-            local mask, specs = ctx.describe("item:" .. id)
-            local view = { classMask = mask or 0, mode = "normal", specs = Rules.CSVToSpecs(specs) }
-            if not Rules.Suits(S, view, who, classOf(who)) then
-                return nil, "That item doesn't suit your class or loot spec."
+        for id in pairs(wish) do
+            -- An item kept from before was checked when it was added.
+            if Rules.Wished(S, who, id) then
+                id = nil
+            end
+            if id and ctx.itemKnown and not ctx.itemKnown(id) then
+                return nil, "No item has that ID."
+            elseif id and ctx.describe then
+                -- Only gear your class and loot spec can use (when the host
+                -- knows the item; an unknown one reads as fitting everyone).
+                local mask, specs = ctx.describe("item:" .. id)
+                local view = { classMask = mask or 0, mode = "normal", specs = Rules.CSVToSpecs(specs) }
+                if not Rules.Suits(S, view, who, classOf(who)) then
+                    return nil, "That item doesn't suit your class or loot spec."
+                end
             end
         end
-        return { { "RES", who, id } }
+        return { { "RES", who, wishCSV(wish) } }
     elseif kind == "SPEC" then
         -- Your own spec: free to change until the raid starts, then locked
         -- (a first report from a late joiner still counts).
@@ -1395,10 +1482,10 @@ function Rules.Intent(S, who, req, ctx)
         elseif asked(S, req[2]) then
             return nil, "That player asked for this item. Wait until it is done."
         end
-        if S.reserves[req[2]] and (S.phase ~= "reserve" or anyAdded(S)) and S.specs[req[2]] ~= req[3] then
-            -- START checks a reserve against the spec: a change now would
+        if hasWish(S, req[2]) and (S.phase ~= "reserve" or anyAdded(S)) and S.specs[req[2]] ~= req[3] then
+            -- START checks a wish against the spec: a change now would
             -- drop it without a word.
-            return nil, "That player has a reserve. Their spec stays until it pays out."
+            return nil, "That player has a wishlist. Their spec stays until it is used up."
         end
         return { { "SPEC", req[2], req[3] }, logOp(now, who, "spec", req[2]) }
     elseif kind == "LOCK" then
@@ -1482,25 +1569,15 @@ function Rules.Intent(S, who, req, ctx)
         if cur and (cur.state == "interest" or cur.state == "rolling") then
             return nil, "Finish the current item first."
         end
-        -- Only reservers who are here: a reserve does not pay out to
-        -- someone who left the group, or whose loot spec changed since. Nor
-        -- as a second item to someone who is not a regular.
-        local reservers, n = {}, 0
-        for name in pairs((Rules.Reservers(S, item.itemID))) do
-            if
-                classOf(name)
-                and Rules.Suits(S, item, name, classOf(name))
-                and (not S.locks[name] or (S.dry and S.dry[name]))
-            then
-                reservers[name], n = true, n + 1
-            end
-        end
+        -- Wishers who are here (see wishGroup): not someone who left, nor
+        -- someone whose loot spec changed since.
+        local group, n = wishGroup(S, item, classOf)
         if n > 0 then
-            local ops = addItemOps({}, item, "interest", "reserve", item.classMask, reservers)
-            for name in pairs(reservers) do
+            local ops = addItemOps({}, item, "interest", "reserve", item.classMask, group)
+            for name in pairs(group) do
                 ops[#ops + 1] = { "WANT", item.key, name, 1 }
             end
-            return ops, n == 1 and "Reserved item." or "Reserved by several players: they roll for it."
+            return ops, n == 1 and "On a wishlist." or "On several wishlists: those players roll for it."
         end
         return addItemOps({}, item, "interest", "normal", item.classMask)
     elseif kind == "CALL" then
@@ -1512,20 +1589,10 @@ function Rules.Intent(S, who, req, ctx)
             return nil, "Wait for the fight to end."
         end
         if item.mode == "reserve" then
-            -- Reservers still here, the ones without an item first (a
-            -- regular's reserve can pay out as a second item, but not ahead
-            -- of a reserver with none), then regulars among those. One:
-            -- nothing to roll for, it is theirs. None (all left): the item
-            -- goes to normal interest.
-            local here, free = {}, {}
-            for name in pairs(item.restrict or {}) do
-                -- Still theirs: a win since may have used the reserve up.
-                if classOf(name) and S.reserves[name] == item.itemID then
-                    here[name] = true
-                    free[name] = not S.locks[name] or nil
-                end
-            end
-            here = next(free) and free or here
+            -- The wishers who come first, as they stand now (wishGroup).
+            -- One: nothing to roll for, it is theirs. None (all left): the
+            -- item goes to normal interest.
+            local here = wishGroup(S, item, classOf)
             -- Regulars among them go first; "regulars" only when that
             -- left someone out, for the note.
             local dry, regulars = {}, false
@@ -1546,10 +1613,10 @@ function Rules.Intent(S, who, req, ctx)
                 return { { "AWARD", item.key, only, "reserve", now } }
             elseif n == 0 then
                 return addItemOps({}, item, "interest", "normal", item.classMask),
-                    "The reserver is not here. Anyone it suits can ask for it."
+                    "Nobody who wished for it is here. Anyone it suits can ask for it."
             end
             return addItemOps({}, item, "rolling", "reserve", item.classMask, here),
-                regulars and "Regulars who reserved it roll first." or "Roll now!"
+                regulars and "Regulars who wished for it roll first." or "Roll now!"
         elseif item.mode == "normal" then
             local wanting, dry = false, {}
             for name in pairs(item.wants) do
@@ -1593,7 +1660,7 @@ function Rules.Intent(S, who, req, ctx)
         end
         -- Give everyone time to roll: closing the second a friend rolls high
         -- would shut out the rest. Only a roll limited to named players
-        -- (reservers, regulars, a tie) may close early, once all of them
+        -- (wishers, regulars, a tie) may close early, once all of them
         -- rolled: anyone in the group may roll on any other.
         local since = ctx.rollingSince and ctx.rollingSince(item.key)
         if since and now - since < Rules.RollWait(S) then
@@ -1614,7 +1681,7 @@ function Rules.Intent(S, who, req, ctx)
             if
                 classOf(name)
                 and Rules.Eligible(S, item, name, classOf(name))
-                and (item.mode ~= "reserve" or S.reserves[name] == item.itemID)
+                and (item.mode ~= "reserve" or Rules.Wished(S, name, item.itemID))
             then
                 valid[name] = n
             end
@@ -1653,10 +1720,10 @@ function Rules.Intent(S, who, req, ctx)
             return { { "REROLL", item.key, Rules.SetToCSV(tied) } },
                 "Tie on " .. best .. ". The tied players roll again."
         end
-        -- A roll limited to some players (regulars first, reservers first,
+        -- A roll limited to some players (regulars first, wishers first,
         -- a tie) and none of them rolled: one of them could otherwise hold
         -- the item up by never rolling. After the wait it widens: every
-        -- reserver still holding the reserve, else everyone who may roll.
+        -- wisher who comes first, else everyone who may roll.
         -- Without the start time (a host reload) only a regulars-first
         -- roll widens, as it always did.
         local dryOnly = item.mode == "normal" and item.restrict ~= nil and next(item.restrict) ~= nil
@@ -1665,20 +1732,16 @@ function Rules.Intent(S, who, req, ctx)
         end
         if item.restrict and next(item.restrict) ~= nil and (since or dryOnly) then
             if item.mode == "reserve" then
-                local all, wider = {}, false
-                for name in pairs(Rules.Reservers(S, item.itemID)) do
-                    -- Class and spec as START checked them.
-                    if classOf(name) and Rules.Suits(S, item, name, classOf(name)) then
-                        all[name] = true
-                        wider = wider or not item.restrict[name]
-                    end
+                local all, wider = wishGroup(S, item, classOf), false
+                for name in pairs(all) do
+                    wider = wider or not item.restrict[name]
                 end
                 if wider then
                     return addItemOps({}, item, "rolling", "reserve", item.classMask, all),
-                        "Nobody who rolls first has rolled. Every reserver can roll now."
+                        "Nobody who rolls first has rolled. Every wisher can roll now."
                 end
                 return addItemOps({}, item, "interest", "normal", item.classMask),
-                    "No reserver rolled. Anyone it suits can ask for it."
+                    "No wisher rolled. Anyone it suits can ask for it."
             end
             return addItemOps({}, item, "rolling", item.mode, item.classMask),
                 "Nobody who rolls first has rolled. Everyone who wants it can roll now."
@@ -1689,16 +1752,16 @@ function Rules.Intent(S, who, req, ctx)
             return nil, "That item is not up for rolls."
         end
         if item.mode == "reserve" then
-            -- A reserver who is here keeps it; Call opens it if all have left.
+            -- A wisher who is here keeps it; Call opens it if all have left.
             for name in pairs(item.restrict or {}) do
                 if classOf(name) then
-                    return nil, "A reserver is here. Roll it for them, or give it by hand."
+                    return nil, "A wisher is here. Roll it for them, or give it by hand."
                 end
             end
-            -- Nobody else could ask while it was reserved: Call sends it
+            -- Nobody else could ask while it was on wishlists: Call sends it
             -- to normal interest first.
             if st == "interest" then
-                return nil, "The reserver is not here. Call the roll so others can ask for it first."
+                return nil, "No wisher is here. Call the roll so others can ask for it first."
             end
         end
         if item.mode == "normal" then
@@ -1764,9 +1827,6 @@ function Rules.Intent(S, who, req, ctx)
         end
         local winner = item.winner
         local ops = { { "UNDO", item.key } }
-        if item.spentRes and not S.reserves[winner] then
-            ops[#ops + 1] = { "RES", winner, item.spentRes } -- the reserve this win used up
-        end
         -- A free win they could have asked for normally becomes their item:
         -- taking back the win that locked them must not leave them with an
         -- item and no lock.
@@ -1808,15 +1868,15 @@ function Rules.Intent(S, who, req, ctx)
     return nil, "Unknown request."
 end
 
--- Everyone the addon saw in a saved raid (a spec, reserve, want, roll or
+-- Everyone the addon saw in a saved raid (a spec, wishlist, want, roll or
 -- win), as a set of names.
 function Rules.SeenIn(rec)
     local seen = {}
     for name in pairs(rec.specs or {}) do
         seen[name] = true
     end
-    for _, set in ipairs({ rec.reserves or {}, rec.att or {}, rec.bench or {} }) do
-        for name in pairs(set) do
+    for _, set in ipairs({ rec.reserves or {}, rec.wishes or {}, rec.att or {}, rec.bench or {} }) do
+        for name in pairs(set) do -- reserves: v0.12 and older raids
             seen[name] = true
         end
     end
@@ -1908,7 +1968,7 @@ end
 -- there. itemName(itemString) and short(name) come from the caller (the
 -- client knows item names); when is the raid's date as text. Returns the
 -- text and its parts, each one Discord message (under DISCORD_MAX).
-local HOW_WORDS = { roll = "roll", open = "free roll", reserve = "reserve", manual = "given" }
+local HOW_WORDS = { roll = "roll", open = "free roll", reserve = "wishlist", manual = "given" }
 function Rules.HistoryText(rec, when, itemName, short)
     local lines = { "**" .. (rec.title and rec.title ~= "" and rec.title or "Raid") .. "** - " .. when }
     for _, key in ipairs(rec.order or {}) do
@@ -2032,7 +2092,7 @@ function Rules.Attend(S, online, dt)
 end
 
 -- Whether `name` was there for raid `rec`. Older raids without att fall
--- back to who wanted or rolled: a spec or a reserve alone does not count,
+-- back to who wanted or rolled: a spec or a wishlist alone does not count,
 -- both can be made before the raid.
 function Rules.Present(rec, name)
     if rec.bench and rec.bench[name] then
@@ -2504,7 +2564,8 @@ local IMPORT_KIND = {
     ["0"] = false,
     ["false"] = false,
 }
-local IMPORT_HOW = { [""] = "manual", given = "manual", manual = "manual", roll = "roll", reserve = "reserve" }
+local IMPORT_HOW =
+    { [""] = "manual", given = "manual", manual = "manual", roll = "roll", reserve = "reserve", wishlist = "reserve" }
 IMPORT_HOW["free roll"], IMPORT_HOW["open roll"], IMPORT_HOW.open = "open", "open", "open"
 Rules.IMPORT_MAX_TEXT, Rules.IMPORT_MAX_RAIDS = 512 * 1024, 200
 
@@ -2624,7 +2685,7 @@ function Rules.ImportCSV(text, ctx)
             elseif itemID and ctx.itemKnown and not ctx.itemKnown(itemID) then
                 return bad("no item has ID " .. itemID)
             elseif not how then
-                return bad("How must be roll, free roll, reserve or given")
+                return bad("How must be roll, free roll, wishlist or given")
             end
         end
         local key = day .. ":" .. title:lower()
@@ -2821,7 +2882,6 @@ function Rules.Snapshot(S)
                 item.how,
                 item.awardedAt or 0,
                 item.usedReserve and "r" or "",
-                item.spentRes,
             }
             if item.delivered then
                 ops[#ops + 1] = { "DELIV", key, item.delivered }
@@ -2837,10 +2897,10 @@ function Rules.Snapshot(S)
     for name in pairs(lockNames) do
         ops[#ops + 1] = { "LOCK", name, S.locks[name] and 1 or 0 }
     end
-    -- Reserves after the items: a replayed AWARD of a reserved item would
-    -- clear a reserve the winner made again later.
-    for name, id in pairs(S.reserves) do
-        ops[#ops + 1] = { "RES", name, id }
+    -- Wishlists after the items: a replayed AWARD of a wished item would
+    -- clear a wish the winner made again later.
+    for name, set in pairs(S.wishes or {}) do
+        ops[#ops + 1] = { "RES", name, wishCSV(set) }
     end
     for name in pairs(S.dry or {}) do
         ops[#ops + 1] = { "DRY", name }
