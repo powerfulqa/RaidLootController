@@ -12,7 +12,7 @@ Everyone in the raid should have it, but it still works for players who don't: t
 
 ## How a raid night goes
 
-Before the raid, each raider checks their loot spec and makes a wishlist of up to 5 items. Star items in the Catalogue and they go to the raid by themselves. If only you wished for an item, it's yours when it's called. If three of you did, only those three roll, regulars first.
+Before the raid, each raider checks their loot spec and makes a wishlist of up to 5 items. Star items in the Catalogue and they go to the raid by themselves. If only you wished for an item and it's your first win, it's yours when it's called. If three of you did, only those three roll, regulars first.
 
 After a kill, the master looter opens the loot window and clicks Add from loot. Each item shows who it suits ("Best for: Rogue, Druid (Feral)"), raiders click I want this, the officer calls the roll, and the highest `/roll` wins. The master looter's addon hands it over. If it can't (bags full, window closed), the item goes on a still-to-trade list and glows in their bags until the trade is done.
 
@@ -22,7 +22,7 @@ You don't need the window open. When an item goes up, a small roll card pops up 
 
 - One item each before anyone gets two. After a win you can still roll, but only if nobody without an item wants it.
 - Regulars roll first. Come to 6 of the last 8 raids and you roll before newcomers on anything you want.
-- A wishlist of up to 5 items per raid, made before the raid starts. Players who already won an item step aside for the others who wished for it.
+- A wishlist of up to 5 items per raid instance, made before the raid starts. Players who already won an item step aside for the others who wished for it.
 - Gear goes to specs that can use it. A hunter can't roll on a rogue's leather, and a mage can't roll on a healing robe.
 - Ties roll again, and only the tied players roll.
 - Officers follow the same rules, and everything they do by hand goes in an officer log.
@@ -79,7 +79,7 @@ Be at 6 of the last 8 raids in that instance, in the group and online for 75% of
 Regulars come from the raid host's saved history. Have your usual raid leader host the raid.
 
 **My wish didn't pay out.**
-You have to be in the group, and the item has to suit your loot spec. If you already won an item this raid, players who wished for it and have no item yet roll first. Once they all have one, you all roll.
+You have to be in the group, and the item has to suit your loot spec. If you already won an item, other wishers without one roll first. If you are the only wisher, it goes up like any item. If every wisher has won one, you all roll.
 
 **My wish was refused: "No item has that ID."**
 The number you typed isn't a real item. Shift-click the item into the box, pick it from your wishlist with Pick..., or find it in the Catalogue and click Wish.
@@ -100,12 +100,12 @@ No. The item goes back up and everyone rolls again.
 
 - Use Master Looter. On group loot the game's own Need/Greed rolls come first.
 - The master looter needs the addon, and should be the host or an officer.
-- Versions, top right of the Raid tab, shows who in the group has the addon. Whisper link sends the download to the ones who don't.
+- Options... > Versions on the Raid tab shows who in the group has the addon. Whisper link sends the download to the ones who don't.
 - Bound items can be traded only for a short time after the drop. Anything not handed over goes on a still-to-trade list that glows in the giver's bags, with a warning when 20 minutes are left.
 - Players without the addon have no loot spec. Set theirs with Set spec on the Raid tab.
 - Only the raid host can end the raid. End raid then New raid wipes every lock and reopens wishlists, so only do it for a new night.
 - Start the raid inside the instance if you can, so the right regulars are picked straight away.
-- Undo win puts an item back up. Everything officers do by hand is in the officer log on the History tab.
+- Undo win takes a win back, and Start puts the item up again. A wished item goes back on its winner's wishlist, so to give it to someone else, use Give to player. Everything officers do by hand is in the officer log on the History tab.
 
 ## As is
 

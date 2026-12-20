@@ -34,7 +34,7 @@ The installer finds WoW: Forever and keeps your settings and loot history. To up
 
 - **One item each before anyone gets two.** Winning an item locks you for the rest of the raid.
 - **Regulars roll first.** Come to 3 of every 4 raids and you roll before everyone else.
-- **A wishlist of up to 5 items** per raid, made before the raid starts.
+- **A wishlist of up to 5 items** per raid instance, made before the raid starts.
 - **Rolls are the game's own `/roll`**, so nobody can fake a number.
 - **Items go to specs that can use them.** A hunter can't roll on a rogue's leather. [How that is decided](docs/SPECS.md).
 - **Officers follow the same rules**, and everything they do by hand is logged.
@@ -44,9 +44,9 @@ The installer finds WoW: Forever and keeps your settings and loot history. To up
 1. Type `/rlc`, click the minimap button, or set a key under Key Bindings, AddOns.
 2. Read the **Next:** line at the top and click the glowing button.
 
-That is all. The tabs run left to right in the order a raid night uses them: **Raid**, **Loot**, **History**, then the extras. Before the raid you can make a wishlist on the **Raid** tab. Raiders see **Raid**, **Catalogue** and **Help**; **More** shows the rest. When an item you can use comes up, click **I want this**, then **Roll**.
+That is all. Raiders see **Raid**, **Catalogue** and **Help**. **More** shows Loot, History and Stats. Before the raid you can make a wishlist on the **Raid** tab. When an item you can use comes up, click **I want this** on the roll card, then **Roll**.
 
-You don't even need the window open: when an item goes up, a small **roll card** pops up with the item, a countdown bar, everyone in the roll (best roll first, players still to roll dimmed) and the same two buttons. It closes a few seconds after the win. `/rlc card` turns it off.
+You don't even need the window open: when an item goes up, a small **roll card** pops up with the item, a countdown bar, everyone in the roll (best roll first, players still to roll dimmed) and the same two buttons. It closes a few seconds after the win. Closed it with the X? Open the window and it comes back. `/rlc card` turns it off.
 
 No addon? You can still roll with `/roll`, and make a wishlist by whispering the host `!rlc wish <item or ID>`.
 
@@ -59,7 +59,7 @@ No addon? You can still roll with `/roll`, and make a wishlist by whispering the
 5. Pick an item: **Start**, then **Call roll**, then **Close roll**. The addon works out who may roll and who won.
 6. The master looter's addon hands the item to the winner. Anything it can't hand over goes on a "still to trade" list.
 
-**Versions** on the Raid tab shows who has the addon; **Copy list** gives that as text to take attendance.
+**Options...** > **Versions** on the Raid tab shows who has the addon; **Copy list** gives that as text to take attendance.
 
 > Without Master Looter the game's own Need/Greed rolls come first, and the addon only gets an item if everyone passes.
 
@@ -78,7 +78,7 @@ No addon? You can still roll with `/roll`, and make a wishlist by whispering the
 
 Type `/rlc demo` to fill the window with a made-up raid and click around without one. `/rlc demo` again turns it off.
 
-To show it to a few people, group up and have the leader type `/rlc groupdemo`. Everyone in the group with the newest version is asked to join the same made-up raid, so you can say I want this, roll and win together. Real raids and saved data are left alone.
+To show it to a few people, group up and have the leader type `/rlc groupdemo`. Everyone in the group with the newest version is asked to join the same made-up raid. The leader asks for wishlists and you star items, then the leader starts the raid, and you say I want this, roll and win together. Real raids and saved data are left alone.
 
 ## FAQ
 
@@ -140,7 +140,7 @@ Regulars are worked out from the raid host's saved history. A host who missed ea
 At the raid start, when the first item is put up, or at the first boss pull, whichever comes first. You can change your wishlist until then.
 
 **My wish didn't pay out.**
-A wish only counts if you are still in the group and the item still suits your loot spec. If you already won an item this raid, you step aside: players who wished for it and have no item yet roll first. Only when every other wisher has won one too do you all roll.
+A wish only counts if you are still in the group and the item still suits your loot spec. If you already won an item, other wishers without one roll first. If you are the only wisher, it goes up like any item. If every wisher has won one, you all roll. **Not interested** on a wished item takes it off your list.
 
 **If two copies of my wished item drop, do I get both?**
 No. Winning the first takes it off your list. The second goes to the other players who wished for it, or is rolled for as usual.
@@ -149,7 +149,7 @@ No. Winning the first takes it off your list. The second goes to the other playe
 Only you three roll for it. Players without an item go first, then regulars before others. If that leaves one of you, the item is theirs with no roll.
 
 **A wished item went by without a roll.**
-Only one player wished for it (or only one regular without an item did), so it went straight to them. The Loot tab and the roll card say "no roll" when that happens.
+Only one player who wished for it could take it (or only one regular among them was here), so it went straight to them. The raid is told why in chat, and the Loot tab and the roll card say "no roll".
 
 **The raid host left an item off my wishlist.**
 Their copy didn't know the item, or it doesn't suit your loot spec. The rest of your list still counts, and the host's addon tells you which item it left off.
@@ -174,7 +174,7 @@ Items go to the specs that use them, by armour type, weapon type and stats. The 
 - **The master looter needs the addon** to hand items out. Items are given automatically only when the raid host leads the group or is the master looter.
 - **Bound items can be traded only for a short time after the drop.** Anything the addon couldn't give goes on the "still to trade" list and glows in the giver's bags, and the giver gets a warning when 20 minutes of trade time are left.
 - **Players without the addon have no loot spec.** They roll only on items that suit every spec of their class. Set their spec with **Set spec** on the Raid tab.
-- **Mistakes can be undone.** **Undo win** puts the item back up and gives back the wish it used. A player who asked for the item that is up keeps their spec and lock until it is done. Everything an officer does by hand is in the officer log on the History tab.
+- **Mistakes can be undone.** **Undo win** takes a win back; **Start** puts the item up again. A wish it used goes back on the winner's list, so Start gives it to them again: use **Give to player** to give it to someone else. A player who asked for the item that is up keeps their spec and lock until it is done. Everything an officer does by hand is in the officer log on the History tab.
 - **A raid not hosted by the group leader** is marked (unverified) in History.
 - **End raid then New raid wipes every lock.** Everyone can win again, and wishlists reopen. Only do it for a new night or when the host has to change. Only the raid host can end the raid.
 - **The still-to-trade list lives on the giver's copy.** It survives a `/reload` and a disconnect, but it doesn't move to a new master looter. Use a master looter who is the host or an officer, so their gives are marked delivered.

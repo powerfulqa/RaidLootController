@@ -4,8 +4,8 @@ The detail behind the [README](../README.md): every rule, who can roll, how spec
 
 ## How a raid runs
 
-1. The raid leader sets loot to **Master Looter**, opens `/rlc`, goes to **Raid** and clicks **New raid**.
-2. Raiders make their wishlist on the **Raid** tab, up to 5 items. They star items in the Catalogue (**Wish**), or shift-click a link into the box, type an item ID or a name, or pick a star with **Pick...**. The stars for a raid's instance go to the raid by themselves. The Raid tab lists who has no wishlist yet. The raid's officers, the host, and the group's leader or assistants can click **Ask for wishlists** (once a minute): raiders with no list get a window of the raid's drops to star.
+1. The raid leader sets loot to **Master Looter**, opens `/rlc`, goes to **Raid** and clicks **New raid**. Name the raid after its instance (MC, BWL) in the box beside it, so stars reach wishlists before anyone zones in; otherwise the raid learns its instance once you are inside.
+2. Raiders make their wishlist on the **Raid** tab, up to 5 items. They star items in the Catalogue (**Wish**), or shift-click a link into the box, type an item ID or a name, or pick a star with **Pick...**. The stars for a raid's instance go to the raid by themselves. The Raid tab lists who has no wishlist yet. The raid's officers, the host, and the group's leader or assistants can click **Ask for wishlists** (once a minute; the asker gets a line saying it went out): raiders with no list get a window of the raid's drops to star.
 3. The leader clicks **Start raid**, or the first boss pull starts it. Wishlists are now closed.
 4. A boss dies. The master looter opens the loot window and clicks **Add from loot** (or drops an item from their bags on the window). The items appear on the **Loot** tab for everyone.
 5. An officer picks an item and clicks **Start**. Raiders who can use it click **I want this**, on the Loot tab or on the [roll card](#the-roll-card) that pops up.
@@ -43,9 +43,10 @@ Notes:
 
 - Up to 5 items each, per raid instance: your Catalogue stars. Each star is checked against your class and loot spec when you make it, and again when the item comes up.
 - Wishlists close at the raid start, when the first item is put up, or when the first boss is pulled, whichever comes first.
-- If you alone wished for an item, it is yours when the officer calls it, with no roll. If several players wished for it, only they roll: those without an item first, then regulars before others.
+- If you alone wished for an item and it is your first win, it is yours when the officer calls it, with no roll, and the raid is told why. If several players wished for it, only they roll: those without an item first, then regulars before others. If only one of those can take it, it is theirs with no roll.
 - A wish only pays out to someone still in the group.
-- Winning a wished item takes it off your list. A player who has already won an item steps aside: players without one who wished for the item roll first. Only when every other wisher has also won one do all of you roll.
+- Winning a wished item takes it off your list. If you already won an item, other wishers without one roll first. If you are the only wisher, it goes up like any item. If every wisher has won one, you all roll.
+- Changed your mind? **Not interested** on a wished item takes it off your wishlist, and the host leaves you out of it. Unstarring it in the Catalogue once wishlists are closed does not change tonight's list.
 
 **Officers.** The raid leader (or an assistant) hosts the session and can make other players officers. Officers put items up, call and close rolls, open an item to everyone, change who may roll, give an item by hand, remove an item, undo a win, unlock players and mark bench. Only the raid host ends the raid. Officers can't:
 
@@ -68,7 +69,7 @@ Notes:
 |---|---|
 | For players without an item (default) | Everyone who has not won an item yet |
 | Open to everyone | Everyone, including players who already won |
-| Wished (on wishlists) | Only the players who wished for it and are still in the group, those without an item first (all wishers, if every one of them has won one), and regulars among them first |
+| Wished (on wishlists) | Only the players who wished for it and are still in the group: those without an item first, regulars among them first. If every wisher has won an item, they all roll; a lone wisher who has won one gets no head start |
 | Wanted by a regular | First pass: only the regulars who want it |
 | Limited to specs | The above, limited to the specs it suits |
 
@@ -101,7 +102,7 @@ Officers can:
 
 - change who may roll with **Who can roll** (Suggested, Any spec, or tick specs by hand);
 - set a player's spec with **Set spec**;
-- take a mistaken win back with **Undo win**. The item goes back up, the winner is unlocked (unless they hold a free win they could have asked for normally, or hold a free win and have left the group), and a wish it used goes back on their list (if it has room). History keeps the old winner and rolls.
+- take a mistaken win back with **Undo win**. The item waits for **Start** again, the winner is unlocked (unless they hold a free win they could have asked for normally, or hold a free win and have left the group), and a wish it used goes back on their list (if it has room), so Start gives it to them again: to give it to someone else, use **Give to player**. History keeps the old winner and rolls.
 
 ## Tools
 
@@ -110,7 +111,7 @@ Officers can:
 - **Upgrade info.** Hold Shift on an item to compare it with your own gear. When you click **I want this**, the addon sends what you wear in that slot, so officers can hover your name to see your item level and the stat change. No scores: officers judge.
 - **Raid history.** Every raid is saved: who got what and how (roll, open roll, wishlist, given), every roll, who wanted it, removed items and wins taken back. **Discord** gives a raid's loot and who was there (present, bench, part of the raid) to paste into Discord; a long raid comes in parts under 2000 characters, one per click. **CSV** gives the same for a spreadsheet, one row per player and per item won (Shift-click: every raid). **Import raids...** adds raids played before the addon. Paste your raid posts from Discord as they are ("10-man Team, Molten Core attendance, Thu 12/17/26", class lines, then "Thu 12/17, Molten Core" and one line per item): loot goes to the raid of the same date and place, loot marked like -Disenchanted- or -sold- is nobody's win, and an item the addon has never seen keeps its name without a link. A sheet works too: Date, Raid and Player columns are enough; Kind (present, bench, part, won), Item ID or Item, How (roll, free roll, wishlist or given) and Roll add the rest. It shows what it will add before saving and leaves out a day History already has a raid. Imported raids named as the game names the raid (or MC, BWL, Naxx) count toward regulars; import on the host's copy, since regulars come from the host's History. The Help tab has an example post. A raid not hosted by the group leader is marked (unverified).
 - **Stats.** Every player from your saved raids: attendance, items won, free rolls and their last win.
-- **Versions** (**Options...** at the top right of the Raid tab, or `/rlc versions`). Every player known to have the addon, with their version and whether they are in your group. **Check again** asks your group and your guild, and every copy from this version on answers. **Copy list** gives the group's as text, to take attendance. **Whisper link** (leader and assistants) whispers the download link to group members without the addon, five per click, each player once a day.
+- **Versions** (`/rlc versions`, or **Options...** at the top right of the Raid tab for leaders, assistants and officers). Every player known to have the addon, with their version and whether they are in your group. **Check again** asks your group and your guild, and every copy from this version on answers. **Copy list** gives the group's as text, to take attendance. **Whisper link** (leader and assistants) whispers the download link to group members without the addon, five per click, each player once a day.
 - **Roll card.** A small card for the item up for rolls, with a countdown and the live list of rolls: see [The roll card](#the-roll-card).
 - **Loot catalogue.** Every notable drop the addon has seen, by instance and boss.
 - **Item tooltips** show who wished for an item, who you owe it to, which boss drops it and when you last won one.
@@ -125,8 +126,8 @@ When an item goes up for interest or rolls, a small card pops up, with the main 
 - **The bar** counts down the wait before rolls can be called, then before the roll can close (the roll timer, 15 seconds unless an officer set it longer). It is the shortest wait, not a deadline: after it, the officer decides.
 - **The line under it** says where things stand: how many want the item, how many of those expected have rolled and who is still to roll, or who won and with what.
 - **The list:** everyone who wants the item, rolled or is named to roll, best roll first, with a bar for each roll and a tag for wants and wishes. Past eight players it shows how many more. Players still to roll are dimmed. "won N" shows how many items a player already won this raid. The winner is lit in gold.
-- **I want this** and **Roll** work as on the Loot tab.
-- The card fades in, and fades out a few seconds after the win. Drag it to move it (the place is saved); dragged to the lower half of the screen, it grows upward. The X hides it for that item until rolls are called. `/rlc card` turns it off and on.
+- **I want this** and **Roll** work as on the Loot tab, and typing `/roll` works too.
+- The card fades in, and fades out a few seconds after the win. Drag it to move it (the place is saved); dragged to the lower half of the screen, it grows upward. The X hides it for that item until rolls are called or you open the window. `/rlc card` turns it off and on.
 
 ## The loot catalogue
 

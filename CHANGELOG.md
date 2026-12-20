@@ -18,9 +18,16 @@ Per-release notes. For what the addon does, see the [README](README.md).
 **Wishlists instead of one reserve.**
 
 - Pick up to 5 items per raid instance, not one. Your Catalogue stars are your wishlist: when a raid runs in that instance, the stars go to it by themselves. Stars refuse gear your loot spec can't use.
-- Players who wished for an item roll first on it. A lone wisher gets it when it's called, with no roll. A player who already won an item steps aside, unless every other wisher has won one too.
+- Players who wished for an item roll first on it. If only one of them can take it, it's theirs when it's called, with no roll: the raid is told why, and the master looter's addon hands it over.
+- If you already won an item, other wishers without one roll first. If you are the only wisher, it goes up like any item. If every wisher has won one, you all roll.
+- Changed your mind? Not interested on an item you wished for takes it off your wishlist, and you are told so. Unwish in the Catalogue once wishlists are closed says to do that instead.
 - Raid tab: your wishlist, with a box for a link, item ID or name, Pick... and Clear. The player list shows each player's wishes as icons.
-- The host, officers, and the group leader or assistants can click Ask for wishlists. Raiders with no list get a window of the raid's drops to star.
+- The host, officers, and the group leader or assistants can click Ask for wishlists, and get a line saying it went out. Raiders with no list get a window of the raid's drops to star.
+- Name the raid after its instance (MC, BWL), as the raid name box suggests, and stars reach wishlists before anyone zones in. The Wishlist window says when the raid's instance isn't known yet.
+- With a wishlist, your loot spec stays until the list is used up, and asking to change it says so.
+- When an item on your raid wishlist drops, the chat line says you are in for it already.
+- Close roll lights for a wished item when none of its wishers roll. After the roll timer every wisher may roll, and if none did, the item goes back to the raid as usual.
+- Undo win says to click Start to put the item up again. A wished item goes back on its winner's wishlist, so Start gives it to them again; to give it to someone else, use Give to player.
 - Whisper `!rlc wish` and `!rlc clear` to the host. `!rlc reserve` still works.
 - If the raid host can't take one item on your list (their copy doesn't know it, or it doesn't suit your loot spec), the rest still counts and you are told which item was left off.
 - A raid saved by an older version keeps its reserves, as one-item wishlists.
@@ -29,18 +36,17 @@ Per-release notes. For what the addon does, see the [README](README.md).
 **A simpler view for raiders.**
 
 - Raiders see Raid, Catalogue and Help. More, beside the tabs, shows Loot, History and Stats, and Less hides them again. Leaders, assistants, officers and the host see every tab.
-- When an item goes up, a raider gets the roll card. The window no longer opens by itself for them.
+- When an item goes up, a raider gets the roll card. The window no longer opens by itself for them. Closed the card with the X? Opening the window brings it back.
+- A guild officer sees every tab soon after login, without opening the guild window first.
+- Why can't I? on another class's item now says it isn't for your class, instead of asking you to pick a loot spec.
+- Loot tab: a tick marks items to come that are best for your loot spec, and the line under an item you can't take part in gives the same reason as Why can't I?.
 
 **Learn it together: a group demo.**
 
-- `/rlc groupdemo`: the group leader runs the made-up raid for the whole group. Everyone with this version gets a Join box, then you all say I want this, roll and win in the same raid. Your real raids and saved data are left alone, and no item is traded or given.
+- `/rlc groupdemo`: the group leader runs the made-up raid for the whole group. Everyone with this version gets a Join box. It opens with wishlists: the leader clicks Ask for wishlists and joiners star items in the Catalogue. Then the leader clicks Start raid, the boss loot appears (something for every spec, plus each joiner's wishes), and you all say I want this, roll and win in the same raid. Your real raids and saved data are left alone, and no item is traded or given.
 - `/rlc groupdemo` again asks anyone who missed it, and after the leader reloads it brings everyone back. `/rlc demo` leaves; from the leader it ends the demo for everyone. It can't start, and nobody is asked to join, while a raid is running.
-- The group demo has an item waiting for every class and spec, so each player can try I want this on something of their own.
 - An invite that arrives mid-fight waits: you are asked once the fight ends.
 - `/rlc report` keeps the group demo's /rolls, marked "(group demo)", so a short demo checks that rolls can be read.
-- Why can't I? on another class's item now says it isn't for your class, instead of asking you to pick a loot spec.
-- Close roll now lights for a reserved item when none of its reservers roll. After the roll timer it opens the item to everyone it suits; before, the button stayed grey and the item was stuck.
-- Loot tab: a tick marks items to come that are best for your loot spec, and the line under an item you can't take part in gives the same reason as Why can't I?.
 
 **Raid results out, old raids in.**
 

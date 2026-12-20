@@ -589,6 +589,7 @@ only from the session host (and `NEW` only from a leader or assistant).
     - `PLAYER_ENTERING_WORLD` fires entering a raid instance, and `GetInstanceInfo` is readable then (the stars sync for that instance).
     - A raider's tab row (Raid, Catalogue, Help, More) and More / Less survive `/reload`; the roll card appears and the window stays shut for a raider.
     - A guild officer rank with no group sees all six tabs (`C_GuildInfo.IsGuildOfficer` is true for officer ranks only, `GUILD_ROSTER_UPDATE` after login).
+    - `C_GuildInfo.GuildRoster()` at login: a guild officer sees every tab without opening the guild window.
     - Promote or demote in a raid changes the tabs without a reload.
     - The tab gold bar and glow on the narrower tabs, and More / Less, under DaylightUI.
     - A `?RES` list with one item the host can't take (`ctx.itemKnown` or
@@ -596,6 +597,15 @@ only from the session host (and `NEW` only from a leader or assistant).
       with a link (third return of `Rules.Intent`). A raid saved before
       wishlists loads with its reserves as one-item wishlists. A raider's
       copy shows at most one ask per `Rules.WISH_ASK_GAP`.
+    - Group demo with 2 accounts: it opens with wishlists open, the leader's
+      Ask for wishlists reaches the joiner, the joiner's stars in the made-up
+      Catalogue reach the raid, and Start raid drops the boss loot (something
+      for every spec, plus the joiner's wishes) on both copies.
+    - A roll card closed with X comes back when the main window opens
+      (`UI.window` `OnShow` hook in `RLC_UI_Card.lua`).
+    - Escape with the wishlist popup and the main window both open closes
+      both at once. Expected: that is how the game's special-frames list
+      (`UISpecialFrames`) works, not a bug.
 
 ## Dev tooling
 

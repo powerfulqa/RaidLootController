@@ -24,7 +24,8 @@ local ENTRIES = {
         a = "Raiders see Raid, Catalogue and Help. More, beside them, shows the rest. "
             .. "Raid leaders, assistants, guild officers and the raid's officers see every tab.\n\n"
             .. "They are in the order a raid night uses them:\n"
-            .. "- Raid: check your spec and make your wishlist, before the raid. Options..., top right, has Resync and Versions.\n"
+            .. "- Raid: check your spec and make your wishlist, before the raid. Options..., top right, has Resync "
+            .. "(and Versions, for leaders, assistants and officers).\n"
             .. "- Loot: the boss loot. Say you want an item and roll.\n"
             .. "- History: who won what, every roll.\n"
             .. "- Stats: raids attended and items won per player.\n"
@@ -43,8 +44,8 @@ local ENTRIES = {
         a = "Star items in the Catalogue with Wish: up to 5 per raid instance. When that raid runs, your stars "
             .. "go to it by themselves. On the Raid tab you can also shift-click an item link into the box, type "
             .. "an item ID or a name, or click Pick... for one of your stars. Click an item in the list to take it off.\n\n"
-            .. "Make it before the raid starts. If only you wished for an item, it is yours when the officer calls it. "
-            .. "If several players did, only they roll, regulars first.",
+            .. "Make it before the raid starts. If only you wished for an item, it is yours when the officer calls it, "
+            .. "if it is your first win. If several players did, only they roll, regulars first.",
         tab = "raid",
     },
     {
@@ -53,7 +54,7 @@ local ENTRIES = {
             .. GREEN
             .. "I want this"
             .. R
-            .. " if you can use it.\n\n"
+            .. " if you can use it. On an item from your wishlist you are in already: Not interested takes it off your list.\n\n"
             .. "The Loot tab (under More) lists all of the boss's loot, with Best for (the specs it is for) "
             .. "and a tick on items to come that are best for your loot spec.",
         tab = "loot",
@@ -90,31 +91,32 @@ local ENTRIES = {
     },
     {
         q = "2. Click New raid (Raid tab)",
-        a = "Raiders can now confirm their specs and make their wishlists. "
+        a = "Name it after the instance (MC, BWL), so stars reach wishlists before you zone in. "
+            .. "Raiders can now confirm their specs and make their wishlists. "
             .. "To make officers, click a player, then Make officer.",
         tab = "raid",
     },
     {
-        q = "3. Click Start raid (Raid tab)",
-        a = "Or just pull the first boss. Wishlists and specs close.",
-        tab = "raid",
-    },
-    {
-        q = "Ask for wishlists (Raid tab, before the raid)",
+        q = "3. Ask for wishlists (Raid tab, optional)",
         a = "While wishlists are open, Ask for wishlists sends the whole raid a nudge, once a minute at most. "
             .. "Raiders with no wishlist get a small window listing the raid's drops by boss, for their spec: "
             .. "click the items they want, up to 5, then Done. Raiders who already have one get one chat line "
-            .. "with their items. In a fight the window waits until the fight ends.\n\n"
+            .. "with their items. In a fight the window waits until the fight ends. You get a line saying it went out.\n\n"
             .. "You can ask if you are the raid host, an officer, or the group leader or an assistant.",
         tab = "raid",
     },
     {
-        q = "4. Add the loot (Loot tab)",
+        q = "4. Click Start raid (Raid tab)",
+        a = "Or just pull the first boss. Wishlists and specs close.",
+        tab = "raid",
+    },
+    {
+        q = "5. Add the loot (Loot tab)",
         a = "After a kill, open the loot window and click Add from loot. " .. "The items show on everyone's Loot tab.",
         tab = "loot",
     },
     {
-        q = "5. For each item: Start, Call roll, Close roll",
+        q = "6. For each item: Start, Call roll, Close roll",
         a = "The button for the next step is always in the same place, bottom left, and glows.\n"
             .. "- Pick the item and click Start. Players click I want this.\n"
             .. "- Click Call roll (not during a boss fight). The addon works out who may roll.\n"
@@ -122,19 +124,21 @@ local ENTRIES = {
             .. "The highest roll wins.\n\n"
             .. "Officers set the roll timer in Options... on the Raid tab (15 to 60 seconds). "
             .. "It is how long the raid gets to say I want this, and then to roll.\n\n"
-            .. "If nobody the item suits wants it, Call roll opens it to everyone.",
+            .. "If nobody the item suits wants it, Call roll opens it to everyone. On a wished item only its "
+            .. "wishers roll; if just one of them can take it, Call roll gives it to them with no roll and tells the raid why.",
         tab = "loot",
     },
     {
-        q = "6. Hand the item over",
+        q = "7. Hand the item over",
         a = "With Master Looter, the addon gives it to the winner from the loot window. "
             .. "If it can't (window closed, full bags), the item goes on the Raid tab's still-to-trade "
             .. "list and glows green in your bags. Trade the winner and it is put in the trade window.",
         tab = "raid",
     },
     {
-        q = "7. Fix a mistake",
-        a = "- Undo win: take back a wrong win. The item goes back up.\n"
+        q = "8. Fix a mistake",
+        a = "- Undo win: take back a wrong win, then click Start to put the item up again. A wished item goes back on "
+            .. "its winner's wishlist, so Start gives it to them again. To give it to someone else, use Give to player.\n"
             .. "- Who can roll: change the specs an item is for.\n"
             .. "- Give to player: give it by hand.\n"
             .. "- Unlock or Set spec: on the Raid tab, click the player first.\n\n"
@@ -142,7 +146,7 @@ local ENTRIES = {
         tab = "loot",
     },
     {
-        q = "8. After the raid",
+        q = "9. After the raid",
         a = "The raid host clicks End raid on the Raid tab. On the History tab, Discord gives the loot and "
             .. "who was there to paste into Discord, and CSV the same for a spreadsheet.",
         tab = "history",
@@ -150,8 +154,8 @@ local ENTRIES = {
     {
         q = "Example",
         a = "A boss drops a plate helm with strength. You click Add from loot, pick the helm and click "
-            .. "Start. Two warriors and a paladin click I want this. One warrior already won an item "
-            .. "tonight, so the addon leaves that warrior out. You click Call roll, the other two "
+            .. "Start. Two warriors and a paladin want it. One warrior already won an item tonight, "
+            .. "so only the other two can ask: they click I want this. You click Call roll, they "
             .. "roll, you click Close roll, and the higher roll gets the helm.",
     },
 
@@ -195,9 +199,12 @@ local ENTRIES = {
     {
         q = "How do I show the addon to a few people at once?",
         a = "Form a group with them, then the group leader types /rlc groupdemo. Everyone in the group with "
-            .. "the newest version gets a Join box. Yes puts them in the same made-up raid: they say I want this, "
-            .. "/roll and win items, while the leader runs the loot with the glowing buttons. Every class has "
-            .. "an item waiting. Joiners see what a raider sees: Raid, Catalogue and Help, and the roll card. "
+            .. "the newest version gets a Join box. Yes puts them in the same made-up raid, with wishlists open: "
+            .. "the leader clicks Ask for wishlists and joiners star items in the Catalogue. Then the leader clicks "
+            .. "Start raid and the boss loot appears: something for every spec, and each joiner's wishes. Joiners say "
+            .. "I want this, /roll and win items, while the leader runs the loot with the glowing buttons. "
+            .. "Joiners see the tabs they would in a real raid: raiders get Raid, Catalogue, Help and the roll card, "
+            .. "and an assistant or guild officer sees every tab. "
             .. "Your real raids and saved data are left alone, and no item is ever traded or given.\n\n"
             .. "/rlc groupdemo again asks anyone who missed it, or brings everyone back after the leader "
             .. "reloads. /rlc demo leaves; from the leader it ends the demo for everyone. End it before the "
@@ -207,7 +214,7 @@ local ENTRIES = {
     { section = "rolling", title = "Rolling for loot" },
     {
         q = "How do I roll for an item? Where is the Roll button?",
-        a = "On the Loot tab, pick the item and click "
+        a = "On the roll card that pops up (or the Loot tab, under More), click "
             .. GREEN
             .. "I want this"
             .. R
@@ -225,26 +232,26 @@ local ENTRIES = {
             .. "seconds after someone wins it. It shows the item, a bar counting down the wait before rolls "
             .. "can be called or closed, how many have rolled, and everyone in the roll with the best roll "
             .. "first. The winner is lit in gold.\n\n"
-            .. "I want this and Roll work there too. Drag it to move it. The X hides it for that item until "
-            .. "rolls are called. /rlc card turns it off for good.",
+            .. "I want this and Roll work there too, and typing /roll works too. Drag it to move it. The X hides it "
+            .. "for that item until rolls are called or you open the window. /rlc card turns it off for good.",
         tab = "loot",
     },
     {
         q = 'Why is a button glowing? What is the "Next:" line?',
-        a = "A glowing button is the next thing you can click. For raiders that is I want this, then Roll. "
-            .. "Officers and the raid host get a glowing button too: New raid, Start raid, Add from loot, "
-            .. "Start, Call roll, Close roll, whatever comes next.\n\n"
+        a = "A glowing button is the next thing you can click: New raid, Start raid, Add from loot, "
+            .. "Start, Call roll, Close roll, whatever comes next. "
+            .. "For raiders, I want this and Roll are on the roll card.\n\n"
             .. 'The "Next:" line at the top of the window says the same in words. '
             .. "The minimap button glows too, in case you closed the window.",
         tab = "loot",
     },
     {
         q = "Why can't I roll on this item?",
-        a = "Click Why can't I? on the Loot tab (where I want this would be): it names the one rule "
+        a = "Click Why can't I? on the roll card or the Loot tab (where I want this would be): it names the one rule "
             .. "in your way. The usual reasons:\n"
             .. "- Rolls have not been called yet.\n"
             .. "- You already won an item this raid. You can roll again if nobody without an item wants it.\n"
-            .. "- The item is not for your spec (see Best for).\n"
+            .. "- The item is not for your spec (see Best for: Loot tab, under More).\n"
             .. "- Someone wished for it, so only the players who wished for it roll.\n"
             .. "- You wished for it too, but players without an item who wished for it roll first.\n"
             .. "- You already won an item, and another wisher has not, so that wisher rolls first.\n"
@@ -331,8 +338,10 @@ local ENTRIES = {
             .. "You can also add items on the Raid tab: shift-click an item into the box, type its item ID or a name, "
             .. "or click Pick... for a star. Only gear your class and loot spec can use is allowed. "
             .. "It is checked again when the item comes up. You must be in the group when it drops.\n\n"
-            .. "If nobody else wished for an item, it's yours when the officer calls it, with no roll. "
+            .. "If nobody else wished for an item and it is your first win, it's yours when the officer calls it, with no roll. "
             .. "If several players wished for it, only they roll: those without an item yet first, then regulars before others.\n\n"
+            .. "Changed your mind? Click Not interested when the item comes up: it leaves your wishlist, and the host "
+            .. "leaves you out of it.\n\n"
             .. "No addon? Whisper the raid host: !rlc wish, then shift-click the item (or type its ID). "
             .. "!rlc clear empties your list. The host's addon whispers back.",
         tab = "raid",
@@ -346,8 +355,8 @@ local ENTRIES = {
     {
         q = "I won an item first. Do I keep my other wishes?",
         a = "Yes. Your other wishes stay on your list, but winning an item takes that item off it.\n\n"
-            .. "A player who has won an item steps aside: players without one who wished for the same item roll "
-            .. "first. Only when every other wisher has won one too do you all roll.",
+            .. "If you already won an item, other wishers without one roll first. If you are the only wisher, it goes "
+            .. "up like any item. If every wisher has won one, you all roll.",
     },
     {
         q = "The raid host left an item off my wishlist.",
@@ -356,11 +365,14 @@ local ENTRIES = {
         tab = "raid",
     },
     {
-        q = "What happens when I ask for wishlists?",
-        a = "A small window opens with the raid's drops by boss, for your spec. Click an item to star it, "
-            .. "up to 5, then Done (Escape closes it too). The window shuts when wishlists close. "
+        q = "A Wishlist window popped up. What is it?",
+        a = "Someone running the raid asked everyone for wishlists. The window lists the raid's drops by boss, "
+            .. "for your spec. Click an item to star it, up to 5, then Done (Escape closes it too). "
+            .. "The window shuts when wishlists close. "
             .. "If you already have a wishlist, you get one chat line with your items instead. "
-            .. "In a fight it waits until the fight ends.",
+            .. "In a fight it waits until the fight ends.\n\n"
+            .. "If it says the raid's instance isn't known yet, star items in the Catalogue: they reach your "
+            .. "wishlist once you are inside.",
         tab = "raid",
     },
     {
@@ -429,7 +441,8 @@ local ENTRIES = {
             .. "- Who can roll: change the specs it is for.\n"
             .. "- Give to player: give it to the player you clicked in the list.\n"
             .. "- Remove item: take it off the list. It still shows in History.\n"
-            .. "- Undo win: take back a win given by mistake. The item goes back up and the winner is unlocked.",
+            .. "- Undo win: take back a win given by mistake. The winner is unlocked and the item waits for Start again. "
+            .. "A wished item goes back on its winner's wishlist: to give it to someone else, use Give to player.",
         tab = "loot",
     },
     {
@@ -530,7 +543,9 @@ local ENTRIES = {
         q = "How do I keep a wishlist?",
         a = "On the Catalogue tab, pick an item and click Wish. It gets a star, and the star is your wishlist. "
             .. "Up to 5 stars per raid instance; a full instance says so, so take one off first. "
-            .. "Only gear that suits your loot spec can be starred. Click Wish again to take the star off.\n\n"
+            .. "Only gear that suits your loot spec can be starred. Click Unwish to take the star off. "
+            .. "Once tonight's wishlists close, that doesn't change tonight's list: click Not interested when the "
+            .. "item comes up.\n\n"
             .. "The Wishlist button shows your starred items from every boss, and when one drops you get a chat line "
             .. "and a sound (/rlc wishsound turns the sound off). Item tooltips say On your wishlist. "
             .. "Each character has its own list.\n\n"
@@ -602,8 +617,9 @@ local ENTRIES = {
     },
     {
         q = "Who in the raid or guild has the addon?",
-        a = "Versions (Options... at the top right of the Raid tab) lists every player known to have the addon, with their version and "
+        a = "Versions lists every player known to have the addon, with their version and "
             .. "whether they are in your group. Players without it are not listed. "
+            .. "Open it with /rlc versions, or Options... at the top right of the Raid tab (leaders, assistants and officers). "
             .. "Copy list gives the ones in your group as text, to take attendance.\n\n"
             .. "Players answer when you join the group. Check again asks your group and your guild, "
             .. "and so does Ask guild on the Catalogue tab. "
