@@ -63,7 +63,10 @@ local wishBtn = Button(cp, "Wish", 70, function()
         NS.Unstar({ id })
         local S = NS.S()
         if S and S.phase ~= "ended" and not NS.WishesOpen(S) and Rules.Wished(S, NS.Me(), id) then
-            NS.Notice("Unstarred. Tonight's wishlist is closed, so it still counts tonight: click Not interested when it comes up.", true)
+            NS.Notice(
+                "Unstarred. Tonight's wishlist is closed, so it still counts tonight: click Not interested when it comes up.",
+                true
+            )
         end
     elseif id then
         local ok, why = NS.Star(id)
