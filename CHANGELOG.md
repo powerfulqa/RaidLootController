@@ -6,6 +6,12 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ### Unreleased
 
+**Everyone in the raid needs this version.**
+
+- Raids now sync for everyone. Since the game stopped giving realm names (November), copies could name the same player two ways, and a raider's copy then ignored the raid leader's raid. Players are now named "First Surname" on every copy, as the game itself names them. Your saved raids, specs and wishlist are updated once when you log in.
+- Copies older than this one no longer hear a raid run by this one, and the other way round. Options... > Versions shows who needs the update, and Whisper link sends it.
+- `/rlc demo` no longer stops with an error when the game can't read your name yet; it says so instead.
+
 **Learn it together: a group demo.**
 
 - `/rlc groupdemo`: the group leader runs the made-up raid for the whole group. Everyone with this version gets a Join box, then you all say I want this, roll and win in the same raid. Your real raids and saved data are left alone, and no item is traded or given.

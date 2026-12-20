@@ -15,7 +15,7 @@ the end as open until someone ticks it off in a real group.
 | `RLC_Kit.lua` | Serv's shared kit, byte-identical to WoWClearance's `WoWClearance_Kit.lua`: palette, chat printer, `CanRead`, Help `Highlight`, glow, resize grip, copy window, minimap button and tooltip. Edit it here only, then `tools/sync-kit.sh` copies it across (`--check` compares). Loads first. |
 | `RLC_Rules.lua` | The loot rules and session model. Pure Lua, no WoW API. `Apply` (primitive ops), `Intent` (requests -> ops, host only), `Snapshot`, wire codec, roll-line parser, and a saved raid in and out (`HistoryText` for Discord, `HistoryCSV`, `ImportCSV` with `discordRows` for raid posts pasted from Discord, `ImportName`, `NameIndex`). `Rules.Cut` is the one way to shorten text (never splits a UTF-8 letter). |
 | `RLC_Core.lua` | Saved data, names, roster, `NS.ApplyOps` / `NS.HandleRequest` / `NS.Act`, events, slash commands. Also who has the addon (`NS.versions`, the `CV` ping: `NS.AskVersions`, `NS.OnVersion`), the shared wins index (`NS.Wins`, from `Rules.Wins`), the per-character wishlist (`NS.Wish`) and `NS.IsOnline`. |
-| `RLC_Net.lua` | Addon-message queue (prefix `RLC1`; `RLCD` in a group demo), throttle, chat lockdown wait, trust checks on receive. |
+| `RLC_Net.lua` | Addon-message queue (prefix `RLC2`, `RLC1` before v0.13.0; `RLCD` in a group demo), throttle, chat lockdown wait, trust checks on receive. |
 | `RLC_Loot.lua` | Roll lines from `CHAT_MSG_SYSTEM`, loot window, master loot, trade delivery, tooltip class line, the "RaidLoot:" tooltip lines and the green marks on owed items in bags. |
 | `AGENTS.md` | Licence notes for AI coding tools, shipped in the release zip so a tool reading an installed copy sees them. Must stay in step with `LICENSE`. |
 | `Bindings.xml` | The open/close key binding (labels and `RaidLootController_Toggle` in `RLC_Core.lua`). Shipped in the release zip. |
@@ -63,6 +63,11 @@ only from the session host (and `NEW` only from a leader or assistant).
   realm) and as "Serv Aszune" (roll lines, likely other chat). Never
   compare raw names: run every name read from the game through
   `NS.Canon`, and name units with `NS.UnitIdentity`. Measured 2026-10-09.
+- **A player is "First Surname", with no realm** (since v0.13.0; `NS.Full`).
+  The game has given no realm name since 2026-11-20, and copies that each
+  stamped players with their own saved realm (or none, "Name-") refused one
+  another's raids (a tester's "bad NEW", 2026-12-20). `NS.DropRealms` migrates
+  a save once (`DB.noRealms`). Never build a name with a realm again.
 - Wire input is untrusted: validate in `Rules.Apply` / `Rules.Intent`, never
   in the UI.
 - Player-facing text is short and plain. No em dashes (U+2014) anywhere.
@@ -72,7 +77,7 @@ only from the session host (and `NEW` only from a leader or assistant).
   Also `for f in RLC_*.lua; do luac5.1 -p $f; done`: `tests/test_load.lua` loads every file the `.toc` lists
   with the game stubbed and draws every tab, but only the compiler sees the 200-locals-per-chunk limit (`RLC_UI.lua` holds
   137 after the Raid page moved to `RLC_UI_Raid.lua` on 2026-12-06; luac5.1 -p is the check).
-- Three addon-message prefixes: `RLC1` (live session), `RLCC` (catalogue),
+- Three addon-message prefixes: `RLC2` (live session; `RLC1` until names lost their realm), `RLCC` (catalogue),
   so a catalogue upload never takes the send budget live rolls need, and
   `RLCD` (group demo), so a demo never reaches a real raid or a copy older
   than it. The client gives each prefix its own allowance (10 at once, then
@@ -545,6 +550,21 @@ only from the session host (and `NEW` only from a leader or assistant).
     - A long raid's Discord text comes one part per click ("part 1 of 2").
     - Loot tab: the `ReadyCheck-Ready` tick on queue rows best for your
       spec, and the line under an item reads as Why can't I?.
+45. Names without a realm (2026-12-20), unmeasured in game. A tester's copy
+    named them "Nerhtal Althali-" (no realm known) and `/rlc demo` threw
+    "bad NEW"; the host's copy said "-CAMWOWEU5Realm1PvE", so raids could
+    not sync between copies installed before and after 2026-11-20.
+    - First login with v0.13.0 migrates the save once (`NS.DropRealms`,
+      `DB.noRealms`): History, classes, spec, wishlist and Catalogue
+      "seen by" read "First Surname". Tried 2026-12-20 on a copy of the
+      author's real save: 744 names changed, nothing else.
+    - `/rlc report` shows "Names:" (me, the game's and the saved realm, the
+      group's names) and "Heard:" (messages per prefix, prefix registration
+      codes, last unknown sender, last raid refused). In a group test every
+      copy's "Names:" line should list the same spellings.
+    - A raid and a group demo sync between a copy installed before
+      2026-11-20 and a fresh one. Raids run on `RLC2`; a v0.12 copy hears
+      nothing from them (Versions still lists it, on `RLCC`).
 
 ## Dev tooling
 

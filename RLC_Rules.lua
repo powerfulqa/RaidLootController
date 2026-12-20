@@ -165,15 +165,17 @@ function Rules.ClassBit(classID)
     return 2 ^ (classID - 1)
 end
 
--- Full player names only: "Name-Realm", or "First Surname-Realm" on a
--- client with surnames (one space inside the name part). Anything else from
--- the wire is junk. No "|" (UI escape codes), "," (the CSV codec) or "^"
--- (the op separator, which the encoder strips).
+-- Full player names only: "First Surname" (Forever: unique in the region,
+-- so no realm), "Name-Realm" on a client without surnames, or "First
+-- Surname-Realm" as saved before v0.13.0. Anything else from the wire is
+-- junk. No "|" (UI escape codes), "," (the CSV codec) or "^" (the op
+-- separator, which the encoder strips).
 function Rules.ValidName(s)
     return type(s) == "string"
         and #s <= 64
         and (
-            s:match("^[^%s%-|,%^]+%-[^%s%-|,%^]+$") ~= nil
+            s:match("^[^%s%-|,%^]+ [^%s%-|,%^]+$") ~= nil
+            or s:match("^[^%s%-|,%^]+%-[^%s%-|,%^]+$") ~= nil
             or s:match("^[^%s%-|,%^]+ [^%s%-|,%^]+%-[^%s%-|,%^]+$") ~= nil
         )
 end
@@ -2238,7 +2240,7 @@ end
 
 -- Known players for the import, by how a sheet may shorten them: "first
 -- surname" and "first" (lower case) to the full name, false when two
--- players share it. From full names ("First Surname-Realm").
+-- players share it. From full names ("First Surname", or with "-Realm").
 function Rules.NameIndex(fullNames)
     local index = {}
     local function put(key, full)
@@ -2249,8 +2251,8 @@ function Rules.NameIndex(fullNames)
         end
     end
     for _, full in ipairs(fullNames) do
-        local short = full:match("^(.-)%-[^%-]+$")
-        if short and short:find(" ", 1, true) then
+        local short = full:match("^(.-)%-[^%-]+$") or full
+        if short:find(" ", 1, true) then
             put(short:lower(), full)
             put(short:match("^%S+"):lower(), full)
         end
@@ -2264,8 +2266,9 @@ end
 -- allows a capital only at the start of each name). Without a realm, a
 -- known player (index, Rules.NameIndex) is that player, realm and all;
 -- else it gets ours (`realm`). "Name-Realm" with our realm is a name
--- without a surname. nil when it is not a name, or a first name nobody
--- (or more than one player) known has.
+-- without a surname. With `realm` nil names carry no realm (Forever since
+-- v0.13.0): "First Surname", any realm in the sheet dropped. nil when it is
+-- not a name, or a first name nobody (or more than one player) known has.
 function Rules.ImportName(s, realm, index)
     index = index or {}
     s = tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -2286,10 +2289,10 @@ function Rules.ImportName(s, realm, index)
         s = s:sub(1, cap - 1) .. " " .. s:sub(cap)
     end
     local typed = Rules.TypedName(base or s)
-    if typed and not r and index[typed:lower()] then
+    if typed and (not r or not realm) and index[typed:lower()] then
         return index[typed:lower()]
     end
-    local name = typed and typed .. "-" .. (r or realm or "")
+    local name = typed and (realm and typed .. "-" .. (r or realm) or typed)
     return Rules.ValidName(name) and not (r or ""):find("^[^%a\128-\255]") and name or nil
 end
 

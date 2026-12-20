@@ -343,6 +343,12 @@ end
 
 -- Demo mode on with the made-up raid, hosted by us.
 local function start(group)
+    -- The demo raid is hosted in our name: one the game cannot read yet
+    -- stopped it halfway, with the made-up data already swapped in.
+    if not Rules.ValidName(NS.Me()) then
+        NS.Notice("Your character name can't be read yet. Try again in a moment.")
+        return false
+    end
     local now = GetServerTime()
     local db = fakeDB(now)
     db.owed[full("Shade")] = { "item:16453" }
@@ -354,6 +360,7 @@ local function start(group)
         db.session = apply(db.session, { "DRY", name })
     end
     NS.Show()
+    return true
 end
 
 function Demo.Toggle()
@@ -363,7 +370,9 @@ function Demo.Toggle()
         Demo.Stop()
         return
     end
-    start()
+    if not start() then
+        return
+    end
     NS.Print("Demo mode on: a made-up raid to look around. Nothing is sent or saved. /rlc demo again to leave.")
     NS.Print("Real Forever raids and bosses, but which boss drops which item is made up.")
 end
@@ -404,7 +413,9 @@ function Demo.StartGroup()
         return
     end
     if Demo.group ~= NS.Me() then
-        start(true) -- a fresh raid, also in place of a solo demo
+        if not start(true) then -- a fresh raid, also in place of a solo demo
+            return
+        end
         Demo.group, Demo.joined = NS.Me(), {}
     end
     NS.Net.Queue({ "DEMO", "on" })

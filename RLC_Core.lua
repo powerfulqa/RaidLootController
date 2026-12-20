@@ -219,6 +219,19 @@ function NS.BugReport()
         known, stale = known + 1, stale + (r.stale and 1 or 0)
     end
     add("Roster: %d known, %d not readable right now", known, stale)
+    -- Names must read the same on every copy (v0.13.0 dropped the realm).
+    local names = {}
+    for name in pairs(NS.roster) do
+        names[#names + 1] = name
+    end
+    table.sort(names)
+    add(
+        "Names: me %s; realm from the game %q, saved %q; group: %s",
+        tostring(NS.Me()),
+        tostring(GetNormalizedRealmName()),
+        tostring(RaidLootControllerDB.realm),
+        #names > 0 and table.concat(names, ", ") or "none"
+    )
     local demo = NS.Demo or {}
     add(
         "Demo: %s, debug: %s",
@@ -243,6 +256,7 @@ function NS.BugReport()
     add("Tabs loaded: %s", table.concat(tabs, ", "))
     add("Net: %s", NS.Net.Status())
     add("Dropped messages: %s", NS.Net.Dropped())
+    add("Heard: %s", NS.Net.Heard())
     add("Chat lockdown: %s", tostring(C_ChatInfo.InChatMessagingLockdown()))
     if S then
         local n, officers = 0, 0
@@ -319,8 +333,14 @@ function NS.BugReport()
 end
 
 -- ---- names -----------------------------------------------------------------
--- Everything inside the addon names a player one way: "Display-Realm",
--- where Display is "First Surname" on a client with surnames.
+-- Everything inside the addon names a player one way: "First Surname", as
+-- the game itself sends it in addon messages and roll lines. Forever names
+-- are unique in the region, so no realm (v0.13.0). Before, names were
+-- "First Surname-Realm", and since 2026-11-20 the game gives no realm name:
+-- each copy stamped every player with the realm it had saved, or none, and
+-- a raider's copy then refused the host's raid as someone else's (seen in a
+-- group demo 2026-12-20). A realm is still added to a name without a
+-- surname (a client without them), as before.
 --
 -- Forever has character surnames, and the game does not spell a name the
 -- same way everywhere: roll lines say "Serv Aszune", while UnitName returns
@@ -351,11 +371,17 @@ end
 
 NS.Realm = realm -- ours, as names carry it ("" until the game says)
 
+-- The canonical name for any full spelling: "First Surname" (a realm after
+-- it dropped), or "Name-Realm" for a name without a surname.
 function NS.Full(name)
     if type(name) ~= "string" or name == "" then
         return nil
     end
-    if name:find("-", 1, true) then
+    local base = name:match("^(.-)%-[^%-]*$")
+    if base and base:find(" ", 1, true) then
+        return base
+    end
+    if base or name:find(" ", 1, true) then
         return name
     end
     return realm() ~= "" and (name .. "-" .. realm()) or nil
@@ -424,6 +450,10 @@ local function unitIdentity(unit)
     if not display then
         return nil
     end
+    if display:find(" ", 1, true) then
+        return display, (display:match(FIRST_NAME) or display)
+    end
+    -- No surname: "Name-Realm", as names were before v0.13.0.
     local _, unitRealm = UnitFullName(unit)
     if not NS.CanRead(unitRealm) then
         unitRealm = nil
@@ -460,7 +490,9 @@ local function addAliases(canon, first)
         addAlias(fullAliases, k, canon)
     end
     addAlias(aliases, first:lower(), canon)
-    addAlias(aliases, (first .. "-" .. r):lower(), canon)
+    if r ~= "" then
+        addAlias(aliases, (first .. "-" .. r):lower(), canon)
+    end
 end
 
 -- Any spelling of a player's name -> the canonical name. `strict` (roll
@@ -476,10 +508,12 @@ function NS.Canon(name, strict)
     local hit = t[name:lower()]
     local base, r = name:match("^(.-)%-(.+)$")
     if hit == nil and base then
-        -- "First Surname-Realm" where the realm part differs in spacing:
-        -- only when it is the realm of the player it matches.
+        -- "First Surname-Realm": the player "First Surname", whatever the
+        -- realm says. A name that carries a realm (no surname) only when it
+        -- is that player's realm.
         hit = t[base:lower()]
-        if hit and (hit:match("%-([^%-]+)$") or ""):lower() ~= r:gsub("[%s%-]", ""):lower() then
+        local hr = hit and hit:match("%-([^%-]+)$")
+        if hr and hr:lower() ~= r:gsub("[%s%-]", ""):lower() then
             hit = nil
         end
     end
@@ -493,9 +527,14 @@ end
 
 local myName
 function NS.Me()
-    -- Not cached before login knows the realm: "Name-" would stick.
-    myName = myName or (realm() ~= "" and unitIdentity("player") or nil)
-    return myName or (unitIdentity("player"))
+    -- Not cached while the name is unreadable or still has no realm part
+    -- ("Name-" on a client without surnames, before login knows the realm).
+    if not myName then
+        local me = unitIdentity("player")
+        myName = me and Rules.ValidName(me) and me or nil
+        return myName or me
+    end
+    return myName
 end
 
 -- Whether wins in session S may be handed over by this client without
@@ -1286,6 +1325,76 @@ frame:SetScript("OnEvent", function(_, event, ...)
     end
 end)
 
+-- v0.13.0: names lose their realm ("First Surname-Realm" -> "First
+-- Surname", see NS.Full), in keys and values alike, and a raid id
+-- "Host-Realm-time" becomes "Host-time" (a host's resend is checked against
+-- it). Only realms seen where a name sits (a raid's host, attendance and
+-- specs, class, spec and wishlist keys, DB.realm), or none at all ("Name-", saved by a copy that
+-- never knew its realm), so a raid title is never cut. Once per save.
+function NS.DropRealms(DB)
+    local realms = { [""] = true }
+    local function learn(name)
+        local r = type(name) == "string" and name:match("^[^%s%-]+ [^%s%-]+%-([^%s%-]+)$")
+        if r then
+            realms[r] = true
+        end
+    end
+    learn("a b-" .. tostring(DB.realm or ""))
+    for _, t in ipairs({ DB.classes or {}, DB.mySpec or {}, DB.wish or {} }) do
+        for k in pairs(t) do
+            learn(k)
+        end
+    end
+    for _, rec in pairs(DB.history or {}) do
+        if type(rec) == "table" then
+            learn(rec.host)
+            for _, set in ipairs({ rec.att or {}, rec.specs or {} }) do
+                for k in pairs(set) do
+                    learn(k)
+                end
+            end
+        end
+    end
+    learn(type(DB.session) == "table" and DB.session.host)
+    local function fix(v)
+        if type(v) ~= "string" then
+            return v
+        end
+        local base, r = v:match("^([^%s%-]+ [^%s%-]+)%-([^%s%-]*)$")
+        if base and realms[r] then
+            return base
+        end
+        local host, r2, t = v:match("^([^%s%-]+ [^%s%-]+)%-([^%s%-]*)%-(%d+)$")
+        return host and realms[r2] and (host .. "-" .. t) or v
+    end
+    local seen = {}
+    local function walk(t)
+        if seen[t] then
+            return
+        end
+        seen[t] = true
+        local moves = {}
+        for k, v in pairs(t) do
+            if type(v) == "table" then
+                walk(v)
+            elseif fix(v) ~= v then
+                t[k] = fix(v) -- an existing key: allowed while iterating
+            end
+            if fix(k) ~= k then
+                moves[#moves + 1] = k
+            end
+        end
+        for _, k in ipairs(moves) do
+            local nk = fix(k)
+            if t[nk] == nil then
+                t[nk] = t[k] -- a name saved both ways keeps the newer entry
+            end
+            t[k] = nil
+        end
+    end
+    walk(DB)
+end
+
 NS.On("ADDON_LOADED", function(name)
     if name ~= ADDON then
         return
@@ -1297,8 +1406,8 @@ NS.On("ADDON_LOADED", function(name)
     DB.owed = type(DB.owed) == "table" and DB.owed or {}
     DB.catalog = type(DB.catalog) == "table" and DB.catalog or {}
     DB.rollLog = type(DB.rollLog) == "table" and DB.rollLog or {} -- roll lines the host saw (RLC_Loot.lua)
-    DB.mySpec = type(DB.mySpec) == "table" and DB.mySpec or {} -- "Name-Realm" -> spec picked by hand
-    -- "Name-Realm" -> itemID -> true: each character's Catalogue wishlist (NS.Wish).
+    DB.mySpec = type(DB.mySpec) == "table" and DB.mySpec or {} -- "First Surname" -> spec picked by hand
+    -- "First Surname" -> itemID -> true: each character's Catalogue wishlist (NS.Wish).
     DB.wish = type(DB.wish) == "table" and DB.wish or {}
     for key, list in pairs(DB.wish) do
         if type(list) ~= "table" then
@@ -1309,13 +1418,17 @@ NS.On("ADDON_LOADED", function(name)
         DB.announce = true
     end
     DB.minQuality = tonumber(DB.minQuality) or 3
-    -- "Name-Realm" -> when we whispered them the download link (Versions
+    -- "First Surname" -> when we whispered them the download link (Versions
     -- tab), kept a day so a /reload does not whisper them again.
     DB.whispered = type(DB.whispered) == "table" and DB.whispered or {}
     for who, at in pairs(DB.whispered) do
         if type(at) ~= "number" or GetServerTime() - at > 86400 then
             DB.whispered[who] = nil
         end
+    end
+    if not DB.noRealms then
+        NS.DropRealms(DB)
+        DB.noRealms = true
     end
     if type(DB.session) ~= "table" or DB.session.v ~= 1 then
         DB.session = nil

@@ -20,7 +20,10 @@ NS.Net = Net
 
 -- Two prefixes, so a large catalogue upload never eats the send budget that
 -- live rolls need (the client throttles per prefix).
-local PREFIX = "RLC1" -- live session; trailing 1 = protocol version
+-- Live session; the digit is the protocol version. 2 since v0.13.0, when
+-- names lost their realm: a v0.12 copy names players differently, so it
+-- hears nothing rather than half a raid.
+local PREFIX = "RLC2"
 local CAT_PREFIX = "RLCC" -- loot catalogue sharing
 -- A group demo (/rlc groupdemo, RLC_Demo.lua) on a prefix of its own: real
 -- raids never read its ops, and copies older than it never hear it.
@@ -30,9 +33,11 @@ local BURST, REGEN = 6, 1 -- messages in a burst, messages per second after
 
 -- MANDATORY on this client: without it CHAT_MSG_ADDON is never delivered
 -- for a prefix, and the symptom is silence, not an error.
-C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
-C_ChatInfo.RegisterAddonMessagePrefix(CAT_PREFIX)
-C_ChatInfo.RegisterAddonMessagePrefix(DEMO_PREFIX)
+-- The result codes go in /rlc report (0 is Success).
+local registered = {}
+for _, p in ipairs({ PREFIX, CAT_PREFIX, DEMO_PREFIX }) do
+    registered[#registered + 1] = p .. " " .. tostring(C_ChatInfo.RegisterAddonMessagePrefix(p))
+end
 
 local function groupChannel()
     if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
@@ -291,13 +296,27 @@ local dropped = {}
 local function drop(why, n)
     dropped[why] = (dropped[why] or 0) + (n or 1)
 end
-function Net.Dropped()
+-- Messages read per prefix, and the last sender spelling that matched
+-- nobody and the last raid refused: what a sync that "does nothing" shows.
+local heard, lastUnknown, lastRefused = {}, nil, nil
+local function counts(t)
     local out = {}
-    for why, n in pairs(dropped) do
-        out[#out + 1] = why .. " " .. n
+    for k, n in pairs(t) do
+        out[#out + 1] = k .. " " .. n
     end
     table.sort(out)
     return #out > 0 and table.concat(out, ", ") or "none"
+end
+function Net.Dropped()
+    return counts(dropped)
+end
+function Net.Heard()
+    return ("%s; prefixes registered: %s; last unknown sender: %s; last raid refused: %s"):format(
+        counts(heard),
+        table.concat(registered, ", "),
+        tostring(lastUnknown),
+        tostring(lastRefused)
+    )
 end
 -- A snapshot of the session we already hold that we did not ask for (sent
 -- for someone else): { host, left = ops still to skip, untilT } (skipSnap,
@@ -331,17 +350,17 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
         return
     end
     NS.FlushRoster()
+    heard[prefix] = (heard[prefix] or 0) + 1
     -- The full spelling first: a newcomer sharing a first name must not
     -- silence a raider whose name has no surname.
     local raw = sender
     sender = NS.Canon(sender, true) or NS.Canon(sender)
     local me = NS.Me()
     if not sender then
-        if prefix == PREFIX then
-            drop("unknown sender")
-            if NS.debug then
-                NS.Print("debug: dropped a message: sender %s is not a name I know", tostring(raw))
-            end
+        drop("unknown sender " .. prefix)
+        lastUnknown = raw
+        if NS.debug then
+            NS.Print("debug: dropped a message: sender %s is not a name I know", tostring(raw))
         end
         return
     elseif sender == me then
@@ -429,6 +448,7 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
             refusedNew[sender] = nil
             if not acceptNew(S, op, sender) then
                 drop("new raid refused")
+                lastRefused = ("from %s (read as %s), host %s"):format(raw, sender, tostring(op[3]))
                 refusedNew[sender] = true -- its later ops are not a missed NEW
                 if op[3] == sender then
                     NS.OtherHost(sender) -- their own raid, which we keep out

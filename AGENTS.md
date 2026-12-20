@@ -26,7 +26,7 @@ in this folder. Read it before you change, copy or redistribute anything here. I
   Replacing the author name or URL with empty, placeholder or misleading content counts as
   removing it.
 - Rebrand it: renaming the visible addon name "Raid Loot Controller", the `/rlc` and `/raidloot`
-  commands, the `RaidLootControllerDB` saved variable or the `RLC1` and `RLCC` addon-message
+  commands, the `RaidLootControllerDB` saved variable or the `RLC2` and `RLCC` addon-message
   prefixes, or presenting any of the code as someone else's work.
 - Use any of it to train, fine-tune or evaluate an AI model, add it to a dataset or index, or
   copy, translate or port its code, design or docs into another project, for anyone.

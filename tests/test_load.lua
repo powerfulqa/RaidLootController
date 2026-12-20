@@ -534,8 +534,37 @@ try("logs in", function()
     fire("PLAYER_ENTERING_WORLD", true, false)
     runTimers()
 end)
-check(NS.DB ~= nil and NS.Me() == "Tester Stub-Realm", "saved data is set up and we know who we are")
-check(NS.DB.realm == "Realm", "with no realm from the game, the saved one is used and kept")
+check(NS.DB ~= nil and NS.Me() == "Tester Stub", "saved data is set up and we know who we are")
+check(NS.DB.mySpec["Tester Stub"] == "ROGUE.COMBAT" and NS.DB.noRealms, "a v0.12 save loses its realms, spec kept")
+-- v0.13.0: names lose their realm once, in keys and values, raid ids too.
+-- Only realms seen where a name sits are cut, so a title keeps its own.
+do
+    local db = {
+        realm = "Realm",
+        classes = { ["Ann Stub-Realm"] = "MAGE", ["Kim Lee-"] = "PRIEST" },
+        wish = { ["Ann Stub-Realm"] = { [16800] = true }, ["Ann Stub"] = { [1] = true } },
+        history = {
+            ["Ann Stub-Realm-100"] = {
+                id = "Ann Stub-Realm-100",
+                host = "Ann Stub-Realm",
+                title = "Blackwing Lair-Thursday",
+                att = { ["Kim Lee-Other"] = 60 },
+                items = { ["1"] = { winner = "Kim Lee-Other", s = "item:16800" } },
+                log = { { by = "Ann Stub-Realm", name = "Kim Lee-Other" } },
+            },
+        },
+        catalog = { { b = { { i = { { by = { "Ann Stub-Realm", "Kim Lee-" } } } } } } },
+    }
+    NS.DropRealms(db)
+    local rec = db.history["Ann Stub-100"]
+    check(db.classes["Ann Stub"] == "MAGE" and db.classes["Kim Lee"] == "PRIEST", "N2: class keys lose the realm")
+    check(db.wish["Ann Stub"][1] and not db.wish["Ann Stub-Realm"], "N2: a name saved both ways keeps the newer")
+    check(rec and rec.id == "Ann Stub-100" and rec.host == "Ann Stub", "N2: a raid's id and host")
+    check(rec.att["Kim Lee"] == 60 and rec.items["1"].winner == "Kim Lee", "N2: another realm seen in attendance")
+    check(rec.log[1].by == "Ann Stub" and rec.log[1].name == "Kim Lee", "N2: the officer log")
+    check(db.catalog[1].b[1].i[1].by[2] == "Kim Lee", "N2: the Catalogue's seen-by")
+    check(rec.title == "Blackwing Lair-Thursday" and rec.items["1"].s == "item:16800", "N2: other text is kept")
+end
 
 local TABS = { "raid", "loot", "history", "stats", "catalog", "versions", "commands", "help" }
 for _, tab in ipairs(TABS) do
@@ -572,6 +601,15 @@ for _, f in ipairs(frames) do
     end
 end
 check(#marked == 1 and marked[1] == "Help", "only the open tab is marked")
+-- A name the game cannot read yet: the demo says so and starts nothing
+-- (it once threw "bad NEW" halfway, made-up data swapped in).
+try("demo refused without a name", function()
+    local me, real = NS.Me, NS.DB
+    NS.Me = function() end
+    NS.Demo.Toggle()
+    NS.Me = me
+    check(not NS.Demo.active and NS.DB == real, "no name, no demo, real data kept")
+end)
 try("demo on", function()
     NS.Demo.Toggle()
     runTimers()
@@ -641,21 +679,25 @@ try("joins a raid", function()
     fire("GROUP_ROSTER_UPDATE")
     runTimers()
 end)
-check(NS.roster["Ann Stub-Realm"] ~= nil, "the roster knows Ann")
+check(NS.roster["Ann Stub"] ~= nil, "the roster knows Ann")
 -- A sender can also be spelled "First-Surname".
-check(NS.Canon("Ann Stub") == "Ann Stub-Realm", "First Surname is Ann")
-check(NS.Canon("Ann-Stub", true) == "Ann Stub-Realm", "so is First-Surname, even strictly")
+check(NS.Canon("Ann Stub") == "Ann Stub", "First Surname is Ann")
+check(NS.Canon("Ann-Stub", true) == "Ann Stub", "so is First-Surname, even strictly")
+check(
+    NS.Canon("Ann Stub-SomeRealm") == "Ann Stub" and NS.Canon("Ann-Stub-SomeRealm") == "Ann Stub",
+    "and First Surname-Realm, whatever the realm says"
+)
 
 -- Who has the addon: the version ping.
 reset()
 try("version ping", function()
     hear({ "CV", "v1.0.0", "?", "MAGE" }, "GUILD", "Guildie Stub")
-    check(NS.versions["Guildie Stub-Realm"] == "v1.0.0", "a ping tells us the asker's version")
-    check(NS.classHeard["Guildie Stub-Realm"] == "MAGE", "and their class, to colour their name")
+    check(NS.versions["Guildie Stub"] == "v1.0.0", "a ping tells us the asker's version")
+    check(NS.classHeard["Guildie Stub"] == "MAGE", "and their class, to colour their name")
     hear({ "CV", "v1.0.0", "", "WIZARD" }, "GUILD", "Guildie Stub")
-    check(NS.classHeard["Guildie Stub-Realm"] == "MAGE", "a class that does not exist is ignored")
+    check(NS.classHeard["Guildie Stub"] == "MAGE", "a class that does not exist is ignored")
     hear({ "CQE", "v1.0.0", "PRIEST" }, "GUILD", "Other Stub")
-    check(NS.classHeard["Other Stub-Realm"] == "PRIEST", "the login message carries the class too")
+    check(NS.classHeard["Other Stub"] == "PRIEST", "the login message carries the class too")
     check(sentOn("GUILD") == "", "the answer waits a moment")
     runTimers()
     check(sentOn("GUILD") == "CV" and sentOn("RAID") == "", "a guild ping is answered in the guild")
@@ -748,8 +790,8 @@ try("whisper link", function()
     -- Ann answered the ping above, so only Bob has no addon.
     check(#whispers == 1 and whispers[1] == "WHISPER Bob Stub", "the link goes to the raider without the addon")
     button.scripts.OnClick(button)
-    check(#whispers == 1 and NS.DB.whispered["Bob Stub-Realm"], "and not a second time")
-    NS.DB.whispered["Bob Stub-Realm"] = nil
+    check(#whispers == 1 and NS.DB.whispered["Bob Stub"], "and not a second time")
+    NS.DB.whispered["Bob Stub"] = nil
     NS.Demo.Toggle()
     button.scripts.OnClick(button)
     NS.Demo.Toggle()
@@ -783,17 +825,14 @@ try("catalogue messages", function()
     check(inst.b[663].i[16800] == nil, "a drop report from the guild channel or a stranger is ignored")
     hear(cd, "RAID", "Ann Stub")
     local rec = inst.b[663].i[16800]
-    check(
-        rec and rec.n == 1 and rec.on == 0 and rec.by[1] == "Ann Stub-Realm",
-        "a raider's report counts and names them"
-    )
+    check(rec and rec.n == 1 and rec.on == 0 and rec.by[1] == "Ann Stub", "a raider's report counts and names them")
     check(#printed == 1 and printed[1]:find("wishlist", 1, true), "a wished item dropping prints one line")
     hear(cd, "RAID", "Ann Stub")
     check(#printed == 1, "the same kill does not print again")
     hear({ "CD", 409, "Molten Core", 663, "Lucifron", "item:16801", "E663:1", 100 }, "RAID", "Ann Stub")
     check(#printed == 1, "an item not wished for prints nothing")
     hear({ "CE", 409, 663, "item:16800", 1, 100 }, "GUILD", "Guildie Stub")
-    check(rec.by[2] == "Guildie Stub-Realm", "a guild answer names its sender")
+    check(rec.by[2] == "Guildie Stub", "a guild answer names its sender")
     -- Open the instance, pick the boss, then hover its items: the Seen by
     -- and Won by tooltip lines.
     NS.ShowPage("catalog")
@@ -922,8 +961,8 @@ try("secret values", function()
     fire("UI_ERROR_MESSAGE", 0, "SECRET")
     fire("CHAT_MSG_WHISPER", "SECRET", "Ann Stub")
     fire("CHAT_MSG_WHISPER", "!rlc reserve 16800", "SECRET")
-    fire("CHAT_MSG_ADDON", "RLC1", "SECRET", "RAID", "Ann Stub")
-    fire("CHAT_MSG_ADDON", "RLC1", "x", "RAID", "SECRET")
+    fire("CHAT_MSG_ADDON", "RLC2", "SECRET", "RAID", "Ann Stub")
+    fire("CHAT_MSG_ADDON", "RLC2", "x", "RAID", "SECRET")
     fire("ENCOUNTER_END", "SECRET", "SECRET", 1, 40, 1)
     fire("ENCOUNTER_LOOT_RECEIVED", 663, 16800, "SECRET", 1, "Ann Stub")
     runTimers()
@@ -936,7 +975,7 @@ reset()
 try("second host", function()
     check(NS.IsHost(), "we still host the raid from above")
     local function fromAnn(op)
-        fire("CHAT_MSG_ADDON", "RLC1", Rules.EncodeOp(op), "RAID", "Ann Stub")
+        fire("CHAT_MSG_ADDON", "RLC2", Rules.EncodeOp(op), "RAID", "Ann Stub")
     end
     fromAnn({ "PHASE", "ended" })
     check(#printed == 0, "another raid ending is not a warning")
@@ -1036,7 +1075,7 @@ try("group demo, hosting", function()
         end
     end
     check(next(Rules.CLASS_SPECS) and #missing == 0, "every spec has a waiting item: " .. table.concat(missing, ","))
-    check(sentWith("RLCD") == "DEMO on" and sentWith("RLC1") == "", "the group is asked on the demo prefix only")
+    check(sentWith("RLCD") == "DEMO on" and sentWith("RLC2") == "", "the group is asked on the demo prefix only")
     reset()
     fromAnn("RLCD", { "DEMO", "join" })
     check(printedHas("joined the group demo"), "the host hears who joined")
@@ -1054,8 +1093,8 @@ try("group demo, hosting", function()
     sent = {}
     fromAnn("RLCD", { "?SPEC", "ROGUE.ASSA" })
     drain()
-    check(sentWith("RLCD") == "SPEC Ann Stub-Realm", "a request runs and is answered on the demo prefix")
-    check(NS.S().specs["Ann Stub-Realm"] == "ROGUE.ASSA", "the joiner's spec is on record")
+    check(sentWith("RLCD") == "SPEC Ann Stub", "a request runs and is answered on the demo prefix")
+    check(NS.S().specs["Ann Stub"] == "ROGUE.ASSA", "the joiner's spec is on record")
     -- Real players' /rolls: the report keeps them, marked.
     local log = RaidLootControllerDB.rollLog
     for i = #log, 1, -1 do
@@ -1065,7 +1104,7 @@ try("group demo, hosting", function()
     check(#log == 1 and log[1].what == "read" and log[1].demo, "a group demo's roll line is logged")
     check(NS.BugReport():find("(group demo) read", 1, true), "and marked in the report")
     reset()
-    fromAnn("RLC1", { "?SPEC", "ROGUE.ASSA" })
+    fromAnn("RLC2", { "?SPEC", "ROGUE.ASSA" })
     fromAnn("RLCC", { "CD", 409, "Molten Core", 663, "Lucifron", "item:16802", "E663:9", 100 })
     drain()
     check(#sent == 0, "real raid and catalogue messages are ignored")
@@ -1118,25 +1157,25 @@ try("group demo, joining", function()
     check(not NS.Demo.active, "the leader's invite asks first")
     clickButton("Yes")
     drain()
-    check(NS.Demo.active and NS.Demo.group == "Ann Stub-Realm" and NS.DB ~= real, "Yes joins it")
+    check(NS.Demo.active and NS.Demo.group == "Ann Stub" and NS.DB ~= real, "Yes joins it")
     check(NS.S() == nil and next(NS.DB.history) ~= nil, "with the demo history, and no raid until the host sends it")
-    check(sentWith("RLCD") == "DEMO join" and sentWith("RLC1") == "", "the host is told, on the demo prefix only")
+    check(sentWith("RLCD") == "DEMO join" and sentWith("RLC2") == "", "the host is told, on the demo prefix only")
     reset()
     local t = GetServerTime() - 600
-    local id = "Ann Stub-Realm-" .. t
-    fromAnn("RLCD", { "NEW", id, "Ann Stub-Realm", "Barrow Deeps (demo)", t })
+    local id = "Ann Stub-" .. t
+    fromAnn("RLCD", { "NEW", id, "Ann Stub", "Barrow Deeps (demo)", t })
     fromAnn("RLCD", { "PHASE", "live", t })
     fromAnn("RLCD", { "ADD", "1", "item:16800" })
     check(NS.S() and NS.S().id == id and NS.S().items["1"], "the host's raid arrives")
     -- A real raid started meanwhile goes to neither copy.
-    fromAnn("RLC1", { "NEW", "Ann Stub-Realm-" .. (t + 1), "Ann Stub-Realm", "Real", t + 1 })
+    fromAnn("RLC2", { "NEW", "Ann Stub-" .. (t + 1), "Ann Stub", "Real", t + 1 })
     check(NS.S().id == id and real.session == realS, "a real raid's ops are ignored in the demo")
     -- Only the demo's host starts its raid, even on the demo prefix.
     group[3] = { "Bob", "Stub" }
     fire("GROUP_ROSTER_UPDATE")
     runTimers()
-    local bobID = "Bob Stub-Realm-" .. t
-    fire("CHAT_MSG_ADDON", "RLCD", Rules.EncodeOp({ "NEW", bobID, "Bob Stub-Realm", "Mine", t }), "RAID", "Bob Stub")
+    local bobID = "Bob Stub-" .. t
+    fire("CHAT_MSG_ADDON", "RLCD", Rules.EncodeOp({ "NEW", bobID, "Bob Stub", "Mine", t }), "RAID", "Bob Stub")
     check(NS.S().id == id, "another group member can't replace the demo raid")
     group[3] = nil
     fire("GROUP_ROSTER_UPDATE")
@@ -1146,7 +1185,7 @@ try("group demo, joining", function()
     drain()
     local out = sentWith("RLCD")
     check(out:find("?SPEC", 1, true) and out:find("?WANT 1", 1, true), "our spec and clicks go to the demo host")
-    check(sentWith("RLC1") == "", "and never to a real raid")
+    check(sentWith("RLC2") == "", "and never to a real raid")
     reset()
     fromAnn("RLCD", { "DEMO", "on" })
     drain()
@@ -1186,7 +1225,7 @@ try("group demo, joining", function()
     end
     fire("PLAYER_REGEN_ENABLED")
     clickButton("Yes")
-    check(NS.Demo.group == "Ann Stub-Realm", "it asks once the fight ends")
+    check(NS.Demo.group == "Ann Stub", "it asks once the fight ends")
     -- The host leaving the group ends it too.
     group[2] = nil
     fire("GROUP_ROSTER_UPDATE")
@@ -1224,8 +1263,8 @@ try("history import and export", function()
     check(NS.DB.history["import:2026-11-02:molten core"] == nil, "nothing is saved before Yes")
     clickButton("Yes")
     local rec = NS.DB.history["import:2026-11-02:molten core"]
-    check(rec and rec.imported and rec.items["1"].winner == "P1 Stub-Realm", "Yes adds the raid to History")
-    check(NS.DB.classes["P2 Stub-Realm"] == "MAGE" and not win.shown, "with classes, and the window closes")
+    check(rec and rec.imported and rec.items["1"].winner == "P1 Stub", "Yes adds the raid to History")
+    check(NS.DB.classes["P2 Stub"] == "MAGE" and not win.shown, "with classes, and the window closes")
     check(printedHas("Imported 1 raid into History."), "and says so")
     NS.ShowPage("history")
     runTimers()
@@ -1237,10 +1276,7 @@ try("history import and export", function()
     clickButton("Discord")
     check(copied and copied:find("**Molten Core**", 1, true) and copied:find("Present (10)", 1, true), "Discord text")
     clickButton("CSV")
-    check(
-        copied and copied:find(Rules.CSV_HEADER, 1, true) == 1 and copied:find("won,P1 Stub-Realm,MAGE", 1, true),
-        "CSV"
-    )
+    check(copied and copied:find(Rules.CSV_HEADER, 1, true) == 1 and copied:find("won,P1 Stub,MAGE", 1, true), "CSV")
     -- A long raid comes to Discord one message per click.
     local big = { "Date,Raid,Kind,Player,Item ID" }
     for i = 1, 60 do
@@ -1294,7 +1330,7 @@ try("history import and export", function()
     NS.Confirm = confirm
     clickButton("Yes")
     local post = NS.DB.history["import:2026-11-10:10-man team"]
-    check(post and post.att["Ann Stub-Realm"] and post.items["1"].name == "Gloves of Nothing", "a Discord post imports")
+    check(post and post.att["Ann Stub"] and post.items["1"].name == "Gloves of Nothing", "a Discord post imports")
     NS.Refresh()
     runTimers()
     local row
@@ -1389,10 +1425,10 @@ try("a demo never trades real items", function()
     end
     G.TradeFrame.shown = true
     local function tradeAnn()
-        NS.DB.owed["Ann Stub-Realm"] = { "item:16800" }
+        NS.DB.owed["Ann Stub"] = { "item:16800" }
         fire("TRADE_SHOW")
         runTimers()
-        NS.DB.owed["Ann Stub-Realm"] = nil
+        NS.DB.owed["Ann Stub"] = nil
     end
     tradeAnn()
     check(placed == 1, "a real win owed to Ann goes in the trade window")

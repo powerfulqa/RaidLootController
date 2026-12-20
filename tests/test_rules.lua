@@ -98,6 +98,9 @@ do
     fresh()
     check(R.Apply(host, { "LOCK", "NoRealm", 1 }) == nil, "rejects a name without realm")
     check(R.ValidName("Serv Aszune-ClassicBetaPvE"), "accepts a Forever name with a surname")
+    -- Since v0.13.0 a Forever name carries no realm: the game stopped giving
+    -- one (2026-11-20), and each copy guessing its own split one raid in two.
+    check(R.ValidName("Serv Aszune") and not R.ValidName("Serv Aszune-"), "N1: First Surname alone is a name")
     check(not R.ValidName("A B C-Realm") and not R.ValidName(" Serv-Realm"), "rejects odd spacing")
     check(R.Apply(host, { "ADD", "1", "|cff|Hitem:1|h[x]|h|r" }) == nil, "rejects a raw link on the wire")
     check(R.Apply(host, { "ROLL", "1", A, 50 }) == nil, "rejects an op on an unknown item")
@@ -2546,6 +2549,13 @@ do -- E2: what sheets really look like (review round, 2026-12-19)
     check(R.ImportName("Kim", "Realm", index) == nil, "E2: a first name two players share")
     check(R.ImportName("=cmd Smith", "Realm") == nil and R.TypedName("+a b") == nil, "E2: a name starts with a letter")
     check(R.ImportName("Zoë Grün", "Realm") == "Zoë Grün-Realm", "E2: accented names")
+    -- No realm (realm nil): names come out as "First Surname", a sheet's realm dropped.
+    local plain = R.NameIndex({ "Serv Aszune", "Kim Lee", "Kim Park" })
+    check(R.ImportName("BoneBulwark") == "Bone Bulwark", "N1: a run-together name without a realm")
+    check(R.ImportName("Ann Stub-CAMWOWEU5Realm1PvE") == "Ann Stub", "N1: a sheet's realm is dropped")
+    check(R.ImportName("serv", nil, plain) == "Serv Aszune", "N1: a first name a known player has")
+    check(R.ImportName("Serv Aszune-Old", nil, plain) == "Serv Aszune", "N1: a known player, realm dropped")
+    check(R.ImportName("Ann Stub-2026") == nil, "N1: a number is no realm")
     check(R.Cut("Caf\195\169", 4) == "Caf" and R.Cut("Café", 5) == "Café", "E2: a cut never splits a letter")
     -- Excel's BOM, CRLF, other column names, absent rows, a second table.
     local got = assert(

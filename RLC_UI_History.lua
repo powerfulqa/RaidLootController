@@ -305,7 +305,7 @@ local function itemIndex()
     return byName
 end
 local function importText(text)
-    local realm, index, byName = NS.Realm() ~= "" and NS.Realm() or nil, nameIndex(), nil
+    local index, byName = nameIndex(), nil -- names carry no realm (NS.Full)
     loading = false
     local res, why = Rules.ImportCSV(text, {
         by = NS.Me(),
@@ -317,7 +317,7 @@ local function importText(text)
             return date("%Y-%m-%d", t)
         end,
         canon = function(s)
-            return Rules.ImportName(s, realm, index)
+            return Rules.ImportName(s, nil, index)
         end,
         itemKnown = function(id)
             return C_Item.GetItemInfoInstant(id) ~= nil
