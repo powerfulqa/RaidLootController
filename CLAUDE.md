@@ -519,6 +519,10 @@ only from the session host (and `NEW` only from a leader or assistant).
       import: names run together ("BoneBulwark") split, loot lands on its
       raid, -Disenchanted- / -sold- lines are named in chat. A win known
       only by name shows as [Name] in History with a plain tooltip.
+      *Seen in game 2026-12-19 (four real posts):* the paste kept the
+      bullets and middle dots, the posts parsed, and both marked lines
+      (-BoE sold for guildbank-, -Disenchanted-) were named in chat.
+      History after Yes is still open.
     - `time({year=..., month=..., day=..., hour=..., min=...})` gives a
       local timestamp on Forever (`time` is listed as a global; the table
       argument is untested) and `date("%Y-%m-%d", t)` reads it back.
@@ -532,9 +536,12 @@ only from the session host (and `NEW` only from a leader or assistant).
       refused as a duplicate there only when that copy ran the raid.
     - The four History buttons and Import raids... fit at the minimum
       window size.
-    - The Yes/No box (`NS.Confirm`, now `FULLSCREEN_DIALOG`) shows over the
-      Import window after Import; a click in the empty paste box types; one
-      Escape closes the window.
+    - The Yes/No box shows over the Import window after Import; a click in
+      the empty paste box types; one Escape closes the window.
+      *Seen in game 2026-12-19:* as a child of the window (HIGH) with its
+      own `FULLSCREEN_DIALOG` it still opened under the Import window
+      (DIALOG): a child takes its parent's strata. Now on `UIParent`,
+      anchored to the window and hidden with it. Check again.
     - A long raid's Discord text comes one part per click ("part 1 of 2").
     - Loot tab: the `ReadyCheck-Ready` tick on queue rows best for your
       spec, and the line under an item reads as Why can't I?.

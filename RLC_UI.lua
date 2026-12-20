@@ -656,16 +656,20 @@ function NS.ShowCopy(title, text, w, h)
 end
 
 -- Yes/No before anything that cannot be taken back. fn runs on Yes. Our
--- own box, not StaticPopup (Blizzard's table and state, a taint path). A
--- child of the window: every caller is on a page, and closing the window
--- (Escape too) closes it as No.
+-- own box, not StaticPopup (Blizzard's table and state, a taint path). On
+-- UIParent like the flyout, centred on the window: as the window's child it
+-- took the window's strata (HIGH) and opened under the Import window
+-- (DIALOG), seen in game 2026-12-19. Closing the window (Escape too) still
+-- closes it as No.
 -- With onType (a function, or true) it asks for a line of text instead:
 -- OK / Cancel, fn(text) on OK, and onType(edit) after each typed change.
 do
-    local box = CreateFrame("Frame", nil, f, "BackdropTemplate")
+    local box = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
     box:SetSize(360, 100)
-    box:SetPoint("CENTER")
+    box:SetPoint("CENTER", f)
     box:SetFrameStrata("FULLSCREEN_DIALOG") -- over the Import window and the copy window
+    box:SetToplevel(true)
+    box:SetClampedToScreen(true)
     box:EnableMouse(true) -- clicks stop here, not on the page under it
     box:SetBackdrop(BACKDROP)
     box:SetBackdropColor(0, 0, 0, 0.95)
@@ -709,6 +713,9 @@ do
         onYes, onType = nil, nil
         edit:ClearFocus()
     end)
+    f:HookScript("OnHide", function()
+        box:Hide()
+    end)
     function NS.Confirm(msg, fn, typeFn)
         onYes, onType = fn, typeFn
         text:SetText(msg)
@@ -718,6 +725,7 @@ do
         no:SetText(typeFn and CANCEL or NO)
         box:SetHeight(text:GetStringHeight() + (typeFn and 94 or 64))
         box:Show()
+        box:Raise()
         if typeFn then
             edit:SetFocus()
         end

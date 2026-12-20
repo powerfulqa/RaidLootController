@@ -36,8 +36,8 @@ local guilded, instance = true, nil -- instance: { name, type, maxPlayers, id }
 -- real ones; scripts are kept so the test can fire events.
 local frameMT = {}
 local frames = {}
-local function newFrame()
-    local f = setmetatable({ scripts = {}, events = {}, shown = false, text = "" }, frameMT)
+local function newFrame(_, _, parent)
+    local f = setmetatable({ scripts = {}, events = {}, shown = false, text = "", parent = parent }, frameMT)
     frames[#frames + 1] = f
     return f
 end
@@ -49,6 +49,9 @@ local methods = {
         return self.scripts[name]
     end,
     HookScript = function() end,
+    SetFrameStrata = function(self, strata)
+        self.strata = strata
+    end,
     RegisterEvent = function(self, event)
         self.events[event] = true
     end,
@@ -703,6 +706,15 @@ try("confirm box", function()
     NS.Confirm("Sure?", function()
         ran = ran + 1
     end)
+    local box
+    for _, b in ipairs(frames) do
+        box = box or (b.text == "Yes" and b.scripts.OnClick and b.parent)
+    end
+    -- As the window's child it took the window's strata, under the Import window.
+    check(
+        box.shown and box.parent == G.UIParent and box.strata == "FULLSCREEN_DIALOG",
+        "the box sits over every window"
+    )
     clickButton("Yes")
     check(ran == 1, "Yes runs it")
     clickButton("Yes")
@@ -1264,7 +1276,22 @@ try("history import and export", function()
         "Tue 11/10, Molten Core",
         "\226\128\162 KimLee [Gloves of Nothing] \194\183 MS 40",
     }, "\n"))
+    local confirm, asked = NS.Confirm, nil
+    NS.Confirm = function(msg, fn)
+        asked = msg
+        confirm(msg, fn)
+    end
+    -- Names still loading: the item may only be unlinked for now, so say so.
+    local getInfo = G.C_Item.GetItemInfo
+    G.C_Item.GetItemInfo = function() end
     clickButton("Import")
+    G.C_Item.GetItemInfo = getInfo
+    check(asked and asked:find("still loading", 1, true), "an unlinked item while names load asks for a second try")
+    clickButton("No")
+    asked = nil
+    clickButton("Import")
+    check(asked and not asked:find("still loading", 1, true), "with names in, it does not")
+    NS.Confirm = confirm
     clickButton("Yes")
     local post = NS.DB.history["import:2026-11-10:10-man team"]
     check(post and post.att["Ann Stub-Realm"] and post.items["1"].name == "Gloves of Nothing", "a Discord post imports")

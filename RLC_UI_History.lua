@@ -345,19 +345,19 @@ local function importText(text)
     for _, line in ipairs(res.dups) do
         NS.Print("Left out %s.", line)
     end
-    if loading and #res.problems > 0 then
-        NS.Print("Some item names were still loading. Click Import again in a moment.")
-    end
     if #res.raids == 0 then
         NS.Print("No raids to import.")
         return
     end
-    local players, items, noInst = {}, 0, 0
+    local players, items, noInst, unlinked = {}, 0, 0, 0
     for _, raid in ipairs(res.raids) do
         for name in pairs(Rules.SeenIn(raid)) do
             players[name] = true
         end
         items = items + #raid.order
+        for _, key in ipairs(raid.order) do
+            unlinked = unlinked + (raid.items[key].itemString and 0 or 1)
+        end
         noInst = noInst + (raid.inst and 0 or 1)
     end
     local n = 0
@@ -370,6 +370,13 @@ local function importText(text)
             noInst == #res.raids and "They" or raids(noInst)
         ) or " They count toward regulars.")
         .. (#res.problems + #res.dups > 0 and " Some rows were left out (see chat)." or "")
+        -- An item kept by name may only have been loading: a second try links it.
+        .. (
+            loading
+                and unlinked > 0
+                and " Some item names were still loading: click No, then Import again in a moment to link them."
+            or ""
+        )
     NS.Confirm(msg, function()
         for _, raid in ipairs(res.raids) do
             NS.DB.history[raid.id] = raid
@@ -439,6 +446,7 @@ local function showImport()
     end
     pasteWin:Show()
     pasteWin:Raise()
+    itemIndex() -- asks the server for item names now, so they are in by the Import click
     pasteWin.box:SetFocus()
 end
 local importBtn = Button(hp, "Import raids...", 120, showImport)
