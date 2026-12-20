@@ -14,7 +14,7 @@ It shares out raid loot fairly, with no points to save up.
 
 Type `/rlc` or click the minimap button.
 
-At the top of the window there is a **Next:** line, and one button **glows**. If you are ever lost, read the Next: line and click the glowing button.
+At the top of the window there is a **Next:** line, and one button **glows**. If you are ever lost, read the Next: line and click the glowing button. When an item is up, the roll card holds your buttons.
 
 ## The tabs, left to right
 
