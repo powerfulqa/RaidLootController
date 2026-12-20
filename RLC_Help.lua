@@ -29,7 +29,7 @@ local ENTRIES = {
             .. "- Loot: the boss loot. Say you want an item and roll.\n"
             .. "- History: who won what, every roll.\n"
             .. "- Stats: raids attended and items won per player.\n"
-            .. "- Catalogue: every item seen dropping, boss by boss. Star items for your wishlist.\n"
+            .. "- Catalogue: the raids' loot, boss by boss. Star items for your wishlist.\n"
             .. "- Help: this page. Commands, beside the search box, lists every command with a Run button.",
     },
     {
@@ -166,7 +166,7 @@ local ENTRIES = {
         a = "It shares out raid loot fairly, without DKP. Everyone gets one item before anyone gets two, "
             .. "and players who come most weeks roll first. "
             .. "You can make a wishlist of items before the raid, rolls use the game's own /roll so nobody can fake one, "
-            .. "and every raid is saved in History. The Catalogue lists everything seen dropping, boss by boss.",
+            .. "and every raid is saved in History. The Catalogue lists the raids' loot, boss by boss.",
     },
     {
         q = "Does everyone need the addon?",
@@ -381,7 +381,7 @@ local ENTRIES = {
     },
     {
         q = "Where do I find items to wish for?",
-        a = "The Catalogue tab lists every item seen dropping, boss by boss, and how often. "
+        a = "The Catalogue tab lists the raids' loot, boss by boss, and how often each item dropped. "
             .. "Pick one and click Wish. Search by name or item ID; names load as you browse, so an item you have "
             .. "not seen yet may need its boss opened first. Turn on My spec to see only gear that suits you. "
             .. "The Raid tab's Pick... button adds any of your stars that are not on the list yet.",
@@ -523,8 +523,9 @@ local ENTRIES = {
     },
     {
         q = "What is the Catalogue?",
-        a = "A loot list built from real drops: every rare or better item the addon has seen, filed under "
-            .. "the boss that dropped it, with how many kills it dropped in. Search it by name or item ID, shift-click to link, "
+        a = "A loot list, boss by boss. The loot of The Barrow Deeps, Hyjal Summit and Upper Blackrock Spire "
+            .. "is built in and reads not seen yet until it drops. Every rare or better item the addon sees dropping "
+            .. "is added too, with how many kills it dropped in. Search it by name or item ID, shift-click to link, "
             .. "or star items for your wishlist.\n\n"
             .. "Items you heard about from others show in grey: another player's addon saw the drop, "
             .. "yours did not. Seen by names who saw it; hover the item for the full list. "

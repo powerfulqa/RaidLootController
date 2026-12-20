@@ -418,7 +418,9 @@ local function drawLists()
             for _, rec in pairs(boss.i) do
                 local on = Catalog.OwnN(rec)
                 local label
-                if on == 0 then
+                if rec.n == 0 then
+                    label = "|cff808080not seen yet|r" -- on the raid's loot list (Catalog.LIST)
+                elseif on == 0 then
                     label = catBoss.bossKey == 0 and ("seen " .. rec.n .. "x")
                         or string.format("%d of %d kills", rec.n, boss.kills)
                     label = "|cff808080" .. label .. "|r" -- grey says heard (footer)

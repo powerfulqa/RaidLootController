@@ -35,7 +35,8 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - If the raid host can't take one item on your list (their copy doesn't know it, or it doesn't suit your loot spec), the rest still counts and you are told which item was left off.
 - A raid saved by an older version keeps its reserves, as one-item wishlists.
 - Catalogue search takes an item ID as well as a name. Reserve this is gone: Wish does the job.
-- The Raid tab's wishlist box takes any item's exact name the game knows (you have seen its link or tooltip), not only names in your Catalogue.
+- The Raid tab's wishlist box takes any item's exact name the game knows (you have seen its link or tooltip), not only names in your Catalogue. Clicking into the box loads every Catalogue item's name, so part of a name finds it a moment later.
+- The Catalogue now comes with the loot of The Barrow Deeps, Hyjal Summit and Upper Blackrock Spire, boss by boss, so you can star items before anyone has seen them drop. They read "not seen yet" until one drops. Real drops still count as before, and an item that drops but isn't on the list is kept.
 
 **A simpler view for raiders.**
 

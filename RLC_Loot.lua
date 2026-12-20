@@ -774,7 +774,9 @@ local function annotate(tooltip)
         end
         local more = #hits > 1 and string.format(" and %d more", #hits - 1) or ""
         local n, kills = own(h)
-        if kills > 0 and n > 0 then
+        if h.rec.n == 0 then -- on the raid's loot list, never seen to drop (Catalog.LIST)
+            lines[#lines + 1] = string.format("|cff999999Drops from %s (not seen yet)%s|r", h.boss.name, more)
+        elseif kills > 0 and n > 0 then
             lines[#lines + 1] = string.format(
                 "Drops from %s (%d%%, %d of %d kills)%s",
                 h.boss.name,

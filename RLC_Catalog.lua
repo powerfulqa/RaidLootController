@@ -134,6 +134,11 @@ function Catalog.CanWish(cat, wish, itemID, max)
 end
 
 -- An instance's boss keys in the order they were first seen, trash last.
+-- Bosses on Catalog.LIST (boss.o, set by Catalog.Seed) come after the
+-- others, in fight order: a timestamp is far below 1e10.
+local function rank(boss)
+    return boss.o and 1e10 + boss.o or boss.f or 0
+end
 function Catalog.SortedBosses(inst)
     local keys = {}
     for key in pairs(inst.b) do
@@ -143,7 +148,7 @@ function Catalog.SortedBosses(inst)
         if (a == 0) ~= (b == 0) then
             return b == 0 -- trash last
         end
-        return (inst.b[a].f or 0) < (inst.b[b].f or 0)
+        return rank(inst.b[a]) < rank(inst.b[b])
     end)
     return keys
 end
@@ -463,6 +468,8 @@ local KNOWN_SIZE = {
     [3065] = 5, -- The Hall of Thanes
     [3109] = 5, -- Manor Mistmantle
     [3039] = 10, -- Krol'dok Stronghold
+    [3052] = 10, -- The Barrow Deeps
+    [2981] = 20, -- Hyjal Summit
     [229] = 10, -- Blackrock Spire
     [309] = 20, -- Zul'Gurub
     [509] = 20, -- Ruins of Ahn'Qiraj
@@ -549,6 +556,144 @@ end
 -- Drop everything we only heard: shown counts fall back to our own, and
 -- items, bosses and instances with nothing of our own go. Undoes a
 -- poisoned merge. Returns how many item records were dropped.
+-- What the raids drop, before anyone has seen it: item IDs from Wowhead's
+-- WoW: Forever pages, each checked against the game's own item data
+-- (2026-12-20). Catalog.Seed files them with no drops, so the Catalogue,
+-- its search and wishlist stars know them at once. Real drops still count
+-- up from 0, and an item raiders see that is not here is kept as before.
+-- { instance ID, name, { encounter ID, boss name, "item IDs" }, ... },
+-- in fight order. Encounter 0 is Trash: drops of bosses without an
+-- encounter (Solakar Flamewreath, Jed Runewatcher, Goraluk Anvilcrack) and
+-- items whose boss is not known yet. Records with no drops are never sent
+-- to others (Catalog.Served), so the list costs no addon messages.
+Catalog.LIST = {
+    {
+        3052,
+        "The Barrow Deeps",
+        { 3491, "Chillhowl", "18204 278555 278607 278611 278615 278616 278656 278657 278666 279493" },
+        { 3483, "Well of Sorrow", "278661 278667 278927 278928 278929 278930 278931 278932 278933 279495" },
+        { 3484, "Amethrax", "278614 278658 278662 278663 278914 278918 278919 278920 278921 279494" },
+        { 3489, "Khalith the Dreadspinner", "278659 278660 278664 278934 278935 278936 278938 278939 278942 279496" },
+        { 3486, "Elder Tangleclaw", "278668 278669 278947 278958 278959 278960 278961 278962 278963 279497" },
+        {
+            3485,
+            "Torment of the Sayaad",
+            "278556 278670 278916 278964 278965 278966 278967 278968 278969 279034 279035 279036 279498",
+        },
+        { 3487, "Del'lynar Songwood", "278665 278671 278937 278940 278941 278943 278945 278971 278975 279499" },
+        {
+            3490,
+            "Sonya Darkhallow",
+            "269027 276786 278944 278957 278976 278977 278978 278979 278980 278981 279037 279038 279039 279503",
+        },
+        {
+            3488,
+            "Umbrinoth",
+            "278608 278613 278655 278678 278913 278917 278922 278923 278924 278925 278926 278946 278951 278956 278970 278973 278985 278986 278988 278990 280573",
+        },
+        { 0, "Trash", "278915 278972 278974 278991 278992 279511 279512" },
+    },
+    {
+        2981,
+        "Hyjal Summit",
+        {
+            3337,
+            "Bandalar, Summit Guardian",
+            "18202 278202 278203 278204 278205 278206 278207 278208 278209 278210 278211 278212 278213 278214 278215 278496 278509 278513 278519",
+        },
+        {
+            3338,
+            "Old Gloomlurker",
+            "278226 278227 278413 278414 278416 278417 278418 278419 278420 278421 278422 278424 278425 278426 278503 278508 278510 278514",
+        },
+        {
+            3339,
+            "Time-Lost Battalion",
+            "278218 278254 278255 278256 278257 278258 278259 278260 278263 278264 278266 278267 278268 278269 278498 278520 278526 278539 279489",
+        },
+        {
+            3340,
+            "Sylvestris and Stormwraith",
+            "18203 278219 278220 278272 278273 278274 278275 278277 278278 278280 278294 278295 278296 278297 278298 278499 278537 278546 278547",
+        },
+        {
+            3341,
+            "Priestess of the Eclipse",
+            "278221 278299 278300 278301 278302 278303 278304 278305 278306 278307 278308 278309 278310 278311 278500 278524 278538 278540 279487",
+        },
+        {
+            3342,
+            "The Restoration of Ala'ro",
+            "278222 278223 278312 278313 278314 278315 278316 278317 278318 278319 278320 278321 278322 278323 278480 278501 278541 278542 278544",
+        },
+        { 3343, "Tracker Stillwind", "278224 278389 278390 278393 278410 278412 278451 278502 279040 279041 279042" },
+        {
+            3344,
+            "Ancient of Decay",
+            "272403 278216 278217 278236 278237 278238 278239 278240 278247 278248 278250 278251 278253 278270 278271 278497 278511 279484 279485 279486",
+        },
+        {
+            3345,
+            "Gharalis the Abyssal",
+            "278228 278428 278430 278431 278432 278433 278434 278435 278436 278438 278439 278440 278442 278504 278545 279491 279492 280206",
+        },
+        { 3346, "Kathris the Haunted", "278229 278445 278449 278450 278453 278463 278474 278505 279028 279029 279030" },
+        {
+            3347,
+            "Council of Thorns",
+            "278392 278407 278409 278411 278443 278446 278447 278454 278455 278456 278457 278458 278459 278460 278481 278522 279488 279490 291869",
+        },
+        { 3348, "Nythus the Dreambound", "278394 278405 278429 278464 278473 278475" },
+        {
+            3349,
+            "The Wild King",
+            "278427 278477 278478 278486 278487 278495 279024 279025 279026 279482 280205 280207 280208 280209 280210 280211 280212 280213",
+        },
+        { 0, "Trash", "279513 279514 279515 279516 279517 279518 279519" },
+    },
+    {
+        229,
+        "Blackrock Spire",
+        { 3062, "Pyroguard Emberseer", "12905 12926 12927 12929 16672" },
+        {
+            3063,
+            "Warchief Rend Blackhand",
+            "1728 12583 12587 12590 12935 12936 12939 12940 12952 12953 12960 16669 16733 18102 18103 18104 22225 22247",
+        },
+        { 3068, "The Beast", "12709 12963 12964 12965 12966 12967 12968 12969 16729 22311" },
+        {
+            3069,
+            "General Drakkisath",
+            "12592 12602 13098 13141 13142 16666 16674 16688 16690 16700 16706 16721 16726 16730 22253 22267 22268 22269 272017",
+        },
+        { 3070, "Lord Valthalak", "22302 22335 22336 22337 22339 22340 22342 22343" },
+        { 3761, "Mor Grayhoof", "22306 22319 22322 22325 22398" },
+        { 0, "Trash", "12589 12603 12604 12605 12606 12609 12930 13498 13502 16695 18047 18048" },
+    },
+}
+
+-- File every item on Catalog.LIST that the catalogue lacks, with no drops.
+-- Returns how many it added. Safe to run again: it adds only what is missing.
+function Catalog.Seed(cat)
+    local added = 0
+    for _, inst in ipairs(Catalog.LIST) do
+        for i = 3, #inst do
+            local key, name, ids = inst[i][1], inst[i][2], inst[i][3]
+            local boss = Catalog.Boss(cat, inst[1], inst[2], key, name, 0)
+            if key ~= 0 then
+                boss.o = i -- fight order (SortedBosses)
+            end
+            for id in ids:gmatch("%d+") do
+                if not boss.i[tonumber(id)] then
+                    newRecord(cat, boss, "item:" .. id)
+                    added = added + 1
+                end
+            end
+        end
+    end
+    return added
+end
+
 function Catalog.ForgetHeard(cat)
     local dropped = 0
     for instID, inst in pairs(cat) do
@@ -556,11 +701,13 @@ function Catalog.ForgetHeard(cat)
             boss.ok = ownKills(boss)
             boss.kills = boss.ok
             for id, rec in pairs(boss.i) do
+                local heard = rec.n > ownN(rec)
                 rec.on = ownN(rec)
                 rec.n = rec.on
                 rec.by = nil
                 if rec.n == 0 then
-                    boss.i[id], dropped = nil, dropped + 1
+                    boss.i[id] = nil
+                    dropped = dropped + (heard and 1 or 0) -- the list's items come back below
                 end
             end
             if boss.kills == 0 and next(boss.i) == nil then
@@ -573,6 +720,7 @@ function Catalog.ForgetHeard(cat)
         end
     end
     Catalog.Forget(cat)
+    Catalog.Seed(cat)
     return dropped
 end
 
@@ -691,7 +839,9 @@ function Catalog.Digest(cat, own)
             for _, boss in pairs(cat[instID].b) do
                 k = k + boss.kills
                 for _, rec in pairs(boss.i) do
-                    e, n = e + 1, n + rec.n
+                    if rec.n > 0 then -- a list item nobody saw drop (Seed) is no news
+                        e, n = e + 1, n + rec.n
+                    end
                 end
             end
         end
@@ -1275,6 +1425,7 @@ NS.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReload)
     if isInitialLogin or isReload then
         if NS.DB then
             Catalog.Prune(cat())
+            Catalog.Seed(cat())
         end
         -- Once the game has settled: the guild's catalogue and versions
         -- (each copy answers a version ask at most once a minute), and the

@@ -94,8 +94,19 @@ local resLabel = Text(rpg, "GameFontNormal")
 local resBox = InputBox(rpg, 170, "Item link, ID or name")
 resBox:SetPoint("LEFT", resLabel, "LEFT", 196, 0)
 local function itemName(s)
-    return (C_Item.GetItemInfo(s))
+    local name = C_Item.GetItemInfo(s)
+    if not name then
+        NS.LinkOf(s) -- asks the game for it, once: the next search finds it
+    end
+    return name
 end
+-- The game loads a name only once asked. Forever has no loot journal to
+-- search (EJ_GetNumTiers() is 0, measured 2026-12-20), so the Catalogue is
+-- the list: ask for all its names as the box gets focus, so a name typed a
+-- few seconds later is found ("\1" matches no name: it only visits them).
+resBox:HookScript("OnEditFocusGained", function()
+    Catalog.FindItems(NS.DB.catalog, "\1", itemName)
+end)
 local function addFromBox()
     local text = strtrim(resBox:GetText() or "")
     local id = NS.ItemIDFrom(text)
@@ -137,7 +148,7 @@ local function addFromBox()
         NS.Notice("Shift-click an item into the box, or type its name or item ID.")
     else
         NS.Notice(
-            "The game doesn't know that name yet. It knows an item once you have seen it (a link, a tooltip). Shift-click a link, or type the item ID."
+            "No item found by that name. Names take a few seconds to load: press Enter again, or type the item ID."
         )
     end
 end

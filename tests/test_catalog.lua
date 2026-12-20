@@ -88,6 +88,10 @@ do
 end
 
 -- ---- sync: digest, covers, instance ops round trip ------------------------
+local function same(a, b)
+    return table.concat(a, ",") == table.concat(b, ",")
+end
+
 local function sameData(a, b)
     for instID, inst in pairs(a) do
         local o = b[instID]
@@ -581,9 +585,6 @@ do
 
     -- The raid wishlist: the stars of the raid's instance, plus what is on
     -- the list and still starred; never more than five.
-    local function same(a, b)
-        return table.concat(a, ",") == table.concat(b, ",")
-    end
     local stars = { [1001] = true, [1002] = true, [4242] = true, [7777] = true }
     check(same(C.RaidWishes(cat, stars, MC, {}, 5), { 1001, 1002 }), "W2: the stars of the instance")
     check(same(C.RaidWishes(cat, stars, nil, {}, 5), {}), "W2: none while the instance is not known")
@@ -598,6 +599,61 @@ do
         stars[id] = true
     end
     check(same(C.RaidWishes(cat, stars, MC, { 7777 }, 5), { 1001, 1002, 1003, 1004, 7777 }), "W2: five, the list first")
+end
+
+-- ---- the raids' loot list (Catalog.LIST, Catalog.Seed) ----------------------
+do
+    -- The real list: well formed, and every item files.
+    local n, bad = 0, false
+    for _, inst in ipairs(C.LIST) do
+        bad = bad or type(inst[1]) ~= "number" or type(inst[2]) ~= "string"
+        for i = 3, #inst do
+            bad = bad or type(inst[i][1]) ~= "number" or type(inst[i][2]) ~= "string"
+            for _ in inst[i][3]:gmatch("%d+") do
+                n = n + 1
+            end
+        end
+    end
+    local real = {}
+    check(not bad and C.Seed(real) == n and n > 400, "S0: the real list is well formed and seeds " .. n .. " items")
+    check(
+        C.SizeOf(real[3052], 3052) == 10 and C.SizeOf(real[2981], 2981) == 20 and C.SizeOf(real[229], 229) == 10,
+        "S0: Barrow Deeps, Hyjal Summit and Blackrock Spire have their sizes"
+    )
+
+    local saved = C.LIST
+    C.LIST = {
+        {
+            MC,
+            "Molten Core",
+            { LUC, "Lucifron", "16800 16801" },
+            { RAG, "Ragnaros", "17076" },
+            { 0, "Trash", "16802" },
+        },
+    }
+    local cat = {}
+    check(C.Seed(cat) == 4 and C.Seed(cat) == 0, "S1: seeds every listed item once")
+    local rec = cat[MC].b[LUC].i[16800]
+    check(rec and rec.n == 0 and rec.on == 0 and cat[MC].b[0].name == "Trash", "S1: filed with no drops")
+    check(#C.Served(cat[MC]) == 0 and next(C.Digest(cat, true)) == nil, "S2: nothing of it is sent to others")
+    check(C.Digest(cat)[MC].e == 0, "S2: nor claimed in an ask")
+    check(same(C.FindItems(cat, "17076", function() end), { 17076 }), "S2: search finds it")
+    C.CountKill(cat, MC, "Molten Core", LUC, "Lucifron", "E663:1", 100)
+    C.Record(cat, MC, "Molten Core", LUC, "Lucifron", "item:16800", "E663:1", 100)
+    C.Record(cat, MC, "Molten Core", LUC, "Lucifron", "item:19999", "E663:1", 100)
+    check(rec.n == 1 and rec.on == 1 and #C.Served(cat[MC]) == 1, "S3: a real drop counts up from 0 and is shared")
+    check(cat[MC].b[LUC].i[19999].n == 1, "S3: a drop not on the list is kept")
+    C.CountKill(cat, MC, "Molten Core", 999, "Unlisted", "E999:1", 50)
+    check(same(C.SortedBosses(cat[MC]), { 999, LUC, RAG, 0 }), "S4: listed bosses in fight order, after the others")
+    apply(cat, { "CB", MC, LUC, "Lucifron", 3, 100 })
+    apply(cat, { "CE", MC, LUC, "item:16801", 3, 100 })
+    check(cat[MC].b[LUC].i[16801].n == 3, "S5: a heard count lands on a listed item")
+    check(C.ForgetHeard(cat) == 1, "S5: Forget heard counts only heard items")
+    check(
+        cat[MC].b[LUC].i[16801].n == 0 and cat[MC].b[RAG].i[17076] and rec.n == 1,
+        "S5: and the list comes back, own drops kept"
+    )
+    C.LIST = saved
 end
 
 print(string.format("test_catalog: %d passed, %d failed", passed, failed))

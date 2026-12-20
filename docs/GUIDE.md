@@ -131,9 +131,10 @@ When an item goes up for interest or rolls, a small card pops up, with the main 
 
 ## The loot catalogue
 
-The **Catalogue** tab is a loot browser built from real drops. Search it by name or item ID, shift-click to link an item, or star it for your wishlist. Names load as you browse, so an item you have not seen yet may only show once its boss is open.
+The **Catalogue** tab is a loot browser built from real drops, with the loot of The Barrow Deeps, Hyjal Summit and Upper Blackrock Spire built in. Search it by name or item ID, shift-click to link an item, or star it for your wishlist. Names load as you browse, so an item you have not seen yet may only show once its boss is open.
 
-- Only items at or above rare quality are recorded, with how many kills each dropped in.
+- The built-in raid loot reads "not seen yet" until it drops; from then on it counts like any drop. Bosses with a built-in list show in fight order.
+- Only items at or above rare quality are recorded, with how many kills each dropped in. An item that drops but isn't on a built-in list is kept too.
 - Drops are filed under the boss when the loot window opens within 5 minutes of the kill, otherwise under Trash.
 - Whoever opens a corpse shares its drops with the group, so the whole raid records them. A drop report only counts for the instance you are in.
 - On login the addon asks your guild (and your group) for anything it is missing. One player who knows more answers; everyone listening merges it.

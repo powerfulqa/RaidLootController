@@ -19,7 +19,7 @@ the end as open until someone ticks it off in a real group.
 | `RLC_Loot.lua` | Roll lines from `CHAT_MSG_SYSTEM`, loot window, master loot, trade delivery, tooltip class line, the "RaidLoot:" tooltip lines and the green marks on owed items in bags. |
 | `AGENTS.md` | Licence notes for AI coding tools, shipped in the release zip so a tool reading an installed copy sees them. Must stay in step with `LICENSE`. |
 | `Bindings.xml` | The open/close key binding (labels and `RaidLootController_Toggle` in `RLC_Core.lua`). Shipped in the release zip. |
-| `RLC_Catalog.lua` | Loot catalogue by instance and boss. Pure data functions on top (`Record`, `CountKill`, `Digest`, `InstanceOps`, `ApplyOp`, `InstanceOf`: a raid name in a sheet to its instance), event glue and guild/group sync (prefix `RLCC`) below. |
+| `RLC_Catalog.lua` | Loot catalogue by instance and boss. Pure data functions on top (`Record`, `CountKill`, `Digest`, `InstanceOps`, `ApplyOp`, `InstanceOf`: a raid name in a sheet to its instance), `Catalog.LIST` (the loot of The Barrow Deeps, Hyjal Summit and Upper Blackrock Spire by encounter ID, read 2026-12-20 from Wowhead's Forever pages and checked against the client's hotfix cache `Cache/ADB/enUS/DBCache.bin`) with `Seed` (files it as `n = 0` records at login and after Forget heard: never sent, never claimed in an ask digest), event glue and guild/group sync (prefix `RLCC`) below. |
 | `RLC_Specs.lua` | Which specs an item suits (armor, weapon and stat-group rules; pure `SuitedSpecs`, tested) and the player's own spec from talents (`C_Traits`, tab with the most points) or picked by hand. Own rules, not stat weights: weights cannot tell a hunter from a rogue. |
 | `RLC_Help.lua` | The Help tab: Q&A entries in collapsible sections with search (the WoWClearance help pattern). A page like the others (`NS.UI.page`, `UI.refresh.help`). Update it with any player-facing change. |
 | `RLC_Demo.lua` | `/rlc demo`: swaps `NS.DB` for an in-memory fake raid, history and catalogue; `RLC_Net` sends nothing while it is on. `/rlc groupdemo` (leader or assistant): the same raid for the group. `Demo.group` names its host; joiners swap in the fake history and catalogue and get the raid as a snapshot, all on prefix `RLCD`. No master loot or trade fill in any demo. `tests/test_demo.lua` builds it; `tests/test_load.lua` runs a group demo from both sides. |
@@ -362,9 +362,9 @@ only from the session host (and `NEW` only from a leader or assistant).
     - `KNOWN_SIZE` in `RLC_Catalog.lua`: sizes by map ID from the client
       tables of build 1.60.1.70888, via wowforevertalents.com/dungeons (read
       2026-11-15; its map IDs 2999 and 3039 match this machine's saved
-      catalogue). Blackrock Spire (229) is 10 there. Barrow Deeps and Hyjal
-      Summit (open 2026-12-09) had no map ID yet: add them after a client
-      build that has them.
+      catalogue). Blackrock Spire (229) is 10 there. The Barrow Deeps (3052,
+      10) and Hyjal Summit (2981, 20) added 2026-12-20 from the client's
+      `DungeonEncounter` table (build 1.60.1.71542, via wago.tools).
     - An instance not in the table is placed by `inst.hs`, the size another
       player's addon saw inside, sent as the 4th field of `CI` (older
       versions send and read three fields). It is a last resort and is
@@ -586,6 +586,11 @@ only from the session host (and `NEW` only from a leader or assistant).
     - The Raid tab's wishlist box falls back to `C_Item.GetItemInfo(name)`
       for a name the Catalogue lacks: measure that an exact name the client
       has seen (a link hovered this session) returns the link on Forever.
+      Focus on the box asks the game for every Catalogue name not loaded
+      (`RequestLoadItemDataByID`), so part of a name finds it a few seconds
+      later. *Measured 2026-12-20:* `EJ_GetNumTiers()` is 0 on Forever and
+      `EJ_SetSearch` runs without error: the loot journal has no data, so
+      a name search over all raid loot is not possible. Do not suggest it again.
     - The login timer (30 s) now also sends `CV ?` on `GUILD`
       (`NS.AskVersions(true)`): guildmates' Versions lists fill in without
       a click, and answers stay spread (at most one per 60 s per copy).
@@ -635,6 +640,25 @@ only from the session host (and `NEW` only from a leader or assistant).
     - Open: a /reload or late join resends the whole raid on the live lane,
       so live ops wait behind it (about 75 s for a 40-player raid, estimated).
       "Best for: nobody" items still read as "not for your class".
+
+48. Raid loot list (2026-12-20), unmeasured in game. `Catalog.LIST`
+    seeds The Barrow Deeps (115 items), Hyjal Summit (223) and Upper
+    Blackrock Spire (77) at login:
+    - The three instances show in the Catalogue with every listed item
+      grey as "not seen yet", bosses in fight order, and the item names
+      load (a short `item:ID` string links on Forever).
+    - Wish stars a listed item that never dropped, and it reaches the raid
+      wishlist; part of its name finds it in the wishlist box once names
+      have loaded.
+    - A real drop of a listed item counts from 0 under the same boss; a
+      drop not on the list is kept. Forget heard brings the list back.
+    - Hyjal's Priestess of the Eclipse (3341) and The Restoration of
+      Ala'ro (3342) were matched to their Wowhead NPCs by elimination:
+      check the boss their drops land under. Destructive Bindings (Barrow Deeps) had no
+      item ID and is left out.
+    - Gyth's loot is filed under Warchief Rend Blackhand (3063);
+      Solakar Flamewreath, Jed Runewatcher and Goraluk Anvilcrack have no
+      encounter, so theirs is under Trash.
 
 ## Dev tooling
 

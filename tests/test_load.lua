@@ -50,7 +50,13 @@ local methods = {
     GetScript = function(self, name)
         return self.scripts[name]
     end,
-    HookScript = function() end,
+    HookScript = function(self, name, fn)
+        local old = self.scripts[name]
+        self.scripts[name] = old and function(...)
+            old(...)
+            fn(...)
+        end or fn
+    end,
     SetEnabled = function(self, on)
         self.enabled = on
     end,
@@ -558,6 +564,9 @@ do
     old.wishes, old.reserves, old.phase = nil, { ["Ann Stub"] = 16800 }, "ended"
     RaidLootControllerDB.session = old
 end
+-- The tests below build their own catalogue: a one-item list checks that
+-- login seeds it (test_catalog.lua tests Catalog.Seed itself).
+NS.Catalog.LIST = { { 9999, "Test Raid", { 1, "Test Boss", "17999" } } }
 try("logs in", function()
     fire("ADDON_LOADED", "RaidLootController")
     fire("PLAYER_LOGIN")
@@ -565,6 +574,10 @@ try("logs in", function()
     runTimers()
 end)
 check(NS.DB ~= nil and NS.Me() == "Tester Stub", "saved data is set up and we know who we are")
+local seeded = NS.DB.catalog[9999]
+check(seeded and seeded.b[1].i[17999] and seeded.b[1].i[17999].n == 0, "login seeds the raids' loot list")
+NS.DB.catalog[9999], NS.Catalog.LIST = nil, {}
+NS.Catalog.Forget(NS.DB.catalog)
 do
     for _ = 1, 50 do
         runTimers()
@@ -1359,6 +1372,20 @@ try("wishlist, hosting", function()
         local hint = rawget(f, "hint")
         box = box or (type(hint) == "table" and hint.text == "Item link, ID or name" and f)
     end
+    -- Names not loaded yet are asked for as the box gets focus.
+    local info0, load, loaded = G.C_Item.GetItemInfo, G.C_Item.RequestLoadItemDataByID, {}
+    G.C_Item.GetItemInfo = function(x)
+        if tostring(x):find("^item:16801") then
+            return nil
+        end
+        return info0(x)
+    end
+    G.C_Item.RequestLoadItemDataByID = function(id)
+        loaded[id] = true
+    end
+    box.scripts.OnEditFocusGained(box)
+    G.C_Item.GetItemInfo, G.C_Item.RequestLoadItemDataByID = info0, load
+    check(loaded[16801], "W5: focus on the box asks the game for Catalogue names not loaded")
     box:SetText("Item item:16801") -- the stub's name for it
     clickButton("Add")
     runTimers()
@@ -1386,12 +1413,12 @@ try("wishlist, hosting", function()
     runTimers()
     local info = G.C_Item.GetItemInfo
     G.C_Item.GetItemInfo = function(x)
-        if x == "Kroll Blade" then
-            return "Kroll Blade", "|cffa335ee|Hitem:19020::::::::60:::::|h[Kroll Blade]|h|r"
+        if x == "Gleaming Test Sword" then
+            return "Gleaming Test Sword", "|cffa335ee|Hitem:19020::::::::60:::::|h[Gleaming Test Sword]|h|r"
         end
         return info(x)
     end
-    box:SetText("Kroll Blade")
+    box:SetText("Gleaming Test Sword")
     clickButton("Add")
     runTimers()
     G.C_Item.GetItemInfo = info
