@@ -43,7 +43,8 @@ local ENTRIES = {
         q = "4. Make your wishlist (Raid tab, optional)",
         a = "Star items in the Catalogue with Wish: up to 5 per raid instance. When that raid runs, your stars "
             .. "go to it by themselves. On the Raid tab you can also shift-click an item link into the box, type "
-            .. "an item ID or a name, or click Pick... for one of your stars. Click an item in the list to take it off.\n\n"
+            .. "an item ID or a name, or click Pick... for one of your stars. A name works if your Catalogue has it or you "
+            .. "have seen the item (a link, a tooltip). Click an item in the list to take it off.\n\n"
             .. "Make it before the raid starts. If only you wished for an item, it is yours when the officer calls it, "
             .. "if it is your first win. If several players did, only they roll, regulars first.",
         tab = "raid",

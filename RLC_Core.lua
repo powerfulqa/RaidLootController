@@ -117,9 +117,9 @@ local function tellVersion(dest)
     end)
 end
 
--- Ask the group, and with `guild` (a click, never on a timer: every
--- guildmate's addon answers) the guild too. Returns false when there is
--- nobody to ask or we asked a moment ago.
+-- Ask the group, and with `guild` (a click, or once at login: every
+-- guildmate's addon answers, at most once a minute each) the guild too.
+-- Returns false when there is nobody to ask or we asked a moment ago.
 function NS.AskVersions(guild)
     local group = IsInGroup()
     guild = guild and IsInGuild()

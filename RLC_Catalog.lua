@@ -1276,12 +1276,15 @@ NS.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReload)
         if NS.DB then
             Catalog.Prune(cat())
         end
+        -- Once the game has settled: the guild's catalogue and versions
+        -- (each copy answers a version ask at most once a minute), and the
+        -- group's.
         C_Timer.After(30, function()
             Catalog.Ask("GUILD")
             if IsInGroup() then
                 Catalog.Ask("GROUP")
-                NS.AskVersions()
             end
+            NS.AskVersions(true)
         end)
     end
 end)

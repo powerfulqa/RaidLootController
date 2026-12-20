@@ -565,6 +565,18 @@ try("logs in", function()
     runTimers()
 end)
 check(NS.DB ~= nil and NS.Me() == "Tester Stub", "saved data is set up and we know who we are")
+do
+    for _ = 1, 50 do
+        runTimers()
+    end
+    local asked = false
+    for _, m in ipairs(sent) do
+        for _, op in ipairs(m.channel == "GUILD" and NS.Rules.Decode(m.msg) or {}) do
+            asked = asked or (op[1] == "CV" and op[3] == "?")
+        end
+    end
+    check(asked, "L1: login asks the guild for versions")
+end
 check(NS.DB.mySpec["Tester Stub"] == "ROGUE.COMBAT" and NS.DB.noRealms, "a v0.12 save loses its realms, spec kept")
 check(
     NS.S().wishes["Ann Stub"][16800] and NS.S().reserves == nil,
@@ -1369,6 +1381,21 @@ try("wishlist, hosting", function()
     fire("PLAYER_ENTERING_WORLD", false, false)
     runTimers()
     check(Rules.Wished(S, me, 19019) and #Rules.WishList(S, me) == 5, "W5: and stays through the next sync")
+    -- A name the Catalogue lacks, but the game knows (seen in a link).
+    NS.Unstar({ 19019 })
+    runTimers()
+    local info = G.C_Item.GetItemInfo
+    G.C_Item.GetItemInfo = function(x)
+        if x == "Kroll Blade" then
+            return "Kroll Blade", "|cffa335ee|Hitem:19020::::::::60:::::|h[Kroll Blade]|h|r"
+        end
+        return info(x)
+    end
+    box:SetText("Kroll Blade")
+    clickButton("Add")
+    runTimers()
+    G.C_Item.GetItemInfo = info
+    check(Rules.Wished(S, me, 19020), "W5: a name the game knows goes on, Catalogue or not")
     -- An item given by whisper (a raider without the addon).
     reset()
     local whispers = {}

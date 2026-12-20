@@ -12,6 +12,7 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - Copies older than this one no longer hear a raid run by this one, and the other way round. Options... > Versions shows who needs the update, and Whisper link sends it.
 - `/rlc demo` no longer stops with an error when the game can't read your name yet; it says so instead.
 - Sending is steadier: when the game says to slow down, the addon waits longer each time and sends the same message again; a message that fails three times is dropped instead of holding up every later one; nothing is sent in the first seconds after a loading screen. `/rlc report` names the last send the game refused.
+- Your guild's Versions list fills in by itself: 30 seconds after you log in, the addon asks the guild which version each copy runs (and the Catalogue already asked the guild for new loot at the same moment).
 - The raid host's copy checks in once a minute. A raider's copy that missed an update (a loading screen, a dropped message) notices and fetches the raid again, up to three times a raid.
 - A group demo asks again every 30 seconds for 5 minutes while someone in the group has not joined, so an invite lost to a loading screen still reaches them. Someone who said No is not asked again.
 
@@ -34,6 +35,7 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - If the raid host can't take one item on your list (their copy doesn't know it, or it doesn't suit your loot spec), the rest still counts and you are told which item was left off.
 - A raid saved by an older version keeps its reserves, as one-item wishlists.
 - Catalogue search takes an item ID as well as a name. Reserve this is gone: Wish does the job.
+- The Raid tab's wishlist box takes any item's exact name the game knows (you have seen its link or tooltip), not only names in your Catalogue.
 
 **A simpler view for raiders.**
 

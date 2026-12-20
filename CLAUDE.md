@@ -583,6 +583,12 @@ only from the session host (and `NEW` only from a leader or assistant).
     - The ask popup sits above the main window, and Escape closes it.
     - Five wish buttons fit at the minimum window width.
     - Name search (`Catalog.FindItems`) finds only items whose names are cached.
+    - The Raid tab's wishlist box falls back to `C_Item.GetItemInfo(name)`
+      for a name the Catalogue lacks: measure that an exact name the client
+      has seen (a link hovered this session) returns the link on Forever.
+    - The login timer (30 s) now also sends `CV ?` on `GUILD`
+      (`NS.AskVersions(true)`): guildmates' Versions lists fill in without
+      a click, and answers stay spread (at most one per 60 s per copy).
     - The host takes SPEC before RES, so a fresh wishlist is not refused for spec.
     - Whisper `!rlc wish` and `!rlc clear` get their replies back.
     - The ask popup waits until after combat.

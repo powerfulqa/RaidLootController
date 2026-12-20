@@ -107,6 +107,11 @@ local function addFromBox()
         if #hits == 0 then
             hits = Catalog.FindItems(NS.DB.catalog, text, itemName)
         end
+        if #hits == 0 then
+            -- Not in the Catalogue: the game finds an item by its exact name
+            -- once it knows it (a link or tooltip seen, this session or before).
+            hits[1] = NS.ItemIDFrom(select(2, C_Item.GetItemInfo(text)) or "")
+        end
         if #hits > 1 then
             local entries = { { text = "Which one?" } }
             for i = 1, math.min(#hits, 12) do
@@ -131,7 +136,9 @@ local function addFromBox()
     elseif text == "" then
         NS.Notice("Shift-click an item into the box, or type its name or item ID.")
     else
-        NS.Notice("Nothing in your Catalogue has that name (names load as you browse). Try the item ID.")
+        NS.Notice(
+            "The game doesn't know that name yet. It knows an item once you have seen it (a link, a tooltip). Shift-click a link, or type the item ID."
+        )
     end
 end
 resBox:SetScript("OnEnterPressed", addFromBox)
