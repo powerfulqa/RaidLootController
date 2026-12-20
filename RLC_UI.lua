@@ -918,6 +918,13 @@ do
     end
     NS.On("PLAYER_GUILD_UPDATE", recheck)
     NS.On("GUILD_ROSTER_UPDATE", recheck)
+    -- Ask for the roster once, as the game's own guild window does: the
+    -- officer flag may read false until it has arrived.
+    NS.On("PLAYER_LOGIN", function()
+        if IsInGuild() and C_GuildInfo and C_GuildInfo.GuildRoster then
+            C_GuildInfo.GuildRoster()
+        end
+    end)
 end
 
 -- The one next step for this player, in plain words, under the tabs. With
@@ -971,6 +978,7 @@ local UI = {
     needSpec = needSpec,
     rollOpen = rollOpen,
     showPage = showPage,
+    window = f,
     refresh = {},
 }
 NS.UI = UI
@@ -1363,7 +1371,7 @@ local function refreshLoot(S)
     local wanted = item.wants[me]
     local canRoll = Rules.CanRoll(S, item, me, myClass)
     if item.state == "done" and item.how == "reserve" and not item.rolls[item.winner] then
-        myInfo:SetText("It was on one wishlist only, so it went to that player with no roll.")
+        myInfo:SetText("It went to a player who wished for it, with no roll.")
     elseif item.state == "done" or item.state == "cancelled" or item.state == "pending" then
         myInfo:SetText("")
     elseif canRoll then
@@ -1878,7 +1886,7 @@ local TAB_TIPS = {
         if not S or S.phase == "ended" then
             return "No raid running. The raid leader starts one here with New raid."
         elseif S.phase == "reserve" then
-            return "Wishlists are open: up to 5 items. Wished by you alone, an item is yours. Wished by several, they roll."
+            return "Wishlists are open: up to 5 items. Wished by you alone, an item is yours if it is your first win. Wished by several, they roll."
         end
         return "The raid is on. One item each before anyone gets two. Loot shows on the " .. lootAt() .. "."
     end,
@@ -1889,7 +1897,7 @@ local TAB_TIPS = {
         return "Items from each boss show here during a raid. Pick one to see who it suits."
     end,
     history = function()
-        return "Pick a raid on the left to see who won what. Copy as text gives it for Discord."
+        return "Pick a raid on the left to see who won what. Discord gives it as text to paste."
     end,
     stats = function()
         return "Who came to how many raids, and how many items each player won."

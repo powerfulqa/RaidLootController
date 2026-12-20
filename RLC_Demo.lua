@@ -100,6 +100,7 @@ function Demo.AddRoster(roster)
             classFile = token,
             lead = false,
             assist = r[1] == "Lyssa",
+            fake = true,
         }
     end
 end
@@ -119,9 +120,53 @@ local function wonItem(S, key, itemID, specs, mode, winner, how, rolls, t)
     return apply(S, { "AWARD", key, full(winner), how, t })
 end
 
+-- The group demo's boss loot, added when its host clicks Start raid: a rogue
+-- dagger, a bow two hunters wished for, something for every spec, and each
+-- joiner's wishes. Nothing is up: the host puts the first item up for all.
+local function groupLoot(S)
+    local ops, key = {}, S.seq or 0
+    local function add(itemID, specs)
+        for _, it in pairs(S.items) do
+            if it.itemID == itemID then
+                return
+            end
+        end
+        key = key + 1
+        ops[#ops + 1] = { "ADD", tostring(key), "item:" .. itemID }
+        if specs then
+            ops[#ops + 1] = { "ITEM", tostring(key), "pending", "normal", 0, "", specs }
+        end
+    end
+    add(21404, "ROGUE.ASSA,ROGUE.COMBAT,ROGUE.SUB")
+    add(16677) -- on two hunters' wishlists
+    add(16466, "HUNTER.BM,HUNTER.MM,HUNTER.SV,SHAMAN.ENH")
+    add(18821, "DRUID.CAT,PALADIN.RET") -- a melee ring
+    for _, it in ipairs(GROUP_ITEMS) do
+        add(it[1], it[2])
+    end
+    for name, ids in pairs(S.wishes) do
+        if NS.roster[name] and not NS.roster[name].fake then
+            for id in pairs(ids) do
+                add(id)
+            end
+        end
+    end
+    return ops
+end
+
+-- The host clicked Start raid in its group demo: the boss died.
+function Demo.OnLive()
+    local S = NS.S()
+    local ops = Demo.group and Demo.group == NS.Me() and S and S.phase == "live" and groupLoot(S)
+    if ops and ops[1] then
+        NS.ApplyOps(ops, true)
+        NS.Print("Demo: a boss died. Its loot is on the Loot tab: pick an item and click Start.")
+    end
+end
+
 -- The live raid: a mix of every item state, one item being rolled for now.
--- In a group demo nothing is up yet: a first spec is held while an item is
--- up (Specs.Report), and the host puts the first item up for everyone.
+-- A group demo starts with wishlists open instead (the leader asks for
+-- them, joiners star items), and its loot comes at Start raid.
 local function buildSession(now, group)
     local me = NS.Me()
     -- A new id each time: a group demo started again after the host's
@@ -148,6 +193,10 @@ local function buildSession(now, group)
     for name, ids in pairs(WISHES) do
         S = apply(S, { "RES", full(name), ids })
     end
+    if group then
+        S.inst, S.attSpan, S.att = BARROW, 0, {}
+        return S
+    end
     S = apply(S, { "PHASE", "live", now - 4800 })
     S = apply(S, { "OFF", full("Lyssa"), 1 })
 
@@ -167,15 +216,10 @@ local function buildSession(now, group)
     -- Up now: a rogue dagger. Shade already has an item, so only Vex can
     -- roll unless nobody else wants it.
     S = apply(S, { "ADD", "6", "item:21404" })
-    S = apply(
-        S,
-        { "ITEM", "6", group and "pending" or "rolling", "normal", 0, "", "ROGUE.ASSA,ROGUE.COMBAT,ROGUE.SUB" }
-    )
-    if not group then
-        S = apply(S, { "WANT", "6", full("Vex"), 1 })
-        S = apply(S, { "WANT", "6", full("Shade"), 1 })
-        S = apply(S, { "ROLL", "6", full("Vex"), 74 })
-    end
+    S = apply(S, { "ITEM", "6", "rolling", "normal", 0, "", "ROGUE.ASSA,ROGUE.COMBAT,ROGUE.SUB" })
+    S = apply(S, { "WANT", "6", full("Vex"), 1 })
+    S = apply(S, { "WANT", "6", full("Shade"), 1 })
+    S = apply(S, { "ROLL", "6", full("Vex"), 74 })
 
     -- Waiting their turn.
     S = apply(S, { "ADD", "7", "item:16677" }) -- on two hunters' wishlists
@@ -186,17 +230,6 @@ local function buildSession(now, group)
     S = apply(S, { "ADD", "10", "item:21405" })
     S = apply(S, { "CANCEL", "10" })
     S = apply(S, { "ADD", "11", "item:18821" })
-    if group then
-        -- Something for every spec of the players who join, so each one
-        -- meets "Best for" and I want this on an item of their own. IDs from
-        -- CATALOG below (checked against the client).
-        S = apply(S, { "ITEM", "11", "pending", "normal", 0, "", "DRUID.CAT,PALADIN.RET" }) -- a melee ring
-        for i, it in ipairs(GROUP_ITEMS) do
-            local key = tostring(12 + i)
-            S = apply(S, { "ADD", key, "item:" .. it[1] })
-            S = apply(S, { "ITEM", key, "pending", "normal", 0, "", it[2] })
-        end
-    end
 
     -- Officer log: the new kinds, so History has one of each.
     local by = full("Lyssa")

@@ -193,7 +193,7 @@ local function serve(lane)
             failCode[p], gaveUp[p] = result, (gaveUp[p] or 0) + 1
         end
     end
-    tokens[p] = tokens[p] - 1
+    tokens[p] = math.max(0, tokens[p] - 1)
     lane.head = nextHead -- drop the ops that went out, and oversize ones skipped
     if lane.head > #queue then
         wipe(queue) -- empty: start over at 1

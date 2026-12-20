@@ -1124,7 +1124,10 @@ function Catalog.Record(c, instID, instName, bossKey, bossName, itemString, ...)
             "On your wishlist: %s dropped from %s.%s",
             NS.LinkOf(itemString),
             bossName or "this boss",
-            S and S.phase == "live" and " Click I want this when it comes up." or ""
+            S
+                    and S.phase == "live"
+                    and (Rules.Wished(S, NS.Me(), Rules.ItemIDOf(itemString)) and " It is on your raid wishlist: you are in for it." or " Click I want this when it comes up.")
+                or ""
         )
         if NS.DB.wishSound ~= false then -- /rlc wishsound
             PlaySound(SOUNDKIT.RAID_WARNING)

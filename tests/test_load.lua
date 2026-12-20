@@ -1376,6 +1376,7 @@ try("wishlist, hosting", function()
     clickButton("Ask for wishlists")
     drain()
     check(sentOn("RAID"):find("ASKWISH " .. me, 1, true) and S.wishAsk, "W7: the ask goes to the group")
+    check(printedHas("Asked everyone"), "W7: and the asker is told it went out")
     clickButton("Ask for wishlists")
     check(said and said:find("less than a minute", 1, true), "W7: once a minute")
     -- Ann (an officer) asks through us: our list is full, so a chat line.
@@ -1521,18 +1522,7 @@ try("group demo, hosting", function()
     runTimers()
     check(NS.Demo.active and NS.Demo.group == NS.Me() and NS.DB ~= real, "the leader's group demo is on")
     check(NS.IsHost() and NS.S() ~= realS, "and they host its made-up raid")
-    check(NS.S().active == nil, "with nothing up yet, so joiners' specs go in")
-    local missing = {}
-    for _, keys in pairs(Rules.CLASS_SPECS) do
-        for _, key in ipairs(keys) do
-            local found
-            for _, item in pairs(NS.S().items) do
-                found = found or (item.state == "pending" and item.specs and item.specs[key])
-            end
-            missing[#missing + 1] = not found and key or nil
-        end
-    end
-    check(next(Rules.CLASS_SPECS) and #missing == 0, "every spec has a waiting item: " .. table.concat(missing, ","))
+    check(NS.S().phase == "reserve" and next(NS.S().items) == nil, "with wishlists open and no loot yet")
     check(sentWith("RLCD") == "DEMO on" and sentWith("RLC2") == "", "the group is asked on the demo prefix only")
     sent = {}
     now = now + 30
@@ -1566,6 +1556,41 @@ try("group demo, hosting", function()
     drain()
     check(sentWith("RLCD") == "SPEC Ann Stub", "a request runs and is answered on the demo prefix")
     check(NS.S().specs["Ann Stub"] == "ROGUE.ASSA", "the joiner's spec is on record")
+    local chest = G.C_Item.GetItemInfoInstant
+    G.C_Item.GetItemInfoInstant = function() -- a ring: it suits a rogue
+        return 1, "Armor", "Miscellaneous", "INVTYPE_FINGER", 134400, 4, 0
+    end
+    fromAnn("RLCD", { "?RES", "19140" })
+    drain()
+    G.C_Item.GetItemInfoInstant = chest
+    check(Rules.Wished(NS.S(), "Ann Stub", 19140), "the joiner's wishlist is on record")
+    printed = {}
+    NS.Act("PHASE", "live")
+    runTimers()
+    drain()
+    local missing, wished = {}, false
+    for _, keys in pairs(Rules.CLASS_SPECS) do
+        for _, key in ipairs(keys) do
+            local found
+            for _, item in pairs(NS.S().items) do
+                found = found or (item.state == "pending" and item.specs and item.specs[key])
+            end
+            missing[#missing + 1] = not found and key or nil
+        end
+    end
+    for _, item in pairs(NS.S().items) do
+        wished = wished or item.itemID == 19140
+    end
+    check(
+        next(Rules.CLASS_SPECS) and #missing == 0,
+        "Start raid: every spec has a waiting item: " .. table.concat(missing, ",")
+    )
+    check(wished and NS.S().active == nil, "and what a joiner wished for, with nothing up yet")
+    check(printedHas("a boss died"), "and the host is told where the loot is")
+    check(sentWith("RLCD"):find("ADD", 1, true), "the loot goes to the joiners")
+    local count = #NS.S().order
+    NS.Demo.OnLive()
+    check(#NS.S().order == count, "and drops only once")
     -- Real players' /rolls: the report keeps them, marked.
     local log = RaidLootControllerDB.rollLog
     for i = #log, 1, -1 do

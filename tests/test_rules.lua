@@ -220,7 +220,7 @@ do
     check(it.restrict[A] and it.restrict[C] and not it.restrict[B], "regular reservers roll first")
     check(note == "Regulars who wished for it roll first.", "regulars-first wishlist announced")
     check(
-        R.WhyNot(client, it, B, CLASS[B]) == "Wishlisters without an item roll first, regulars before others.",
+        R.WhyNot(client, it, B, CLASS[B]) == "Wishers without an item roll first, regulars before others.",
         "a newcomer reserver is told why"
     )
     check(R.WhyNot(client, it, HOST, CLASS[HOST]):find("It was on wishlists"), "a non-reserver keeps the old line")
@@ -2916,7 +2916,11 @@ do -- WL9: regulars roll first inside the priority group; locked regulars do not
     )
     local _, note = act(HOST, { "CALL", "1" })
     check(client.items["1"].winner == A and client.items["1"].how == "reserve", "WL9: the lone unlocked regular wins")
-    check(note == nil, "WL9: no roll needed")
+    check(note and note:find("Only one regular", 1, true), "WL9: no roll needed, and the raid is told why")
+    check(
+        client.items["1"].restrict[A] and not client.items["1"].restrict[B],
+        "WL9: narrowed to the winner, so the master looter's copy hands it over"
+    )
 end
 
 do -- WL10: nobody in the group rolls: widens after the timer, then opens up
@@ -3033,6 +3037,53 @@ do -- DG1: the host's fingerprint (BEAT) tells a copy that missed an op
     check(R.Digest(wl) ~= before, "DG1: a wishlist shows")
     R.Apply(wl, { "RES", A, "" })
     check(R.Digest(wl) == before, "DG1: an emptied wishlist is no wishlist")
+end
+
+do -- WL14: Not interested on a wished item takes it off the wishlist
+    fresh()
+    act(A, { "RES", "500,501" })
+    act(B, { "RES", "500" })
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:500" })
+    act(HOST, { "START", "1" })
+    local ops, _, off = act(A, { "WANT", "1", 0 })
+    check(
+        ops and not R.Wished(client, A, 500) and R.Wished(client, A, 501),
+        "WL14: the item leaves A's list, the rest stays"
+    )
+    check(off and off.ids[1] == 500, "WL14: and A is told")
+    local _, note = act(HOST, { "CALL", "1" })
+    check(client.items["1"].winner == B, "WL14: the other wisher gets it")
+    check(note and note:find("Only one player who wished", 1, true), "WL14: with a line saying why there is no roll")
+    fresh()
+    act(A, { "RES", "500" })
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:500" })
+    act(HOST, { "START", "1" })
+    act(A, { "WANT", "1", 0 })
+    _, note = act(HOST, { "CALL", "1" })
+    check(
+        client.items["1"].state == "interest" and client.items["1"].mode == "normal",
+        "WL14: no wisher left: as usual"
+    )
+    check(note and note:find("No wisher can take it now", 1, true), "WL14: and the raid is told")
+end
+
+do -- WL15: what a wisher is told when the spec is locked, and after Undo win
+    fresh()
+    act(A, { "SPEC", "WARRIOR.ARMS" })
+    act(B, { "SPEC", "PALADIN.HOLY" })
+    act(A, { "RES", "500" })
+    act(HOST, { "PHASE", "live" })
+    local _, why = act(A, { "SPEC", "WARRIOR.PROT" })
+    check(why and why:find("With a wishlist", 1, true), "WL15: a wisher is told the spec stays with the list")
+    _, why = act(B, { "SPEC", "PALADIN.PROT" })
+    check(why and why:find("Ask an officer", 1, true), "WL15: others are sent to an officer")
+    act(HOST, { "ADD", "item:500" })
+    act(HOST, { "START", "1" })
+    act(HOST, { "CALL", "1" })
+    _, why = act(HOST, { "UNDO", "1" })
+    check(why and why:find("Click Start", 1, true), "WL15: Undo win says the item waits for Start")
 end
 
 print(string.format("test_rules: %d passed, %d failed", passed, failed))

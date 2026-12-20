@@ -114,6 +114,14 @@ close:SetScript("OnClick", function()
     end
     card:Hide()
 end)
+-- Opening the window brings a closed card back: a raider has no Loot tab,
+-- so the card holds their only I want this.
+UI.window:HookScript("OnShow", function()
+    if next(dismissed) then
+        wipe(dismissed)
+        UI.card(NS.S())
+    end
+end)
 
 -- ---- timer bar -------------------------------------------------------------------
 

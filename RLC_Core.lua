@@ -410,8 +410,9 @@ local function unitDisplay(unit)
     if type(first) ~= "string" or first == "" then
         return nil
     end
-    local surnames = RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled()
-    if surnames and type(second) == "string" and second ~= "" and not first:find(SEP, 1, true) then
+    -- The second return is the surname whenever there is one, as the game's
+    -- own name display reads it (NameUtil.lua, Camelot): no flag decides.
+    if type(second) == "string" and second ~= "" and not first:find(SEP, 1, true) then
         return first .. SEP .. second, second
     end
     return first, second
@@ -532,14 +533,11 @@ end
 
 local myName
 function NS.Me()
-    -- Not cached while the name is unreadable or still has no realm part
-    -- ("Name-" on a client without surnames, before login knows the realm).
-    -- Nor a name without a surname on a client that has surnames: read too
-    -- early, it would spell us differently from every other copy.
+    -- Not cached while the name is unreadable or has no surname yet: read
+    -- too early, it would spell us differently from every other copy.
     if not myName then
         local me = unitIdentity("player")
-        local surnames = RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled()
-        myName = me and Rules.ValidName(me) and (not surnames or me:find(" ", 1, true)) and me or nil
+        myName = me and Rules.ValidName(me) and me:find(" ", 1, true) and me or nil
         return myName or me
     end
     return myName
@@ -1156,6 +1154,10 @@ function NS.ApplyOps(ops, broadcast)
                 C_Timer.After(0, function() -- after the rest of this batch
                     NS.OnWishAsk(by)
                 end)
+            elseif k == "ASKWISH" then
+                NS.Print("Asked everyone to check their wishlist.")
+            elseif k == "PHASE" and op[2] == "live" and NS.Demo and NS.Demo.group then
+                C_Timer.After(0, NS.Demo.OnLive) -- the group demo's boss loot
             end
             S.untrusted = S.untrusted or (k == "NEW" and op.untrusted) or nil
             if k == "NEW" or k == "PHASE" or k == "AWARD" or k == "CANCEL" or k == "ADD" or k == "UNDO" then
@@ -1501,7 +1503,8 @@ NS.badEvents = {}
 function NS.On(event, fn)
     handlers[event] = handlers[event] or {}
     table.insert(handlers[event], fn)
-    if not pcall(frame.RegisterEvent, frame, event) then
+    local ok, registered = pcall(frame.RegisterEvent, frame, event)
+    if not ok or registered == false then
         NS.badEvents[#NS.badEvents + 1] = event
     end
 end

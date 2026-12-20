@@ -639,7 +639,7 @@ function Rules.WhyNot(S, item, name, classID)
     if item.restrict and not item.restrict[name] then
         if item.mode == "reserve" then
             if item.itemID and Rules.Wished(S, name, item.itemID) then
-                return "Wishlisters without an item roll first, regulars before others."
+                return "Wishers without an item roll first, regulars before others."
             end
             return "It was on wishlists. Only the players who wished for it roll."
         end
@@ -1330,7 +1330,18 @@ function Rules.Intent(S, who, req, ctx)
             -- could repeat to fill the host's send budget.
             return {}
         end
-        return { { "WANT", item.key, who, on and 1 or 0, worn } }
+        local ops = { { "WANT", item.key, who, on and 1 or 0, worn } }
+        if not on and item.mode == "reserve" and Rules.Wished(S, who, item.itemID) then
+            -- Not interested in an item you wished for takes it off your
+            -- wishlist: Call and every later copy leave you out (wishGroup).
+            local rest = {}
+            for _, id in ipairs(Rules.WishList(S, who)) do
+                rest[#rest + 1] = id ~= item.itemID and id or nil
+            end
+            ops[2] = { "RES", who, table.concat(rest, ",") }
+            return ops, nil, { ids = { item.itemID }, why = "You said you are not interested." }
+        end
+        return ops
     elseif kind == "RES" then
         if S.phase ~= "reserve" or anyAdded(S) then
             return nil, "Wishlists are closed once the raid starts or the first item is up."
@@ -1391,7 +1402,10 @@ function Rules.Intent(S, who, req, ctx)
             -- Nor while an item is up: the spec would be picked to fit it.
             local cur = S.active and S.items[S.active]
             if S.specs[who] or (cur and (cur.wants[who] or cur.rolls[who])) then
-                return nil, "Specs are locked once the raid starts. Ask an officer to change yours."
+                return nil,
+                    hasWish(S, who)
+                            and "Specs are locked once the raid starts. With a wishlist, yours stays until it is used up."
+                        or "Specs are locked once the raid starts. Ask an officer to change yours."
             elseif cur and (cur.state == "interest" or cur.state == "rolling") then
                 return nil, "Wait until this item is done."
             end
@@ -1471,7 +1485,7 @@ function Rules.Intent(S, who, req, ctx)
     -- group's leader and assistants too: they could start a raid anyway.
     if kind == "ASKWISH" then
         if not Rules.IsOfficer(S, who) and not (ctx.leadOrAssist and ctx.leadOrAssist(who)) then
-            return nil, "Only the raid host, an officer or the group leader can ask for wishlists."
+            return nil, "Only the raid host, an officer, the group leader or an assistant can ask for wishlists."
         elseif S.phase ~= "reserve" or anyAdded(S) then
             return nil, "Wishlists are closed once the raid starts or the first item is up."
         elseif S.wishAsk and now - S.wishAsk < Rules.WISH_ASK_GAP then
@@ -1619,7 +1633,7 @@ function Rules.Intent(S, who, req, ctx)
             for name in pairs(group) do
                 ops[#ops + 1] = { "WANT", item.key, name, 1 }
             end
-            return ops, n == 1 and "On a wishlist." or "On several wishlists: those players roll for it."
+            return ops, n == 1 and "On a wishlist." or "On several wishlists: those players come first."
         end
         return addItemOps({}, item, "interest", "normal", item.classMask)
     elseif kind == "CALL" then
@@ -1652,10 +1666,16 @@ function Rules.Intent(S, who, req, ctx)
                 only, n = name, n + 1
             end
             if n == 1 then
-                return { { "AWARD", item.key, only, "reserve", now } }
+                -- Narrowed to the winner first: the master looter's copy
+                -- hands over an item only its one wisher came first for.
+                local ops = addItemOps({}, item, "interest", "reserve", item.classMask, { [only] = true })
+                ops[#ops + 1] = { "AWARD", item.key, only, "reserve", now }
+                return ops,
+                    regulars and "Only one regular who wished for it is here, so it is theirs with no roll."
+                        or "Only one player who wished for it can take it, so it is theirs with no roll."
             elseif n == 0 then
                 return addItemOps({}, item, "interest", "normal", item.classMask),
-                    "Nobody who wished for it is here. Anyone it suits can ask for it."
+                    "No wisher can take it now. Players without an item can ask for it."
             end
             return addItemOps({}, item, "rolling", "reserve", item.classMask, here),
                 regulars and "Regulars who wished for it roll first." or "Roll now!"
@@ -1783,7 +1803,7 @@ function Rules.Intent(S, who, req, ctx)
                         "Nobody who rolls first has rolled. Every wisher can roll now."
                 end
                 return addItemOps({}, item, "interest", "normal", item.classMask),
-                    "No wisher rolled. Anyone it suits can ask for it."
+                    "No wisher rolled. Players without an item can ask for it."
             end
             return addItemOps({}, item, "rolling", item.mode, item.classMask),
                 "Nobody who rolls first has rolled. Everyone who wants it can roll now."
@@ -1885,7 +1905,7 @@ function Rules.Intent(S, who, req, ctx)
                 break
             end
         end
-        return audit(ops, now, who, "undo", winner, item.key), "Win taken back. This item is up again."
+        return audit(ops, now, who, "undo", winner, item.key), "Win taken back. Click Start to put it up again."
     elseif kind == "VOID" then
         -- Wipe every roll: everyone rolls again. REROLL wipes, ITEM puts Who
         -- may roll back, so older copies follow it too.
