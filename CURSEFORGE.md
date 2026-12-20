@@ -78,17 +78,17 @@ Be at 6 of the last 8 raids in that instance, in the group and online for 75% of
 **I'm a regular, but the addon says I'm not.**
 Regulars come from the raid host's saved history. Have your usual raid leader host the raid.
 
-**My reserve didn't pay out.**
-You have to be in the group, the item has to suit your loot spec, and the reserve must not be used up. Winning another item first uses it up, unless you're a regular. A free roll never does.
+**My wish didn't pay out.**
+You have to be in the group, and the item has to suit your loot spec. If you already won an item this raid, players who wished for it and have no item yet roll first. Once they all have one, you all roll.
 
-**My reserve was refused: "No item has that ID."**
+**My wish was refused: "No item has that ID."**
 The number you typed isn't a real item. Shift-click the item into the box, pick it from your wishlist with Pick..., or find it in the Catalogue and click Wish.
 
-**Three of us reserved the same item.**
+**Three of us wished for the same item.**
 Only you three roll. Players without an item go first, then regulars. If that leaves one of you, it's theirs with no roll, and the Loot tab says so.
 
 **The addon picked the wrong spec for me.**
-Your loot spec is the spec you want gear for, not the one you play tonight. Fix it on the Raid tab before reserves close. After that only an officer can change it.
+Your loot spec is the spec you want gear for, not the one you play tonight. Fix it on the Raid tab before wishlists close. After that only an officer can change it.
 
 **Why can warriors and rogues roll on my bow?**
 An agility bow suits all three classes. A bow with ranged attack power on it is for hunters alone. The item's Best for line shows who.
@@ -103,7 +103,7 @@ No. The item goes back up and everyone rolls again.
 - Versions, top right of the Raid tab, shows who in the group has the addon. Whisper link sends the download to the ones who don't.
 - Bound items can be traded only for a short time after the drop. Anything not handed over goes on a still-to-trade list that glows in the giver's bags, with a warning when 20 minutes are left.
 - Players without the addon have no loot spec. Set theirs with Set spec on the Raid tab.
-- Only the raid host can end the raid. End raid then New raid wipes every lock and reopens reserves, so only do it for a new night.
+- Only the raid host can end the raid. End raid then New raid wipes every lock and reopens wishlists, so only do it for a new night.
 - Start the raid inside the instance if you can, so the right regulars are picked straight away.
 - Undo win puts an item back up. Everything officers do by hand is in the officer log on the History tab.
 

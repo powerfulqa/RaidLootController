@@ -1337,7 +1337,18 @@ function NS.HandleRequest(who, req, quiet)
         return
     end
     intentCtx.now = GetServerTime()
-    local ops, note = Rules.Intent(S, who, req, intentCtx)
+    local ops, note, off = Rules.Intent(S, who, req, intentCtx)
+    -- A line for one player only: a refusal, or what was left off a wishlist.
+    local function tell(to, text)
+        if to == NS.Me() then
+            NS.Notice(text)
+        elseif GetTime() - (lastErrTo[to] or -60) >= 5 then
+            -- At most one error line per player per 5 s: a spammed
+            -- /roll must not flood the raid's addon channel.
+            lastErrTo[to] = GetTime()
+            NS.Net.Queue({ "ERR", to, text })
+        end
+    end
     if not ops then
         -- A refused roll is told to the player who rolled, not the host. Only
         -- the host's own ROLLSEEN names someone else; from anyone else the
@@ -1347,18 +1358,18 @@ function NS.HandleRequest(who, req, quiet)
             NS.Print("debug: roll from %s refused: %s", tostring(req[2]), tostring(note))
         end
         if note and to and not quiet then
-            if to == NS.Me() then
-                NS.Notice(note)
-            elseif GetTime() - (lastErrTo[to] or -60) >= 5 then
-                -- At most one error line per player per 5 s: a spammed
-                -- /roll must not flood the raid's addon channel.
-                lastErrTo[to] = GetTime()
-                NS.Net.Queue({ "ERR", to, note })
-            end
+            tell(to, note)
         end
         return nil, note
     end
     NS.ApplyOps(ops, true)
+    if off and not quiet then
+        local links = {}
+        for i, id in ipairs(off.ids) do
+            links[i] = NS.LinkOf("item:" .. id)
+        end
+        tell(who, ("Left off your wishlist: %s. %s"):format(table.concat(links, ", "), off.why))
+    end
     if note then
         local item = req[2] and S.items[req[2]]
         NS.Announce(note, item and item.itemString)
@@ -1592,8 +1603,21 @@ NS.On("ADDON_LOADED", function(name)
     end
     if type(DB.session) ~= "table" or DB.session.v ~= 1 then
         DB.session = nil
-    elseif type(DB.session.specs) ~= "table" then
-        DB.session.specs = {} -- saved before specs existed
+    else
+        local saved = DB.session
+        if type(saved.specs) ~= "table" then
+            saved.specs = {} -- saved before specs existed
+        end
+        -- Saved before wishlists: each reserve becomes a one-item wishlist.
+        if type(saved.wishes) ~= "table" then
+            saved.wishes = {}
+            for who, id in pairs(type(saved.reserves) == "table" and saved.reserves or {}) do
+                if type(id) == "number" then
+                    saved.wishes[who] = { [id] = true }
+                end
+            end
+            saved.reserves = nil
+        end
     end
     NS.DB = DB
     -- A raid left open (the host logged off, or a test session) ends on its

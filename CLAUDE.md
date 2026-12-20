@@ -591,6 +591,11 @@ only from the session host (and `NEW` only from a leader or assistant).
     - A guild officer rank with no group sees all six tabs (`C_GuildInfo.IsGuildOfficer` is true for officer ranks only, `GUILD_ROSTER_UPDATE` after login).
     - Promote or demote in a raid changes the tabs without a reload.
     - The tab gold bar and glow on the narrower tabs, and More / Less, under DaylightUI.
+    - A `?RES` list with one item the host can't take (`ctx.itemKnown` or
+      spec) keeps the rest, and the asker gets "Left off your wishlist:"
+      with a link (third return of `Rules.Intent`). A raid saved before
+      wishlists loads with its reserves as one-item wishlists. A raider's
+      copy shows at most one ask per `Rules.WISH_ASK_GAP`.
 
 ## Dev tooling
 

@@ -88,7 +88,7 @@ To show it to a few people, group up and have the leader type `/rlc groupdemo`. 
 One item each before anyone gets two. You can roll again on an item only when nobody without an item wants it: then it opens to everyone.
 
 **Does a free roll count as my item?**
-No. Winning an item that was open to everyone doesn't lock you and doesn't use your reserve. The exception: if you could have asked for it normally and stayed quiet so it would open, the win counts. And in an open roll, players without an item it suits come first, whatever anyone else rolled.
+No. Winning an item that was open to everyone doesn't lock you. The exception: if you could have asked for it normally and stayed quiet so it would open, the win counts. And in an open roll, players without an item it suits come first, whatever anyone else rolled.
 
 **My `/roll` didn't count. Why?**
 Only a plain `/roll` (1-100) counts, only after the officer clicks **Call roll**, and only your first roll on that item. Rolls from players outside the group are ignored. The addon tells you which one it was.
@@ -103,7 +103,7 @@ Yes. A roll outside 1-100 is not kept, so roll again with a plain `/roll`.
 Yes, if you are still in the group when the roll closes. A player who left the group drops out.
 
 **The tied player won't roll again.**
-After the roll timer, the roll opens to everyone who may roll on the item. The same goes for a regulars-first or reserve roll nobody in it rolled in. Nobody can hold an item up by not rolling.
+After the roll timer, the roll opens to everyone who may roll on the item. The same goes for a regulars-first or wishlist roll nobody in it rolled in. Nobody can hold an item up by not rolling.
 
 **A win was undone. Does the second-highest roll get it?**
 No. The item goes back up from the start and everyone who may roll rolls again, the old winner included. History keeps the old rolls.
@@ -115,12 +115,12 @@ A bow with agility suits all three classes. A bow with ranged attack power on it
 Rolls can't be called or closed during a boss fight, and a roll that was open at the pull is wiped after the fight. Everyone who could roll rolls again.
 
 **Why did only some players get to roll?**
-Regulars who want an item roll first, on reserved items too. If none of them want it, everyone rolls. **Why can't I?** on the Loot tab or the roll card names the rule in one line.
+Regulars who want an item roll first, on wishlist items too. If none of them want it, everyone rolls. **Why can't I?** on the Loot tab or the roll card names the rule in one line.
 
 ### Regulars and attendance
 
 **How do I become a regular?**
-Be at 6 of the last 8 raids in that instance. You count as at a raid if you were in the group and online for most of it (75% of the time it was live). Bench counts as being there. A reserve on its own doesn't.
+Be at 6 of the last 8 raids in that instance. You count as at a raid if you were in the group and online for most of it (75% of the time it was live). Bench counts as being there. A wishlist on its own doesn't.
 
 **Which raids count?**
 Only nights with 10 or more players there in person. Raids started within 12 hours of each other count as one night.
@@ -134,27 +134,30 @@ No. The attendance clock stops while fewer than half of the raid's recent player
 **I'm a regular in my guild, but the addon says I'm not.**
 Regulars are worked out from the raid host's saved history. A host who missed earlier raids, or a new install, may not know you yet. Have the usual raid leader host the raid.
 
-### Reserves
+### Wishlists
 
-**When do reserves close?**
-At the raid start, when the first item is put up, or at the first boss pull, whichever comes first. You can change your reserve until then.
+**When do wishlists close?**
+At the raid start, when the first item is put up, or at the first boss pull, whichever comes first. You can change your wishlist until then.
 
-**My reserve didn't pay out.**
-A reserve only pays out if you are still in the group, the item still suits your loot spec, and you haven't used the reserve up. Winning another item first uses it up, unless you are a regular. A free roll never uses it.
+**My wish didn't pay out.**
+A wish only counts if you are still in the group and the item still suits your loot spec. If you already won an item this raid, you step aside: players who wished for it and have no item yet roll first. Only when every other wisher has won one too do you all roll.
 
-**If two copies of my reserved item drop, do I get both?**
-No. The first copy uses the reserve, and the second is rolled for as usual.
+**If two copies of my wished item drop, do I get both?**
+No. Winning the first takes it off your list. The second goes to the other players who wished for it, or is rolled for as usual.
 
-**Three of us reserved the same item.**
+**Three of us wished for the same item.**
 Only you three roll for it. Players without an item go first, then regulars before others. If that leaves one of you, the item is theirs with no roll.
 
-**A reserved item went by without a roll.**
-Only one player reserved it (or only one regular without an item did), so it went straight to them. The Loot tab and the roll card say "no roll" when that happens.
+**A wished item went by without a roll.**
+Only one player wished for it (or only one regular without an item did), so it went straight to them. The Loot tab and the roll card say "no roll" when that happens.
+
+**The raid host left an item off my wishlist.**
+Their copy didn't know the item, or it doesn't suit your loot spec. The rest of your list still counts, and the host's addon tells you which item it left off.
 
 ### Specs
 
 **The addon picked the wrong spec for me.**
-Your loot spec is the spec you want gear for, not the one you play tonight. Confirm or change it on the Raid tab before reserves close. After that, only an officer can change it, and not while you hold a reserve.
+Your loot spec is the spec you want gear for, not the one you play tonight. Confirm or change it on the Raid tab before wishlists close. After that, only an officer can change it, and not while you have a wishlist.
 
 **I joined late with no spec. Can I pick one now?**
 Between items, yes: the addon sends it once the item that is up is done. Until you have a spec, a free roll your class could have asked for counts as your item.
@@ -171,9 +174,9 @@ Items go to the specs that use them, by armour type, weapon type and stats. The 
 - **The master looter needs the addon** to hand items out. Items are given automatically only when the raid host leads the group or is the master looter.
 - **Bound items can be traded only for a short time after the drop.** Anything the addon couldn't give goes on the "still to trade" list and glows in the giver's bags, and the giver gets a warning when 20 minutes of trade time are left.
 - **Players without the addon have no loot spec.** They roll only on items that suit every spec of their class. Set their spec with **Set spec** on the Raid tab.
-- **Mistakes can be undone.** **Undo win** puts the item back up and gives back any reserve it used. A player who asked for the item that is up keeps their spec and lock until it is done. Everything an officer does by hand is in the officer log on the History tab.
+- **Mistakes can be undone.** **Undo win** puts the item back up and gives back the wish it used. A player who asked for the item that is up keeps their spec and lock until it is done. Everything an officer does by hand is in the officer log on the History tab.
 - **A raid not hosted by the group leader** is marked (unverified) in History.
-- **End raid then New raid wipes every lock.** Everyone can win again, and reserves reopen. Only do it for a new night or when the host has to change. Only the raid host can end the raid.
+- **End raid then New raid wipes every lock.** Everyone can win again, and wishlists reopen. Only do it for a new night or when the host has to change. Only the raid host can end the raid.
 - **The still-to-trade list lives on the giver's copy.** It survives a `/reload` and a disconnect, but it doesn't move to a new master looter. Use a master looter who is the host or an officer, so their gives are marked delivered.
 - **Start raid inside the instance** if you can. Started outside, the regulars are picked once the host is inside.
 

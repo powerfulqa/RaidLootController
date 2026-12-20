@@ -912,14 +912,18 @@ do
             end
         end
     end
+    -- The host checks the gap too (Rules.WISH_ASK_GAP); this copy does as
+    -- well, so a host sending asks in a loop can't keep popping the window.
+    local lastAsk = -600
     function NS.OnWishAsk(by)
         local S = NS.S()
-        if not NS.WishesOpen(S) then
+        if not NS.WishesOpen(S) or GetTime() - lastAsk < Rules.WISH_ASK_GAP then
             return
         elseif InCombatLockdown() then
             afterFight = by
             return
         end
+        lastAsk = GetTime()
         local mine = NS.RaidWishes(S)
         if #mine > 0 then
             local links = {}

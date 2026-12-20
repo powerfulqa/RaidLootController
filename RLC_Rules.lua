@@ -1339,31 +1339,44 @@ function Rules.Intent(S, who, req, ctx)
         if not wish then
             return nil, (select(2, parseWish(req[2])))
         end
+        -- A new item the host can't take is left off; the rest still counts
+        -- (the third return names what was left off, for the asker only).
+        -- An item kept from before was checked when it was added.
+        local left, why = {}, nil
+        for id in pairs(wish) do
+            if not Rules.Wished(S, who, id) then
+                local bad
+                if ctx.itemKnown and not ctx.itemKnown(id) then
+                    bad = "No item has that ID."
+                elseif ctx.describe then
+                    -- Only gear your class and loot spec can use (when the host
+                    -- knows the item; an unknown one reads as fitting everyone).
+                    local mask, specs = ctx.describe("item:" .. id)
+                    local view = { classMask = mask or 0, mode = "normal", specs = Rules.CSVToSpecs(specs) }
+                    if not Rules.Suits(S, view, who, classOf(who)) then
+                        bad = "That item doesn't suit your class or loot spec."
+                    end
+                end
+                if bad then
+                    left[#left + 1], why = id, bad
+                end
+            end
+        end
+        for _, id in ipairs(left) do
+            wish[id], n = nil, n - 1
+        end
+        table.sort(left)
         local same = n == #Rules.WishList(S, who)
         for id in pairs(wish) do
             same = same and Rules.Wished(S, who, id)
         end
         if same then
+            if #left > 0 then
+                return nil, why -- only items it can't take were new
+            end
             return {} -- nothing changed: send nothing
         end
-        for id in pairs(wish) do
-            -- An item kept from before was checked when it was added.
-            if Rules.Wished(S, who, id) then
-                id = nil
-            end
-            if id and ctx.itemKnown and not ctx.itemKnown(id) then
-                return nil, "No item has that ID."
-            elseif id and ctx.describe then
-                -- Only gear your class and loot spec can use (when the host
-                -- knows the item; an unknown one reads as fitting everyone).
-                local mask, specs = ctx.describe("item:" .. id)
-                local view = { classMask = mask or 0, mode = "normal", specs = Rules.CSVToSpecs(specs) }
-                if not Rules.Suits(S, view, who, classOf(who)) then
-                    return nil, "That item doesn't suit your class or loot spec."
-                end
-            end
-        end
-        return { { "RES", who, wishCSV(wish) } }
+        return { { "RES", who, wishCSV(wish) } }, nil, #left > 0 and { ids = left, why = why } or nil
     elseif kind == "SPEC" then
         -- Your own spec: free to change until the raid starts, then locked
         -- (a first report from a late joiner still counts).

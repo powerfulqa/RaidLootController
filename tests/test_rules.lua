@@ -34,7 +34,7 @@ local ctx = {
 -- through the wire codec, the way the addon does.
 local host, client
 local function act(who, req)
-    local ops, note = R.Intent(host, who, req, ctx)
+    local ops, note, off = R.Intent(host, who, req, ctx)
     if not ops then
         return nil, note
     end
@@ -48,7 +48,7 @@ local function act(who, req)
             client = assert(R.Apply(client, op))
         end
     end
-    return ops, note
+    return ops, note, off
 end
 
 local function fresh()
@@ -2800,18 +2800,34 @@ do -- WL3: the list locks when the first item goes up, and with the raid
     check(act(HOST, { "SETSPEC", A, "WARRIOR.PROT" }) == nil, "WL3: an officer cannot change a wisher's spec")
 end
 
-do -- WL4: each wished item passes the checks a reserve passed
+do -- WL4: each wished item passes the checks a reserve passed; one that
+    -- fails is left off and the rest still counts (a stale cache or spec on
+    -- the host must not cost a player their whole list)
     fresh()
     ctx.itemKnown = function(id)
         return id ~= 404
     end
-    local _, why = act(A, { "RES", "5,404" })
-    check(why == "No item has that ID." and client.wishes[A] == nil, "WL4: an unknown item refuses the list")
+    local ops, _, off = act(A, { "RES", "5,404" })
+    check(
+        ops and R.Wished(client, A, 5) and not R.Wished(client, A, 404),
+        "WL4: an unknown item is left off, the rest counts"
+    )
+    check(off and off.ids[1] == 404 and off.why == "No item has that ID.", "WL4: and the asker is told which")
+    local again, why = act(A, { "RES", "5,404" })
+    check(again == nil and why == "No item has that ID.", "WL4: only the unknown item new: refused, with why")
     ctx.itemKnown = nil
     ctx.describe = function(link)
         return link == "item:5" and R.ClassBit(8) or 0, ""
     end
-    check(act(A, { "RES", "6,5" }) == nil, "WL4: one item the class cannot use refuses the list")
+    fresh()
+    ops, _, off = act(A, { "RES", "6,5" })
+    check(
+        ops and R.WishList(client, A)[1] == 6 and #R.WishList(client, A) == 1 and off.ids[1] == 5,
+        "WL4: an item the class cannot use is left off"
+    )
+    ops, _, off = act(A, { "RES", "5" })
+    check(ops and #R.WishList(client, A) == 0 and off.ids[1] == 5, "WL4: a removal in the same list still counts")
+    check(act(A, { "RES", "5" }) == nil, "WL4: alone, it is refused")
     check(act(C, { "RES", "6,5" }), "WL4: a mage can")
     ctx.describe = nil
 end

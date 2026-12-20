@@ -349,6 +349,12 @@ local ENTRIES = {
             .. "first. Only when every other wisher has won one too do you all roll.",
     },
     {
+        q = "The raid host left an item off my wishlist.",
+        a = "Their copy didn't know the item, or it doesn't suit your loot spec. The rest of your list still counts, "
+            .. "and the host's addon tells you which item it left off.",
+        tab = "raid",
+    },
+    {
         q = "What happens when I ask for wishlists?",
         a = "A small window opens with the raid's drops by boss, for your spec. Click an item to star it, "
             .. "up to 5, then Done (Escape closes it too). The window shuts when wishlists close. "

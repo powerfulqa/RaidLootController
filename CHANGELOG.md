@@ -22,7 +22,9 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - Raid tab: your wishlist, with a box for a link, item ID or name, Pick... and Clear. The player list shows each player's wishes as icons.
 - The host, officers, and the group leader or assistants can click Ask for wishlists. Raiders with no list get a window of the raid's drops to star.
 - Whisper `!rlc wish` and `!rlc clear` to the host. `!rlc reserve` still works.
-- Catalogue search takes an item name as well as an ID. Reserve this is gone: Wish does the job.
+- If the raid host can't take one item on your list (their copy doesn't know it, or it doesn't suit your loot spec), the rest still counts and you are told which item was left off.
+- A raid saved by an older version keeps its reserves, as one-item wishlists.
+- Catalogue search takes an item ID as well as a name. Reserve this is gone: Wish does the job.
 
 **A simpler view for raiders.**
 

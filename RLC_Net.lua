@@ -130,9 +130,12 @@ local SLOW = {
     [RESULT.ChannelThrottle or 8] = true,
     [RESULT.AddOnMessageLockdown or 11] = true,
 }
--- Per prefix: the last failed send's code, failures in a row, messages
--- given up on, and when sending may start again (for /rlc report too).
-local failCode, failRun, gaveUp, holdUntil = {}, {}, {}, {}
+-- Per prefix: the last failed send's code and messages given up on (for
+-- /rlc report), and when sending may start again (the game throttles per
+-- prefix). Failures in a row are counted per lane (lane.failRun): the two
+-- catalogue lanes share a prefix, and one's successes must not hide the
+-- other's stuck message.
+local failCode, gaveUp, holdUntil = {}, {}, {}
 -- No sends for a moment after a loading screen: messages sent while the
 -- client comes back are the ones that go missing (a peer addon's lesson,
 -- not measured here).
@@ -173,19 +176,19 @@ local function serve(lane)
     end
     local result = C_ChatInfo.SendAddonMessage(p, msg, ch)
     if result ~= nil and result ~= SUCCESS and not PERMANENT[result] then
-        failRun[p] = failCode[p] == result and (failRun[p] or 0) + 1 or 1
-        failCode[p], tokens[p] = result, 0
+        lane.failRun = lane.failCode == result and (lane.failRun or 0) + 1 or 1
+        lane.failCode, failCode[p], tokens[p] = result, result, 0
         if SLOW[result] then
-            holdUntil[p] = GetTime() + math.min(16, 2 ^ (failRun[p] - 1)) -- 1, 2, 4... 16 s
+            holdUntil[p] = GetTime() + math.min(16, 2 ^ (lane.failRun - 1)) -- 1, 2, 4... 16 s
             return
-        elseif failRun[p] < 3 then
+        elseif lane.failRun < 3 then
             return -- an error a retry may fix: again in a second
         end
         -- Three in a row (GeneralError, TargetOffline...): give this message
         -- up, or one bad message blocks every later one for good.
-        gaveUp[p], failRun[p] = (gaveUp[p] or 0) + 1, 0
+        gaveUp[p], lane.failRun, lane.failCode = (gaveUp[p] or 0) + 1, 0, nil
     else
-        failRun[p] = 0
+        lane.failRun, lane.failCode = 0, nil
     end
     tokens[p] = tokens[p] - 1
     lane.head = nextHead -- drop the ops that went out, and oversize ones skipped
@@ -451,7 +454,7 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
         ops = rest
     end
     local S = NS.S()
-    local stateOps, wantSync, beat = {}, false, nil
+    local stateOps, wantSync, beat, beatAt = {}, false, nil, 0
     for _, op in ipairs(ops) do
         local kind = op[1] or ""
         local snapN = kind == "NEW" and Rules.Int(op[6], 1, 100000)
@@ -460,7 +463,10 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
         end
         if kind == "BEAT" then
             -- Compared once this message's ops are in; never part of a snapshot.
+            -- Ops packed after it (it waited on a throttle) are newer than
+            -- its fingerprint: then it is not compared (beatAt below).
             beat = S and sender == S.host and S.phase ~= "ended" and op[2] or beat
+            beatAt = #stateOps
         elseif skipSnap and sender == skipSnap.host and kind:sub(1, 1) ~= "?" then
             skipSnap.left = skipSnap.left - 1 -- part of a snapshot we already hold
             skipSnap.untilT = GetTime() + 30 -- a snapshot can take minutes to arrive
@@ -550,7 +556,7 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
         drop("op refused", bad)
     end
     S = NS.S()
-    if beat and not skipSnap and S and S.host == sender and Rules.Digest(S) ~= beat then
+    if beat and beatAt == #stateOps and not skipSnap and S and S.host == sender and Rules.Digest(S) ~= beat then
         drop("behind the host")
         if (beatSyncs[S.id] or 0) < BEAT_SYNCS and NS.RequestSync() then
             beatSyncs[S.id] = (beatSyncs[S.id] or 0) + 1

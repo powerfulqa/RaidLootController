@@ -396,6 +396,9 @@ local G = {
             else
                 sent[#sent + 1] = m
             end
+            if type(sendResult) == "function" then
+                return sendResult(prefix, msg, channel)
+            end
             return sendResult
         end,
         SendChatMessage = function() end,
@@ -546,6 +549,12 @@ for _, file in ipairs(files) do
     end)
 end
 
+-- A raid saved before wishlists: a reserve each, no wishlists.
+do
+    local old = NS.Rules.NewSession("Ann Stub-500", "Ann Stub", "Old", 500)
+    old.wishes, old.reserves, old.phase = nil, { ["Ann Stub"] = 16800 }, "ended"
+    RaidLootControllerDB.session = old
+end
 try("logs in", function()
     fire("ADDON_LOADED", "RaidLootController")
     fire("PLAYER_LOGIN")
@@ -554,6 +563,10 @@ try("logs in", function()
 end)
 check(NS.DB ~= nil and NS.Me() == "Tester Stub", "saved data is set up and we know who we are")
 check(NS.DB.mySpec["Tester Stub"] == "ROGUE.COMBAT" and NS.DB.noRealms, "a v0.12 save loses its realms, spec kept")
+check(
+    NS.S().wishes["Ann Stub"][16800] and NS.S().reserves == nil,
+    "a raid saved before wishlists turns its reserves into wishlists"
+)
 -- v0.13.0: names lose their realm once, in keys and values, raid ids too.
 -- Only realms seen where a name sits are cut, so a title keeps its own.
 do
@@ -1365,6 +1378,7 @@ try("wishlist, hosting", function()
     check(printedHas("Yours (5 of 5)"), "W7: a raider with a wishlist gets one chat line")
     -- Emptied, the next ask opens the window over the main one.
     NS.Unstar(Rules.WishList(S, me))
+    now = now + 61 -- past the gap after the ask above
     local before = #frames
     NS.ApplyOps({ { "ASKWISH", now, "Ann Stub" } }, true)
     runTimers()
@@ -1382,7 +1396,41 @@ try("wishlist, hosting", function()
     row.scripts.OnClick(row)
     runTimers()
     check(Rules.Wished(S, me, row.data.id), "W7: a click stars it and it goes on the list")
+    win:Hide()
+    printed = {}
+    NS.ApplyOps({ { "ASKWISH", now, "Ann Stub" } }, true)
+    runTimers()
+    local again = not not win.shown
+    for _, line in ipairs(printed) do
+        again = again or line:find("asks everyone", 1, true) ~= nil
+    end
+    check(not again, "W7: a second ask within a minute does nothing on our copy")
+    win:Show()
     hoverAll()
+    -- Ann's list with one item the host can't take: the rest counts, and
+    -- only she is told what was left off.
+    local known = G.C_Item.GetItemInfoInstant
+    G.C_Item.GetItemInfoInstant = function(id)
+        if tostring(id):match("%d+") == "4040" then
+            return nil
+        end
+        return known(id)
+    end
+    sent = {}
+    fromAnn("RLC2", { "?RES", "17003,4040" })
+    drain()
+    G.C_Item.GetItemInfoInstant = known
+    check(
+        Rules.Wished(S, "Ann Stub", 17003) and not Rules.Wished(S, "Ann Stub", 4040),
+        "W10: a list with one item the host can't take keeps the rest"
+    )
+    local told
+    for _, m in ipairs(sent) do
+        for _, op in ipairs(Rules.Decode(m.msg)) do
+            told = told or (op[1] == "ERR" and op[2] == "Ann Stub" and op[3]:find("Left off your wishlist", 1, true))
+        end
+    end
+    check(told, "W10: and tells her which was left off")
     -- The first item up closes wishlists, and the window with them.
     NS.ApplyOps({ { "ADD", tostring(S.seq + 1), "item:16800" } }, true)
     runTimers()
@@ -1585,6 +1633,12 @@ try("group demo, joining", function()
     fromAnn("RLCD", { "BEAT", Rules.Digest(NS.S()) })
     drain()
     check(not sentWith("RLCD"):find("?SYNC", 1, true), "a matching fingerprint asks nothing")
+    -- A fingerprint that waited on a throttle, packed before newer ops.
+    now = now + 31
+    local later = Rules.EncodeOp({ "ADD", tostring(NS.S().seq + 1), "item:16801" })
+    fire("CHAT_MSG_ADDON", "RLCD", Rules.EncodeOp({ "BEAT", "1" }) .. "^" .. later, "PARTY", "Ann Stub")
+    drain()
+    check(not sentWith("RLCD"):find("?SYNC", 1, true), "a fingerprint older than ops after it is not compared")
     fromAnn("RLCD", { "BEAT", "1" })
     drain()
     check(sentWith("RLCD"):find("?SYNC", 1, true), "one that differs asks for the raid again")
@@ -1731,6 +1785,26 @@ try("refused sends", function()
     NS.Net.Queue({ "PING", "d" })
     drain()
     check(#sent == 1, "a later message goes at once")
+    -- The two catalogue lanes share a prefix: the group lane's sends going
+    -- through must not keep a stuck guild message retrying.
+    guilded, sent = true, {}
+    sendResult = function(_, _, channel)
+        return channel == "GUILD" and 9 or 0
+    end
+    NS.Net.QueueCatalog({ "PING", "g" }, "GUILD")
+    for i = 1, 6 do
+        NS.Net.QueueCatalog({ "PING", "r" .. i }, "GROUP")
+        for _ = 1, 8 do
+            runTimers()
+        end
+    end
+    drain()
+    local guildTries = 0
+    for _, m in ipairs(sent) do
+        guildTries = guildTries + (m.channel == "GUILD" and 1 or 0)
+    end
+    check(guildTries == 3 and #sent == 9, "a stuck guild message gives up after three tries, the group lane sends")
+    sendResult = 0
     -- A loading screen (not a login or reload) holds sends 5 s.
     sent = {}
     fire("PLAYER_ENTERING_WORLD", false, false)
