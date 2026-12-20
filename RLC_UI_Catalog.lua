@@ -61,6 +61,10 @@ local wishBtn = Button(cp, "Wish", 70, function()
     local id = catItem and Rules.ItemIDOf(catItem)
     if id and NS.Wish()[id] then
         NS.Unstar({ id })
+        local S = NS.S()
+        if S and S.phase ~= "ended" and not NS.WishesOpen(S) and Rules.Wished(S, NS.Me(), id) then
+            NS.Notice("Unstarred. Tonight's wishlist is closed, so it still counts tonight: click Not interested when it comes up.", true)
+        end
     elseif id then
         local ok, why = NS.Star(id)
         if not ok then
@@ -292,7 +296,7 @@ Tip(
 Tip(wishOnlyBtn, "Show only your starred items, from every boss.")
 Tip(
     wishBtn,
-    "Star the picked item (up to 5 per raid). Your stars are your wishlist for a raid where they drop, and you are told when one drops."
+    "Star the picked item (up to 5 per raid instance). Your stars are your wishlist for a raid where they drop, and you are told when one drops."
 )
 Tip(catAsk, "Ask your guild and group for drops you have not seen, and who has the addon.")
 Tip(catForget, "Delete this boss and its drops from your Catalogue.")

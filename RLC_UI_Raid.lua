@@ -16,7 +16,7 @@ local rollOpen, showPage, specName, showFlyout, showPlayerSpecMenu =
 local rpg = page("raid")
 local raidSel
 
-local titleBox = InputBox(rpg, 180, "Raid name (optional)")
+local titleBox = InputBox(rpg, 180, "Raid name, e.g. MC (optional)")
 titleBox:SetPoint("TOPLEFT", 8, -2)
 titleBox:SetMaxLetters(40)
 local newBtn = Button(rpg, "New raid", 90, function()
@@ -216,7 +216,7 @@ for i = 1, Rules.MAX_WISH do
     wishBtns[i] = b
 end
 local wishHint = Text(rpg, "GameFontDisableSmall")
-wishHint:SetText("Star items in the Catalogue, or add them here. Wished by you alone, an item is yours.")
+wishHint:SetText("Star items in the Catalogue or add them here. Wished by you alone, it is yours on your first win.")
 
 -- Shift-clicking an item while the wishlist box has focus fills it in.
 local function onInsertLink(text)
@@ -830,11 +830,16 @@ do
             return wish[row.id] == true
         end)
         empty:SetShown(#rows == 0)
+        empty:SetText(
+            NS.RaidInstance(S)
+                    and "Your Catalogue has no drops for this raid yet. Open the Catalogue to star items, or add them on the Raid tab."
+                or "This raid's instance isn't known yet. It is once you are inside, or when the raid is named after it (MC, BWL). Star items in the Catalogue meanwhile."
+        )
         hint:SetText(
             (askedBy and (NS.ColorName(askedBy) .. " asks for wishlists. ") or "")
                 .. "Click the items you want, up to "
                 .. Rules.MAX_WISH
-                .. ". Wished by you alone, an item is yours."
+                .. ". Wished by you alone, an item is yours if it is your first win."
         )
         count:SetText(("%d of %d on your wishlist"):format(#NS.RaidWishes(S), Rules.MAX_WISH))
     end
@@ -886,9 +891,6 @@ do
         empty:SetPoint("LEFT", 20, 0)
         empty:SetPoint("RIGHT", -20, 0)
         empty:SetWordWrap(true)
-        empty:SetText(
-            "Your Catalogue has no drops for this raid yet. Open the Catalogue to star items, or add them on the Raid tab."
-        )
         count = Text(win, "GameFontNormal")
         count:SetPoint("BOTTOMLEFT", 16, 12)
         local done = Button(win, "Done", 80, function()
