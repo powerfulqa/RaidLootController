@@ -21,7 +21,9 @@ local ENTRIES = {
     },
     {
         q = "2. The tabs, left to right",
-        a = "They are in the order a raid night uses them:\n"
+        a = "Raiders see Raid, Catalogue and Help. More, beside them, shows the rest. "
+            .. "Raid leaders, assistants and guild officers see every tab.\n\n"
+            .. "They are in the order a raid night uses them:\n"
             .. "- Raid: check your spec and reserve an item, before the raid. Options..., top right, has Resync and Versions.\n"
             .. "- Loot: the boss loot. Say you want an item and roll.\n"
             .. "- History: who won what, every roll.\n"
@@ -46,14 +48,14 @@ local ENTRIES = {
         tab = "raid",
     },
     {
-        q = "5. Say you want an item (Loot tab)",
-        a = "After a boss dies, its loot shows on the Loot tab, and a small roll card pops up. "
-            .. "A tick marks items to come that are best for your loot spec. "
-            .. "Click the item, check Best for (the specs it is for), and click "
+        q = "5. Say you want an item (roll card)",
+        a = "After a boss dies, a small roll card pops up for each item put up. Click "
             .. GREEN
             .. "I want this"
             .. R
-            .. ".",
+            .. " if you can use it.\n\n"
+            .. "The Loot tab (under More) lists all of the boss's loot, with Best for (the specs it is for) "
+            .. "and a tick on items to come that are best for your loot spec.",
         tab = "loot",
     },
     {
@@ -472,6 +474,14 @@ local ENTRIES = {
     },
 
     { section = "catalog", title = "Catalogue, history and stats" },
+    {
+        q = "Where are the Loot, History and Stats tabs?",
+        a = "Click More, beside the tabs. Raiders see only Raid, Catalogue and Help: the roll card "
+            .. "pops up when an item goes up, and that is all a raid night needs. More stays on until "
+            .. "you click Less.\n\n"
+            .. "Raid leaders, assistants, guild officers and raid officers always see every tab. "
+            .. "With the roll card off (/rlc card), the Loot tab stays.",
+    },
     {
         q = "What is the Catalogue?",
         a = "A loot list built from real drops: every rare or better item the addon has seen, filed under "

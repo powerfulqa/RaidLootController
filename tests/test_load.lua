@@ -529,6 +529,16 @@ local function hoverAll()
         end
     end
 end
+-- Click the first button with this label.
+local function clickButton(label)
+    for _, b in ipairs(frames) do
+        if b.text == label and b.scripts.OnClick then
+            b.scripts.OnClick(b)
+            return
+        end
+    end
+    error("no button " .. label)
+end
 
 for _, file in ipairs(files) do
     try("loads: " .. file, function()
@@ -599,7 +609,115 @@ local function drawAll(when)
         end)
     end
 end
+-- Two views: a raider sees Raid, Catalogue, Help and More; whoever runs a
+-- raid sees every tab. The tab row as shown, left to right, then the toggle.
+local ALL_TABS = "Raid,Loot,History,Stats,Catalogue,Help"
+local function tabRow()
+    local out, win = {}, nil
+    for _, f in ipairs(frames) do
+        if rawget(f, "mark") then
+            win = f.parent
+            out[#out + 1] = f.shown and f.text or nil
+        end
+    end
+    for _, f in ipairs(frames) do
+        if f.parent == win and f.shown and (f.text == "More" or f.text == "Less") then
+            out[#out + 1] = f.text
+        end
+    end
+    return table.concat(out, ",")
+end
+-- The tab carrying the gold bar (the open one).
+local function litTab()
+    local lit
+    for _, f in ipairs(frames) do
+        lit = rawget(f, "mark") and f.mark.shown and f.text or lit
+    end
+    return lit
+end
+-- The tab row while global `name` is `value` (a role), then put back.
+local function rowAs(name, value)
+    local was = G[name]
+    G[name] = value
+    NS.Refresh()
+    runTimers()
+    local row = tabRow()
+    G[name] = was
+    NS.Refresh()
+    runTimers()
+    return row
+end
+try("raider view", function()
+    NS.Show()
+    runTimers()
+    check(tabRow() == "Raid,Catalogue,Help,More" and not NS.FullView(), "a raider sees Raid, Catalogue, Help, More")
+    clickButton("More")
+    check(tabRow() == ALL_TABS .. ",Less" and NS.FullView(), "More shows every tab")
+    check(RaidLootControllerDB.showAll == true, "and is saved")
+    clickButton("Less")
+    check(tabRow() == "Raid,Catalogue,Help,More" and RaidLootControllerDB.showAll == nil, "Less hides them again")
+    local function player(unit)
+        return unit == "player"
+    end
+    check(rowAs("UnitIsGroupLeader", player) == ALL_TABS, "the group leader sees every tab, no More")
+    check(rowAs("UnitIsGroupAssistant", player) == ALL_TABS, "so does an assistant")
+    check(rowAs("C_GuildInfo", {
+        IsGuildOfficer = function()
+            return true
+        end,
+    }) == ALL_TABS, "and a guild officer")
+    check(rowAs("IsGuildLeader", function()
+        return true
+    end) == ALL_TABS, "and the guild leader")
+    check(rowAs("C_GuildInfo", {
+        IsGuildOfficer = function()
+            return "SECRET"
+        end,
+    }) == "Raid,Catalogue,Help,More", "a secret answer counts as no")
+    check(tabRow() == "Raid,Catalogue,Help,More", "the raider view is back")
+    -- Made an officer in the guild: the roster event redraws only then.
+    G.C_GuildInfo = {
+        IsGuildOfficer = function()
+            return true
+        end,
+    }
+    fire("GUILD_ROSTER_UPDATE", false)
+    runTimers()
+    check(tabRow() == ALL_TABS, "a guild rank change shows every tab")
+    G.C_GuildInfo = nil
+    fire("PLAYER_GUILD_UPDATE", "player")
+    runTimers()
+    check(tabRow() == "Raid,Catalogue,Help,More", "and losing it hides them")
+    -- With the roll card off, the Loot tab is the only place to roll.
+    NS.DB.rollCard = false
+    NS.Refresh()
+    runTimers()
+    check(tabRow() == "Raid,Loot,Catalogue,Help,More", "the card off keeps the Loot tab")
+    NS.DB.rollCard = nil
+    NS.Refresh()
+    runTimers()
+    -- Help's Open buttons ask for a tab by name: it opens, with the rest.
+    NS.ShowPage("history")
+    runTimers()
+    check(tabRow() == ALL_TABS .. ",Less" and RaidLootControllerDB.showAll, "Open History shows every tab")
+    RaidLootControllerDB.showAll = nil
+    NS.Refresh()
+    runTimers()
+    check(tabRow() == "Raid,Catalogue,Help,More" and litTab() == "Raid", "the History page closes with its tab")
+    -- A tab left open by a role lost while the window was shut: it reopens on Raid.
+    local leader = G.UnitIsGroupLeader
+    G.UnitIsGroupLeader = player
+    NS.ShowPage("stats")
+    runTimers()
+    NS.Toggle()
+    G.UnitIsGroupLeader = leader
+    NS.Toggle()
+    check(litTab() == "Raid" and tabRow() == "Raid,Catalogue,Help,More", "reopened without the role: Raid")
+    runTimers()
+end)
+RaidLootControllerDB.showAll = true -- draw every page
 drawAll("no raid")
+RaidLootControllerDB.showAll = nil
 -- The open tab, and only that one, carries the gold bar.
 local marked = {}
 for _, f in ipairs(frames) do
@@ -623,6 +741,16 @@ try("demo on", function()
     runTimers()
 end)
 check(NS.Demo.active, "the demo raid is on")
+check(NS.FullView() and tabRow() == ALL_TABS, "a demo shows every tab")
+do
+    local isOfficer, isHost = NS.IsOfficer, NS.IsHost
+    NS.IsOfficer = function()
+        return false
+    end
+    NS.IsHost = NS.IsOfficer
+    check(NS.FullView(), "even to a player who runs nothing in it (a group demo's joiner)")
+    NS.IsOfficer, NS.IsHost = isOfficer, isHost
+end
 try("ADD and CANCEL keep the wins cache", function()
     local S, gen = NS.S(), NS.historyGen
     local key = tostring(S.seq + 1)
@@ -736,15 +864,6 @@ end)
 -- Whisper link: only to raiders never heard from, never twice, never in the demo.
 -- Our own Yes/No box (NS.Confirm): fn runs on Yes only, with the typed
 -- text when it asks for some.
-local function clickButton(label)
-    for _, b in ipairs(frames) do
-        if b.text == label and b.scripts.OnClick then
-            b.scripts.OnClick(b)
-            return
-        end
-    end
-    error("no button " .. label)
-end
 reset()
 try("confirm box", function()
     local ran = 0
@@ -1614,6 +1733,66 @@ try("a demo never trades real items", function()
     check(placed == 1, "a demo win owed to Ann does not")
     G.C_Container, G.UnitIsUnit, G.ClickTradeButton = saved[1], saved[2], saved[3]
     G.TradeFrame.shown = false
+end)
+
+-- A raider in Ann's raid: an item up pops the roll card, not the window,
+-- and the next step never points at a tab the raider does not see.
+reset()
+try("raider: card, never a hidden tab", function()
+    local t = GetServerTime()
+    NS.ApplyOps({ { "NEW", NS.Me() .. "-" .. t, NS.Me(), "Mine", t } })
+    NS.Refresh()
+    runTimers()
+    check(NS.FullView() and tabRow() == ALL_TABS, "the host of a raid sees every tab")
+    NS.ApplyOps({
+        { "NEW", "Ann Stub-" .. t, "Ann Stub", "Molten Core", t },
+        { "PHASE", "live", t },
+        { "ADD", "1", "item:16800" },
+    })
+    local win
+    for _, f in ipairs(frames) do
+        win = win or (rawget(f, "mark") and f.parent)
+    end
+    win:Hide()
+    NS.Refresh()
+    runTimers()
+    check(not NS.FullView() and tabRow() == "Raid,Catalogue,Help,More", "Ann's raider sees the raider view")
+    NS.ApplyOps({ { "ITEM", "1", "rolling", "open", 0, "" } })
+    NS.Refresh()
+    runTimers()
+    check(NS.UI.cardFrame.shown and not win.shown, "an item up shows the card, the window stays shut")
+    NS.Show()
+    runTimers()
+    -- The Next line and the tab cue (the tab button's one child frame).
+    local function nextLine()
+        for _, f in ipairs(frames) do
+            if type(f.text) == "string" and f.text:find("Next: click Roll", 1, true) then
+                return f.text
+            end
+        end
+        return ""
+    end
+    local function cued()
+        local out = {}
+        for _, b in ipairs(frames) do
+            if rawget(b, "mark") then
+                for _, c in ipairs(frames) do
+                    out[#out + 1] = c.parent == b and c.shown and b.text or nil
+                end
+            end
+        end
+        return table.concat(out, ",")
+    end
+    check(nextLine():find("(roll card)", 1, true) and cued() == "", "Roll points at the card, no tab glows")
+    -- With every tab shown, the same step lights the Loot tab.
+    RaidLootControllerDB.showAll = true
+    NS.Refresh()
+    runTimers()
+    check(nextLine():find("(Loot tab)", 1, true) and cued() == "Loot", "with More, the Loot tab glows")
+    RaidLootControllerDB.showAll = nil
+    NS.Refresh()
+    runTimers()
+    check(cued() == "", "and stops with Less")
 end)
 print(string.format("test_load: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

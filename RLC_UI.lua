@@ -627,6 +627,8 @@ do
 end
 
 local pages, tabs = {}, {}
+-- Tab key -> whether this player sees that tab (NS.FullView, layoutTabs).
+local shown, layoutTabs = {}, nil
 local current = "raid" -- the first tab; an item going up switches to Loot
 f:SetScript("OnDragStart", f.StartMoving)
 f:SetScript("OnDragStop", saveWindow)
@@ -747,11 +749,15 @@ end
 local PARENT_TAB = { versions = "raid", commands = "help" }
 
 local function showPage(key)
+    layoutTabs()
+    local lit = PARENT_TAB[key] or key
+    if not shown[lit] then -- a tab this player does not see: Raid instead
+        key, lit = "raid", "raid"
+    end
     current = key
     for k, p in pairs(pages) do
         p:SetShown(k == key)
     end
-    local lit = PARENT_TAB[key] or key
     for k, b in pairs(tabs) do
         if k == lit then
             b:LockHighlight()
@@ -773,11 +779,10 @@ local TABS = {
     { "catalog", "Catalogue" },
     { "help", "Help" },
 }
-for i, def in ipairs(TABS) do
+for _, def in ipairs(TABS) do
     local b = Button(f, def[2], 113, function()
         showPage(def[1])
-    end)
-    b:SetPoint("TOPLEFT", 12 + (i - 1) * 116, -30) -- 6 tabs across the minimum width
+    end) -- placed by layoutTabs, below
     -- "Go to this tab": a pulsing gold outline. The button glow (a soft
     -- wash) reads as a smudge on a dark tab, and a bar would look like the
     -- open tab's mark.
@@ -824,6 +829,91 @@ for i, def in ipairs(TABS) do
     tabs[def[1]] = b
 end
 
+-- Two views. Whoever runs a raid sees every tab. A raider sees Raid,
+-- Catalogue and Help: the roll card is where they say they want an item
+-- and roll. More shows them the rest (saved), Less hides it again.
+do
+    local RAIDER_TABS = { raid = true, catalog = true, help = true }
+    -- A value the game hides (secret) counts as no; read before comparing.
+    local function yes(v)
+        return NS.CanRead(v) and v == true
+    end
+    -- Leads or assists the group, a guild officer, an officer or the host
+    -- of this raid, or in a demo (solo or group): a demo shows everything.
+    local function runsRaids()
+        if NS.IsOfficer() or NS.IsHost() or (NS.Demo ~= nil and NS.Demo.active == true) then
+            return true
+        end
+        if yes(UnitIsGroupLeader("player")) or yes(UnitIsGroupAssistant("player")) then
+            return true
+        end
+        local gi = C_GuildInfo
+        return IsInGuild()
+            and (
+                (IsGuildLeader ~= nil and yes(IsGuildLeader()))
+                or (gi ~= nil and gi.IsGuildOfficer ~= nil and yes(gi.IsGuildOfficer()))
+            )
+    end
+    local function showAll()
+        return RaidLootControllerDB ~= nil and RaidLootControllerDB.showAll == true
+    end
+    function NS.FullView()
+        return runsRaids() or showAll()
+    end
+    local more = Button(f, "More", 56, function()
+        if RaidLootControllerDB then
+            RaidLootControllerDB.showAll = not showAll() or nil
+        end
+        showPage(current)
+    end)
+    Tip(more, "Show or hide the Loot, History and Stats tabs. The roll card is all you need to roll.")
+    -- The view as one number, so the tabs are laid out only when it changes.
+    local laidOut
+    local function view()
+        local runs = runsRaids()
+        local all = runs or showAll()
+        -- With the roll card off (/rlc card), Loot is the only place to roll.
+        local cardOff = NS.DB ~= nil and NS.DB.rollCard == false
+        return (runs and 1 or 0) + (all and 2 or 0) + (cardOff and 4 or 0), runs, all, cardOff
+    end
+    function layoutTabs()
+        local sig, runs, all, cardOff = view()
+        if sig == laidOut then
+            return
+        end
+        laidOut = sig
+        local n = 0
+        for _, def in ipairs(TABS) do
+            local key = def[1]
+            shown[key] = all or RAIDER_TABS[key] == true or (key == "loot" and cardOff)
+            n = n + (shown[key] and 1 or 0)
+        end
+        -- Six tabs fill the row at the minimum width; beside Less they narrow.
+        local w, x = (n == #TABS and not runs) and 103 or 113, 12
+        for _, def in ipairs(TABS) do
+            local b = tabs[def[1]]
+            b:SetShown(shown[def[1]])
+            if shown[def[1]] then
+                b:SetWidth(w)
+                b:SetPoint("TOPLEFT", x, -30)
+                x = x + w + 3
+            end
+        end
+        more:SetShown(not runs)
+        more:SetText(all and "Less" or "More")
+        more:SetPoint("TOPLEFT", x, -30)
+    end
+    -- Becoming a guild officer, or the guild roster arriving after login,
+    -- changes the view. The roster event comes often: redraw only on a change.
+    local function recheck()
+        if NS.DB and view() ~= laidOut then
+            NS.Refresh()
+        end
+    end
+    NS.On("PLAYER_GUILD_UPDATE", recheck)
+    NS.On("GUILD_ROSTER_UPDATE", recheck)
+end
+
 -- The one next step for this player, in plain words, under the tabs. With
 -- no step, a grey tip for the tab that is open (TAB_TIPS, below myStep).
 -- In a box of its own at the top of the dark inset, which starts right
@@ -842,7 +932,13 @@ nextBox:SetBackdropBorderColor(0.4, 0.35, 0.25, 1)
 local nextText = Text(nextBox, "GameFontNormal")
 nextText:SetPoint("LEFT", 8, 0)
 nextText:SetPoint("RIGHT", -8, 0)
+-- A page asked for by name (Help's Open buttons, /rlc versions). A tab the
+-- player does not see opens all of them, as More does: they asked for it.
 NS.ShowPage = function(key)
+    layoutTabs()
+    if tabs[key] and not shown[key] and RaidLootControllerDB then
+        RaidLootControllerDB.showAll = true
+    end
     current = key
     NS.Show()
 end
@@ -1756,13 +1852,18 @@ local TAB_NAME = {
     commands = "Commands",
     help = "Help",
 }
+-- Where this player wants and rolls: the Loot tab, or for a raider without
+-- it the roll card.
+local function lootAt()
+    return shown.loot and "Loot tab" or "roll card"
+end
 -- While an item is up and nothing waits on the player.
 local UP_TIPS = {
     interest = function()
-        return "An item is up. Players say if they want it, then rolls are called. (Loot tab)"
+        return "An item is up. Players say if they want it, then rolls are called. (" .. lootAt() .. ")"
     end,
     rolling = function()
-        return "Rolls are open. The roll closes when the timer ends. (Loot tab)"
+        return "Rolls are open. The roll closes when the timer ends. (" .. lootAt() .. ")"
     end,
 }
 -- What this tab is for, when nothing waits on the player. S may be nil.
@@ -1773,7 +1874,7 @@ local TAB_TIPS = {
         elseif S.phase == "reserve" then
             return "Reserves are open. Reserve an item only you want, and it is yours. If several do, only they roll."
         end
-        return "The raid is on. One item each before anyone gets two. Loot shows on the Loot tab."
+        return "The raid is on. One item each before anyone gets two. Loot shows on the " .. lootAt() .. "."
     end,
     loot = function(S)
         if S and S.phase == "live" then
@@ -1833,11 +1934,16 @@ local function refreshNow()
         return
     end
     local S = NS.S()
-    -- A new item up for rolls pops the window open on the Loot page.
+    layoutTabs() -- the view follows the group, the guild and the raid
+    if f:IsShown() and not shown[PARENT_TAB[current] or current] then
+        showPage("raid") -- that tab went with a role this player lost
+    end
+    -- A new item up for rolls pops the window open on the Loot page. A
+    -- raider without the Loot tab gets the roll card alone.
     local active = S and S.active
     if active and active ~= lastActive then
         selKey, selPlayer = active, nil
-        if not f:IsShown() then
+        if not f:IsShown() and shown.loot then
             current = "loot"
             NS.Show()
         end
@@ -1860,11 +1966,12 @@ local function refreshNow()
     end
     applyOpacity() -- again on every redraw: a skin addon may dress the window after it opened
     -- The step's button, or its item's row when another item is selected,
-    -- or its tab when another tab is shown.
+    -- or its tab when another tab is shown. Never a tab the player does not
+    -- see: a raider's want and roll are on the roll card.
     local target
     rowGlowKey = nil
     if step and step.tab ~= current then
-        target = tabs[step.tab]
+        target = shown[step.tab] and tabs[step.tab] or nil
     elseif step and step.key and step.key ~= selKey then
         rowGlowKey = step.key
     elseif step then
@@ -1885,9 +1992,9 @@ local function refreshNow()
             nextBox:SetBackdropBorderColor(1, 0.3, 0.1, 1)
         end
     elseif step then
-        local where = step.tab ~= current and TAB_NAME[step.tab]
+        local where = step.tab ~= current and (shown[step.tab] and TAB_NAME[step.tab] .. " tab" or lootAt())
         -- Gold in the text itself: a UI skin recolours the font, not escapes.
-        nextText:SetText("|cffffd100" .. step.text .. "|r" .. (where and ("  |cffffffff(" .. where .. " tab)|r") or ""))
+        nextText:SetText("|cffffd100" .. step.text .. "|r" .. (where and ("  |cffffffff(" .. where .. ")|r") or ""))
         nextBox:SetBackdropBorderColor(1, 0.82, 0, 0.9) -- a gold edge while something waits on you
     else
         -- An item up for interest or rolls says so on every tab, not the
