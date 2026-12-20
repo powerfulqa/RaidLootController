@@ -49,7 +49,7 @@ The first boss drops a leather chest with agility. The Loot tab says **Best for:
 
 She now has her one item. For the rest of the night, she only gets more if nobody without an item wants it.
 
-The last boss drops her dagger. Nobody else wished for it, and Ann has already won an item, so it opens to everyone it suits, and Ann may roll for it. A win would be her second item.
+The last boss drops her dagger. Nobody else wished for it, and Ann has already won an item, so it goes up like any item: players without an item who want it come first. If none of them do, it opens to everyone it suits, and Ann may roll. A win would be her second item.
 
 ## For the raid leader: 6 steps
 

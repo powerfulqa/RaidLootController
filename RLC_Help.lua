@@ -75,7 +75,8 @@ local ENTRIES = {
             .. "The first boss drops an agility leather chest, Best for Rogue and Feral druid. "
             .. "Ann clicks I want this, then Roll. She rolls 82, the druid 45. Ann wins.\n\n"
             .. "The last boss drops her dagger. Nobody else wished for it and Ann has won an item, "
-            .. "so it opens to everyone it suits, and Ann may roll for it. A win would be her second item.",
+            .. "so it goes up like any item: players without an item who want it come first. "
+            .. "If none of them do, it opens to everyone it suits and Ann may roll. A win would be her second item.",
     },
 
     { section = "leaders", title = "Raid leader: how to run a raid, step by step" },
