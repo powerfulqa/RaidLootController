@@ -12,17 +12,17 @@ Everyone in the raid should have it, but it still works for players who don't: t
 
 ## How a raid night goes
 
-Before the raid, each raider checks their loot spec and can reserve one item on the Raid tab. If only you reserved it, it's yours when it drops. If three of you did, only those three roll, regulars first.
+Before the raid, each raider checks their loot spec and makes a wishlist of up to 5 items. Star items in the Catalogue and they go to the raid by themselves. If only you wished for an item, it's yours when it's called. If three of you did, only those three roll, regulars first.
 
 After a kill, the master looter opens the loot window and clicks Add from loot. Each item shows who it suits ("Best for: Rogue, Druid (Feral)"), raiders click I want this, the officer calls the roll, and the highest `/roll` wins. The master looter's addon hands it over. If it can't (bags full, window closed), the item goes on a still-to-trade list and glows in their bags until the trade is done.
 
-You don't need the window open. When an item goes up, a small roll card pops up with a countdown, the rolls so far and the two buttons you need.
+You don't need the window open. When an item goes up, a small roll card pops up with a countdown, the rolls so far and the two buttons you need. Raiders see the Raid, Catalogue and Help tabs; More shows the rest.
 
 ## The rules
 
 - One item each before anyone gets two. After a win you can still roll, but only if nobody without an item wants it.
 - Regulars roll first. Come to 6 of the last 8 raids and you roll before newcomers on anything you want.
-- One soft reserve each, made before the raid starts.
+- A wishlist of up to 5 items per raid, made before the raid starts. Players who already won an item step aside for the others who wished for it.
 - Gear goes to specs that can use it. A hunter can't roll on a rogue's leather, and a mage can't roll on a healing robe.
 - Ties roll again, and only the tied players roll.
 - Officers follow the same rules, and everything they do by hand goes in an officer log.
@@ -39,7 +39,7 @@ Officers can set how long the raid gets to roll (15 to 60 seconds), bench player
 
 The Catalogue lists every drop the addon has seen, boss by boss, filled in by everyone's addon as bosses die. Turn on My spec to see what's in it for you, star items for a wishlist, and you'll get a line and a sound when one drops.
 
-Raiders without the addon can still take part: they roll with `/roll` and reserve by whispering the host `!rlc reserve` with the item.
+Raiders without the addon can still take part: they roll with `/roll` and make a wishlist by whispering the host `!rlc wish` with the item.
 
 With DaylightUI installed, the window takes its look (`/rlc daylight` turns that off). The window resizes, its background opacity can be turned down, and `/rlc demo` fills it with a made-up raid so you can look around without a group.
 
@@ -50,7 +50,7 @@ With DaylightUI installed, the window takes its look (`/rlc daylight` turns that
 | `/rlc` | Open the window |
 | `/rlc demo` | Look around a made-up raid (nothing is sent or saved) |
 | `/rlc groupdemo` | Group leader: run the made-up raid for your whole group, to learn it together |
-| `/rlc reserve <item>` | Reserve an item before the raid starts |
+| `/rlc wish <item>` | Put an item on your wishlist before the raid starts |
 | `/rlc versions` | See who in your group and guild has the addon |
 | `/rlc timer <15-60>` | Officers: seconds to say I want this, then to roll |
 | `/rlc bench <First Surname>` | Officers: bench a player who sits out |
@@ -82,7 +82,7 @@ Regulars come from the raid host's saved history. Have your usual raid leader ho
 You have to be in the group, the item has to suit your loot spec, and the reserve must not be used up. Winning another item first uses it up, unless you're a regular. A free roll never does.
 
 **My reserve was refused: "No item has that ID."**
-The number you typed isn't a real item. Shift-click the item into the box, pick it from your wishlist with Pick..., or find it in the Catalogue and click Reserve this.
+The number you typed isn't a real item. Shift-click the item into the box, pick it from your wishlist with Pick..., or find it in the Catalogue and click Wish.
 
 **Three of us reserved the same item.**
 Only you three roll. Players without an item go first, then regulars. If that leaves one of you, it's theirs with no roll, and the Loot tab says so.

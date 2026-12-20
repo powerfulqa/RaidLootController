@@ -15,6 +15,20 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - The raid host's copy checks in once a minute. A raider's copy that missed an update (a loading screen, a dropped message) notices and fetches the raid again, up to three times a raid.
 - A group demo asks again every 30 seconds for 5 minutes while someone in the group has not joined, so an invite lost to a loading screen still reaches them. Someone who said No is not asked again.
 
+**Wishlists instead of one reserve.**
+
+- Pick up to 5 items per raid instance, not one. Your Catalogue stars are your wishlist: when a raid runs in that instance, the stars go to it by themselves. Stars refuse gear your loot spec can't use.
+- Players who wished for an item roll first on it. A lone wisher gets it when it's called, with no roll. A player who already won an item steps aside, unless every other wisher has won one too.
+- Raid tab: your wishlist, with a box for a link, item ID or name, Pick... and Clear. The player list shows each player's wishes as icons.
+- The host, officers, and the group leader or assistants can click Ask for wishlists. Raiders with no list get a window of the raid's drops to star.
+- Whisper `!rlc wish` and `!rlc clear` to the host. `!rlc reserve` still works.
+- Catalogue search takes an item name as well as an ID. Reserve this is gone: Wish does the job.
+
+**A simpler view for raiders.**
+
+- Raiders see Raid, Catalogue and Help. More, beside the tabs, shows Loot, History and Stats, and Less hides them again. Leaders, assistants, officers and the host see every tab.
+- When an item goes up, a raider gets the roll card. The window no longer opens by itself for them.
+
 **Learn it together: a group demo.**
 
 - `/rlc groupdemo`: the group leader runs the made-up raid for the whole group. Everyone with this version gets a Join box, then you all say I want this, roll and win in the same raid. Your real raids and saved data are left alone, and no item is traded or given.

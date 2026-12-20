@@ -22,7 +22,7 @@ The tabs are in the order you use them on a raid night.
 
 | | Tab | What you do there |
 |---|---|---|
-| 1 | **Raid** | Before the raid: check your spec, reserve one item. The leader starts the raid here, and **Versions** shows who has the addon. |
+| 1 | **Raid** | Before the raid: check your spec, make your wishlist. The leader starts the raid here, and **Versions** shows who has the addon. |
 | 2 | **Loot** | During the raid: items from each boss show here. Say you want one, then roll. |
 | 3 | **History** | After the raid: who won what, every roll. |
 | 4 | **Stats** | Who came to how many raids and how many items each player won. |
@@ -33,7 +33,7 @@ The tabs are in the order you use them on a raid night.
 
 **1. Raid tab: check your spec.** Click **Confirm**, or **Change loot spec** to pick another. Pick the spec you want gear for, not the one you play tonight. A warrior who tanks sometimes but plays Fury tonight can still pick Protection.
 
-**2. Raid tab: reserve one item (optional).** Click **Pick...** next to the reserve box. Pick an item from your wishlist, or click **Browse the Catalogue**, pick the item there and click **Reserve this**. You can also shift-click an item link into the box and click **Reserve**. Do this before the raid starts. The Raid tab lists who has not reserved yet.
+**2. Raid tab: make your wishlist (optional, up to 5 items).** In the Catalogue, pick an item and click **Wish**: its star is your wishlist. Your stars for a raid's instance go to the raid by themselves. On the Raid tab you can also shift-click an item link into the box, or click **Pick...** for one of your stars. Do this before the raid starts. The Raid tab lists who has no wishlist yet.
 
 **3. Loot tab: say you want an item.** After a boss dies, its loot shows up. Click an item you want and click **I want this**.
 
@@ -43,21 +43,21 @@ You don't even need the window open. When an item goes up, a small **roll card**
 
 ### Example night
 
-Ann is a rogue. Before the raid she picks **Combat** as her spec and reserves a dagger.
+Ann is a rogue. Before the raid she picks **Combat** as her spec and wishes for a dagger.
 
 The first boss drops a leather chest with agility. The Loot tab says **Best for: Rogue, Druid (Feral)**. Ann clicks **I want this**, then **Roll**, and rolls 82. A druid rolls 45. Ann wins the chest.
 
 She now has her one item. For the rest of the night, she only gets more if nobody without an item wants it.
 
-The last boss drops her reserved dagger. Ann is a regular, so her reserve still pays out as her second item. A player who is not a regular uses up their reserve with their first win.
+The last boss drops her dagger. Nobody else wished for it, and Ann has already won an item, so it opens to everyone it suits, and Ann may roll for it. A win would be her second item.
 
 ## For the raid leader: 6 steps
 
 **1.** Set loot to **Master Looter** (yourself or an officer with the addon).
 
-**2. Raid tab: click New raid.** Raiders now pick specs and make reserves.
+**2. Raid tab: click New raid.** Raiders now pick specs and make their wishlists. Click **Ask for wishlists** to nudge everyone (once a minute): raiders with no list get a window of the raid's drops to star.
 
-**3. Raid tab: click Start raid**, or just pull the first boss. Reserves close.
+**3. Raid tab: click Start raid**, or just pull the first boss. Wishlists close.
 
 **4. After a kill:** open the loot window and click **Add from loot**. The items appear on everyone's Loot tab.
 
@@ -79,7 +79,7 @@ Two warriors and a paladin click **I want this**. One warrior already won an ite
 
 **Regulars roll first.** A regular came to at least 6 of the last 8 raids in this instance. Cal is a regular and Dee is new. Both want a sword. Only Cal rolls. If no regular wants it, everyone rolls, Dee included.
 
-**One reserve each.** If only you reserved the item, it is yours when it drops, no roll. If three players reserved it, only those three roll, and regulars among them roll first.
+**Wishlists.** If only you wished for an item, it is yours when the officer calls it, no roll. If three players wished for it, only those three roll, and regulars among them roll first. A player who has already won an item steps aside, unless every other wisher has won one too.
 
 **Gear goes to specs that use it.** A hunter can't roll on a rogue's leather (hunters wear mail), and a mage can't roll on a healing robe. The item shows who it is for as **Best for**. How that list is worked out: [Who an item is for](SPECS.md).
 
@@ -90,7 +90,7 @@ Two warriors and a paladin click **I want this**. One warrior already won an ite
 ## Common questions
 
 **I don't have the addon. Can I still roll?**
-Yes. Type `/roll` when rolls are called. To reserve, whisper the raid leader `!rlc reserve` and shift-click the item.
+Yes. Type `/roll` when rolls are called. To make a wishlist, whisper the raid leader `!rlc wish` and shift-click the item. `!rlc clear` empties it.
 
 **Why can't I click I want this?**
 The item is not for your class or spec, you already have an item, or you have not picked a spec yet (Raid tab).

@@ -34,7 +34,7 @@ The installer finds WoW: Forever and keeps your settings and loot history. To up
 
 - **One item each before anyone gets two.** Winning an item locks you for the rest of the raid.
 - **Regulars roll first.** Come to 3 of every 4 raids and you roll before everyone else.
-- **One soft reserve each**, made before the raid starts.
+- **A wishlist of up to 5 items** per raid, made before the raid starts.
 - **Rolls are the game's own `/roll`**, so nobody can fake a number.
 - **Items go to specs that can use them.** A hunter can't roll on a rogue's leather. [How that is decided](docs/SPECS.md).
 - **Officers follow the same rules**, and everything they do by hand is logged.
@@ -44,16 +44,16 @@ The installer finds WoW: Forever and keeps your settings and loot history. To up
 1. Type `/rlc`, click the minimap button, or set a key under Key Bindings, AddOns.
 2. Read the **Next:** line at the top and click the glowing button.
 
-That is all. The tabs run left to right in the order a raid night uses them: **Raid**, **Loot**, **History**, then the extras. Before the raid you can reserve one item on the **Raid** tab. When an item you can use comes up, click **I want this**, then **Roll**.
+That is all. The tabs run left to right in the order a raid night uses them: **Raid**, **Loot**, **History**, then the extras. Before the raid you can make a wishlist on the **Raid** tab. Raiders see **Raid**, **Catalogue** and **Help**; **More** shows the rest. When an item you can use comes up, click **I want this**, then **Roll**.
 
 You don't even need the window open: when an item goes up, a small **roll card** pops up with the item, a countdown bar, everyone in the roll (best roll first, players still to roll dimmed) and the same two buttons. It closes a few seconds after the win. `/rlc card` turns it off.
 
-No addon? You can still roll with `/roll`, and reserve by whispering the host `!rlc reserve <item or ID>`.
+No addon? You can still roll with `/roll`, and make a wishlist by whispering the host `!rlc wish <item or ID>`.
 
 ## For the raid leader
 
 1. Set loot to **Master Looter** (yourself or an officer, with the addon).
-2. `/rlc`, **Raid** tab, **New raid**. Raiders make their reserves.
+2. `/rlc`, **Raid** tab, **New raid**. Raiders make their wishlists, and **Ask for wishlists** nudges them.
 3. **Start raid**, or pull the first boss.
 4. After a kill, open the loot window and click **Add from loot**.
 5. Pick an item: **Start**, then **Call roll**, then **Close roll**. The addon works out who may roll and who won.
@@ -69,7 +69,7 @@ No addon? You can still roll with `/roll`, and reserve by whispering the host `!
 - **Stats:** attendance and items won per player, to check loot is spread fairly.
 - **Roll card:** pops up for each item up for rolls, with a countdown and the live list of rolls.
 - **Catalogue:** every drop the addon has seen, by instance and boss, in foldable 5-man to 40-man sections. Star items for a **wishlist** and get told when one drops.
-- **Item tooltips:** who reserved an item, which boss drops it, whether it is on your wishlist, when you last won one.
+- **Item tooltips:** who wished for an item, which boss drops it, whether it is on your wishlist, when you last won one.
 - **Versions:** who in your group or guild has the addon, and which version.
 - **Help** tab with search, and **Commands** on it with a Run button for each command.
 - Takes the **DaylightUI** look when DaylightUI is installed (`/rlc daylight` turns it off).

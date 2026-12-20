@@ -25,7 +25,8 @@ purpose, and the requests we say no to:
 - Points, bids, gold (DKP, EPGP, GDKP).
 - Loot council or officer picks outside the rules.
 - Per-player priority lists, custom weights, "this raider deserves it".
-- More than one reserve, or reserves after the raid starts.
+- More than 5 wishes per raid instance, or wishes after the raid starts.
+  A wisher who already won an item steps aside for the others who wished.
 - Settings that switch a fairness rule off. Officers can tune the roll
   timer and bench players, nothing that changes who may roll.
 
