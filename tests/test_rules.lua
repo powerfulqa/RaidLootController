@@ -176,6 +176,35 @@ do
     check(R.Wished(client, A, 500) and R.Wished(client, A, 501) and not client.locks[A], "undo puts the item back")
 end
 
+-- ---- asking everyone to check their wishlist ------------------------------
+do
+    fresh()
+    check(act(A, { "ASKWISH" }) == nil, "W1: a raider cannot ask for wishlists")
+    local ops = act(HOST, { "ASKWISH" })
+    check(ops and ops[1][1] == "ASKWISH" and ops[1][3] == HOST, "W1: the host can, named in the op")
+    check(client.wishAsk == ctx.now, "W1: the ask reaches the client")
+    local _, why = act(HOST, { "ASKWISH" })
+    check(why and why:find("less than a minute", 1, true), "W1: once a minute at most")
+    ctx.now = ctx.now + R.WISH_ASK_GAP
+    ctx.leadOrAssist = function(n)
+        return n == B
+    end
+    check(act(B, { "ASKWISH" }), "W1: a group assistant can, a minute later")
+    ctx.now, ctx.leadOrAssist = 1000, nil
+    check(R.Apply(host, { "ASKWISH", "soon", HOST }) == nil, "W1: a bad time is refused on the wire")
+    check(R.Apply(host, { "ASKWISH", 5, "nobody" }) == nil, "W1: so is a bad name")
+    act(HOST, { "OFF", A, 1 })
+    host.wishAsk = nil
+    act(HOST, { "ADD", "item:19019" })
+    local _, closed = act(A, { "ASKWISH" })
+    check(closed and closed:find("closed", 1, true), "W1: not once wishlists are closed")
+    local n = 0
+    for _, op in ipairs(R.Snapshot(host)) do
+        n = n + (op[1] == "ASKWISH" and 1 or 0)
+    end
+    check(n == 0, "W1: an ask is news, never part of a snapshot")
+end
+
 -- ---- shared reserves: regulars roll first, unlocked before regulars -------
 do
     fresh()

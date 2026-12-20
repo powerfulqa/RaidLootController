@@ -104,6 +104,7 @@ Rules.WAIT_LO, Rules.WAIT_HI = 15, 60 -- never under 15: see FAIRNESS_AUDIT O4
 Rules.MAX_ITEMS = 500 -- per raid session; far above any real raid
 Rules.MAX_ID = 2147483647 -- item ids and session keys: rejects "1e999" (inf) and NaN
 Rules.MAX_WISH = 5 -- wishlist items per player per raid
+Rules.WISH_ASK_GAP = 60 -- seconds between two "check your wishlist" asks
 
 local function count(set)
     local n = 0
@@ -810,6 +811,8 @@ end
 --           a timer entry sets S.wait to its key (seconds, WAIT_LO-WAIT_HI)
 --   DELIV   key time                a won item reached its winner (trade,
 --                                   master loot, or the host won it)
+--   ASKWISH time name               `name` asks everyone to check their
+--                                   wishlist (a popup for an empty one)
 -- ITEM has a seventh field: the specs that may roll ("" = any).
 -- ADD has an optional third field: where the drop came from, so the same
 -- loot window slot is never added twice.
@@ -945,6 +948,16 @@ function Rules.Apply(S, op)
             table.remove(S.log, drop)
         end
         S.log[#S.log + 1] = { t = t, by = op[3], what = op[4], name = name, key = key }
+        return S
+    end
+    if kind == "ASKWISH" then
+        -- Not in a snapshot: an ask is news once, not raid state. Kept on
+        -- the session only to space asks out (Rules.Intent).
+        local t = Rules.Int(op[2], 0, Rules.MAX_ID * 2)
+        if not t or not Rules.ValidName(op[3]) then
+            return nil, "bad ASKWISH"
+        end
+        S.wishAsk = t
         return S
     end
     if kind == "OFF" or kind == "LOCK" or kind == "RES" then
@@ -1161,9 +1174,11 @@ end
 --
 -- ctx = { classOf = fn(name) -> classID|nil, now = number }, and optional
 -- since(key), rollingSince(key), inEncounter(), isMasterLooter(name),
--- describe(itemString), dry(), itemKnown(itemID) (false: no such item).
--- Requests anyone may make:      WANT key 0|1, RES itemID, SPEC specKey
+-- describe(itemString), dry(), itemKnown(itemID) (false: no such item),
+-- leadOrAssist(name) (leads or assists the group).
+-- Requests anyone may make:      WANT key 0|1, RES ids, SPEC specKey
 -- Master looter or officer:      MLGAVE key name
+-- Officer, leader or assistant:  ASKWISH
 -- Officer requests:              ADD itemString, START key, CALL key, DELIV key,
 --                                CLOSE key, OPEN key, SPECS key csv,
 --                                UNDO key, SETSPEC name spec, VOID key,
@@ -1437,6 +1452,20 @@ function Rules.Intent(S, who, req, ctx)
             end
         end
         return { logOp(now, who, "mlgive", name, item.key) }
+    end
+
+    -- Ask everyone to check their wishlist while it can still change. The
+    -- group's leader and assistants too: they could start a raid anyway.
+    if kind == "ASKWISH" then
+        if not Rules.IsOfficer(S, who) and not (ctx.leadOrAssist and ctx.leadOrAssist(who)) then
+            return nil, "Only the raid host, an officer or the group leader can ask for wishlists."
+        elseif S.phase ~= "reserve" or anyAdded(S) then
+            return nil, "Wishlists are closed once the raid starts or the first item is up."
+        elseif S.wishAsk and now - S.wishAsk < Rules.WISH_ASK_GAP then
+            -- One popup a minute at most: an ask cannot be used to spam it.
+            return nil, "Wishlists were asked for less than a minute ago."
+        end
+        return { { "ASKWISH", now, who } }
     end
 
     -- Officers.
