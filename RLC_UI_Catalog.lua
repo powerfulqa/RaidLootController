@@ -28,7 +28,7 @@ local wishRev = 0 -- counts wishlist changes, for the cached scan below
 
 -- A search scans the whole catalogue, so it waits until typing pauses.
 local searchTimer
-local search = UI.InputBox(cp, 230, "Search all items", function()
+local search = UI.InputBox(cp, 230, "Search by name or ID", function()
     if searchTimer then
         searchTimer:Cancel()
     end
@@ -60,6 +60,11 @@ wishOnlyBtn:SetPoint("LEFT", specBtn, "RIGHT", 4, 0)
 local wishBtn = Button(cp, "Wish", 70, function()
     local id = catItem and Rules.ItemIDOf(catItem)
     if id then
+        local ok, where = Catalog.CanWish(NS.DB.catalog, NS.Wish(), id, NS.MAX_WISH)
+        if not ok then
+            NS.Notice(("You have %d wishes for %s. Remove one first."):format(NS.MAX_WISH, where))
+            return
+        end
         NS.Wish()[id] = not NS.Wish()[id] or nil
         wishRev = wishRev + 1
         NS.Refresh()
@@ -293,7 +298,7 @@ Tip(
     "Show only items that suit your loot spec. With no boss picked, it lists them from every boss: handy for building a wishlist."
 )
 Tip(wishOnlyBtn, "Show only your starred items, from every boss.")
-Tip(wishBtn, "Star the picked item. You are told when it drops.")
+Tip(wishBtn, "Star the picked item (up to 5 per raid). You are told when it drops.")
 Tip(catReserve, "Reserve the picked item for this raid.")
 Tip(catAsk, "Ask your guild and group for drops you have not seen, and who has the addon.")
 Tip(catForget, "Delete this boss and its drops from your Catalogue.")
@@ -389,6 +394,7 @@ local function drawLists()
     -- Right side: the selected boss's items, or every match for the search
     -- (within the wishlist when that filter is on).
     local query = (search:GetText() or ""):lower()
+    local byID = query:find("^%d+$") ~= nil -- digits also find an item by ID
     local wish = NS.Wish()
     local shown = {}
     -- My spec with no boss picked: every item, across all bosses.
@@ -400,9 +406,10 @@ local function drawLists()
                 for _, boss in pairs(inst.b) do
                     for _, rec in pairs(boss.i) do
                         local name = query ~= "" and lowerName(rec.s)
+                        local idHit = byID and tostring(Rules.ItemIDOf(rec.s)):sub(1, #query) == query
                         if
                             (not catWish or wish[Rules.ItemIDOf(rec.s)])
-                            and (query == "" or (name and name:find(query, 1, true)))
+                            and (query == "" or idHit or (name and name:find(query, 1, true)))
                         then
                             catSearchHits[#catSearchHits + 1] = { rec = rec, label = boss.name }
                         end

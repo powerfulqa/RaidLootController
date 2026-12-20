@@ -539,5 +539,46 @@ do -- Which instance a raid name in a sheet means (Import raids).
     check(C.InstanceOf(cat, "mcdonald run") == nil and C.InstanceOf(cat, "") == nil, "instance: whole words only")
 end
 
+-- ---- wishlist limits and item search ---------------------------------------
+do
+    local cat = {}
+    local names = {}
+    for i = 1, 6 do
+        local id = 1000 + i
+        C.Record(cat, MC, "Molten Core", LUC, "Lucifron", "item:" .. id, "E:" .. i, 100)
+        names[id] = (i == 3 and "Sword of Fire" or "Cloak " .. i)
+    end
+    C.Record(cat, RAG, "Other Raid", LUC, "Boss", "item:1001", "E:9", 100) -- 1001 drops in two instances
+    local function nameOf(s)
+        return names[R.ItemIDOf(s)]
+    end
+    local wish = { [1005] = true, [1001] = true, [9999] = true }
+    local got = C.WishesIn(cat, wish, MC)
+    check(#got == 2 and got[1] == 1001 and got[2] == 1005, "WishesIn lists starred drops sorted, not unknown ids")
+    check(#C.WishesIn(cat, wish, RAG) == 1 and #C.WishesIn(cat, wish, 5) == 0, "WishesIn is per instance")
+    check(C.CanWish(cat, wish, 1002, 5), "under the limit a star is allowed")
+    wish[1002], wish[1003], wish[1004] = true, true, true
+    local ok, where = C.CanWish(cat, wish, 1006, 5)
+    check(ok == false and where == "Molten Core", "a 6th star is refused and names the instance")
+    check(C.CanWish(cat, wish, 1003, 5), "unstarring is always allowed")
+    check(C.CanWish(cat, wish, 4242, 5), "an item not in the catalogue is allowed")
+    ok = C.CanWish(cat, { [1002] = true, [1003] = true }, 1001, 2)
+    check(ok == false, "an item in two instances counts in each (the full one refuses)")
+    local f = C.FindItems(cat, "cloak", nameOf)
+    check(#f == 5 and f[1] == 1001 and f[2] == 1002, "name search is case-blind and sorted by name then id")
+    check(#C.FindItems(cat, "CLOAK", nameOf, RAG) == 1, "instance limit applies")
+    check(#C.FindItems(cat, "100", nameOf) == 6, "digits match the start of an id")
+    check(#C.FindItems(cat, "1003", nameOf) == 1, "digits match a whole id")
+    check(#C.FindItems(cat, "003", nameOf) == 0, "digits do not match the middle of an id")
+    check(#C.FindItems(cat, "of f", nameOf) == 1, "plain text with a space")
+    check(#C.FindItems(cat, ".", nameOf) == 0 and #C.FindItems(cat, "%", nameOf) == 0, "no patterns")
+    check(#C.FindItems(cat, "cloak", function() end) == 0, "unloaded names find nothing")
+    check(#C.FindItems(cat, "", nameOf) == 0, "empty text finds nothing")
+    for i = 1, 30 do
+        C.Record(cat, MC, "Molten Core", LUC, "Lucifron", "item:" .. (2000 + i), "E:x" .. i, 100)
+    end
+    check(#C.FindItems(cat, "20", nameOf) == C.FIND_MAX, "results are capped")
+end
+
 print(string.format("test_catalog: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -99,6 +99,86 @@ local function addHit(idx, id, boss, rec)
     table.insert(idx[id], { boss = boss, rec = rec })
 end
 
+Catalog.MAX_WISH = 5 -- starred items per raid instance (Rules.MAX_WISH must match)
+NS.MAX_WISH = Catalog.MAX_WISH
+
+-- The starred item IDs that drop in one instance, sorted.
+function Catalog.WishesIn(cat, wish, instID)
+    local out, seen, inst = {}, {}, cat[instID]
+    for _, boss in pairs(inst and inst.b or {}) do
+        for id in pairs(boss.i) do
+            if wish[id] and not seen[id] then
+                seen[id] = true
+                out[#out + 1] = id
+            end
+        end
+    end
+    table.sort(out)
+    return out
+end
+
+-- May this item be starred? True, or false and the name of an instance it
+-- drops in that already holds max stars. Unstarring is always allowed.
+function Catalog.CanWish(cat, wish, itemID, max)
+    if wish[itemID] then
+        return true
+    end
+    for instID, inst in pairs(cat) do
+        for _, boss in pairs(inst.b) do
+            if boss.i[itemID] and #Catalog.WishesIn(cat, wish, instID) >= max then
+                return false, inst.name
+            end
+        end
+    end
+    return true
+end
+
+Catalog.FIND_MAX = 20
+-- Item IDs for what a player typed: digits match an ID or its start, other
+-- text is a plain, case-blind part of the name (nameOf(itemString) may give
+-- nil while an item loads). instID limits it to one instance.
+function Catalog.FindItems(cat, text, nameOf, instID)
+    text = tostring(text or ""):lower()
+    if text == "" then
+        return {}
+    end
+    local digits = text:find("^%d+$") ~= nil
+    local seen, hits = {}, {}
+    for id, inst in pairs(cat) do
+        if instID == nil or id == instID then
+            for _, boss in pairs(inst.b) do
+                for itemID, rec in pairs(boss.i) do
+                    if not seen[itemID] then
+                        local name = nameOf(rec.s)
+                        name = type(name) == "string" and name:lower() or nil
+                        local ok
+                        if digits then
+                            ok = tostring(itemID):sub(1, #text) == text
+                        else
+                            ok = name ~= nil and name:find(text, 1, true) ~= nil
+                        end
+                        if ok then
+                            seen[itemID] = true
+                            hits[#hits + 1] = { id = itemID, name = name or "" }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    table.sort(hits, function(a, b)
+        if a.name ~= b.name then
+            return a.name < b.name
+        end
+        return a.id < b.id
+    end)
+    local out = {}
+    for i = 1, math.min(#hits, Catalog.FIND_MAX) do
+        out[i] = hits[i].id
+    end
+    return out
+end
+
 -- Where an item drops: a list of { boss, rec }, or nil.
 function Catalog.Find(cat, itemID)
     if not index[cat] then

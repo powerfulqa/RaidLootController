@@ -878,6 +878,67 @@ try("catalogue messages", function()
         end
     end
     check(items == 2, "the boss's two items are listed and their tooltips draw")
+    -- Wish stars: the 6th in one instance is refused; digits search by item ID.
+    for i = 1, 5 do
+        NS.Catalog.Record(
+            NS.DB.catalog,
+            409,
+            "Molten Core",
+            663,
+            "Lucifron",
+            "item:" .. (17000 + i),
+            "E663:w" .. i,
+            100
+        )
+    end
+    NS.Refresh()
+    runTimers()
+    local function pick(id)
+        for _, f in ipairs(frames) do
+            local d = f.shown and rawget(f, "sel") and rawget(f, "data")
+            if type(d) == "table" and d.s == "item:" .. id then
+                f.scripts.OnClick(f)
+                return
+            end
+        end
+        error("no row " .. id)
+    end
+    for i = 1, 4 do -- 16800 is starred already
+        pick(17000 + i)
+        runTimers()
+        clickButton("Wish")
+        runTimers()
+    end
+    check(NS.Wish()[17004], "five stars in an instance are allowed")
+    NS.Refresh()
+    runTimers()
+    pick(16801)
+    runTimers()
+    local noticed
+    local notice = NS.Notice
+    NS.Notice = function(text)
+        noticed = text
+    end
+    clickButton("Wish")
+    NS.Notice = notice
+    check(not NS.Wish()[16801], "a 6th star in one instance is refused")
+    check(noticed and noticed:find("5 wishes for Molten Core", 1, true), "the refusal names the instance")
+    for _, f in ipairs(frames) do
+        local hint = rawget(f, "hint")
+        if type(hint) == "table" and hint.text == "Search by name or ID" then
+            f:SetText("1700")
+            f.scripts.OnTextChanged(f)
+        end
+    end
+    runTimers()
+    local found = 0
+    for _, f in ipairs(frames) do
+        local d = f.shown and rawget(f, "sel") and rawget(f, "data")
+        if type(d) == "table" and d.s and d.s:find("item:1700", 1, true) then
+            found = found + 1
+        end
+    end
+    check(found == 5, "typing digits finds items by ID")
     -- The game's own item tooltip gets the RaidLoot lines.
     local lines = {}
     G.GameTooltip.GetItem = function()
