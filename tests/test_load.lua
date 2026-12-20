@@ -748,7 +748,7 @@ do
         return false
     end
     NS.IsHost = NS.IsOfficer
-    check(NS.FullView(), "even to a player who runs nothing in it (a group demo's joiner)")
+    check(NS.FullView(), "even to a player who runs nothing in it")
     NS.IsOfficer, NS.IsHost = isOfficer, isHost
 end
 try("ADD and CANCEL keep the wins cache", function()
@@ -1359,6 +1359,7 @@ try("group demo, joining", function()
     clickButton("Yes")
     drain()
     check(NS.Demo.active and NS.Demo.group == "Ann Stub" and NS.DB ~= real, "Yes joins it")
+    check(not NS.FullView(), "a joiner sees the raider view, as in a real raid")
     check(NS.S() == nil and next(NS.DB.history) ~= nil, "with the demo history, and no raid until the host sends it")
     check(sentWith("RLCD") == "DEMO join" and sentWith("RLC2") == "", "the host is told, on the demo prefix only")
     reset()

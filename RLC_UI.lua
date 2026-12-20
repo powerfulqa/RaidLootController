@@ -839,9 +839,15 @@ do
         return NS.CanRead(v) and v == true
     end
     -- Leads or assists the group, a guild officer, an officer or the host
-    -- of this raid, or in a demo (solo or group): a demo shows everything.
+    -- of this raid, or in a solo demo or hosting a group demo. A group
+    -- demo's joiners see what a raider sees: the demo is that walk-through.
     local function runsRaids()
-        if NS.IsOfficer() or NS.IsHost() or (NS.Demo ~= nil and NS.Demo.active == true) then
+        local demo = NS.Demo
+        if
+            NS.IsOfficer()
+            or NS.IsHost()
+            or (demo ~= nil and demo.active == true and (demo.group == nil or demo.group == NS.Me()))
+        then
             return true
         end
         if yes(UnitIsGroupLeader("player")) or yes(UnitIsGroupAssistant("player")) then
