@@ -294,9 +294,9 @@ end
 local function summaryText(S, item, me, canRoll)
     if item.state == "done" then
         local n = item.rolls[item.winner]
-        -- A lone reserve pays out with no roll: say so, or regulars who
+        -- A lone wish pays out with no roll: say so, or regulars who
         -- wanted it see an item go by unexplained.
-        local how = n and (" with " .. n) or (item.how == "reserve" and " (reserve, no roll)" or "")
+        local how = n and (" with " .. n) or (item.how == "reserve" and " (wishlist, no roll)" or "")
         if item.winner == me then
             return "|cff00ff00You won" .. how .. "!|r"
         end
@@ -337,7 +337,7 @@ local STATE_LINE = {
     rolling = "|cff40d860Rolling|r",
     done = "|cffffd100Won|r",
 }
-local MODE_LINE = { normal = "", open = " - open to everyone", reserve = " - reserved" }
+local MODE_LINE = { normal = "", open = " - open to everyone", reserve = " - wishlists first" }
 
 function UI.card(S)
     local item = pick(S)

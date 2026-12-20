@@ -578,6 +578,26 @@ do
         C.Record(cat, MC, "Molten Core", LUC, "Lucifron", "item:" .. (2000 + i), "E:x" .. i, 100)
     end
     check(#C.FindItems(cat, "20", nameOf) == C.FIND_MAX, "results are capped")
+
+    -- The raid wishlist: the stars of the raid's instance, plus what is on
+    -- the list and still starred; never more than five.
+    local function same(a, b)
+        return table.concat(a, ",") == table.concat(b, ",")
+    end
+    local stars = { [1001] = true, [1002] = true, [4242] = true, [7777] = true }
+    check(same(C.RaidWishes(cat, stars, MC, {}, 5), { 1001, 1002 }), "W2: the stars of the instance")
+    check(same(C.RaidWishes(cat, stars, nil, {}, 5), {}), "W2: none while the instance is not known")
+    check(same(C.RaidWishes(cat, stars, MC, { 4242, 3333 }, 5), { 1001, 1002, 4242 }), "W2: a starred hand add stays")
+    stars[1002] = nil
+    check(same(C.RaidWishes(cat, stars, MC, { 1001, 1002 }, 5), { 1001 }), "W2: an unstarred item goes")
+    local notMine = function(id)
+        return id ~= 1001
+    end
+    check(same(C.RaidWishes(cat, stars, MC, {}, 5, notMine), {}), "W2: an item for another spec stays off")
+    for id = 1002, 1006 do
+        stars[id] = true
+    end
+    check(same(C.RaidWishes(cat, stars, MC, { 7777 }, 5), { 1001, 1002, 1003, 1004, 7777 }), "W2: five, the list first")
 end
 
 print(string.format("test_catalog: %d passed, %d failed", passed, failed))

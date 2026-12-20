@@ -133,6 +133,44 @@ function Catalog.CanWish(cat, wish, itemID, max)
     return true
 end
 
+-- An instance's boss keys in the order they were first seen, trash last.
+function Catalog.SortedBosses(inst)
+    local keys = {}
+    for key in pairs(inst.b) do
+        keys[#keys + 1] = key
+    end
+    table.sort(keys, function(a, b)
+        if (a == 0) ~= (b == 0) then
+            return b == 0 -- trash last
+        end
+        return (inst.b[a].f or 0) < (inst.b[b].f or 0)
+    end)
+    return keys
+end
+
+-- A character's wishlist for a raid in instID (nil: not known): what is on
+-- it now (cur) and still starred, then the stars that drop there. An item
+-- added by hand that drops elsewhere stays while starred. At most max, the
+-- items already on it first; ok(itemID) == false leaves one out (it does
+-- not suit the loot spec). Sorted item IDs.
+function Catalog.RaidWishes(cat, wish, instID, cur, max, ok)
+    local out, seen = {}, {}
+    local function add(id)
+        if #out < max and wish[id] and not seen[id] and (not ok or ok(id) ~= false) then
+            seen[id] = true
+            out[#out + 1] = id
+        end
+    end
+    for _, id in ipairs(cur) do
+        add(id)
+    end
+    for _, id in ipairs(instID and Catalog.WishesIn(cat, wish, instID) or {}) do
+        add(id)
+    end
+    table.sort(out)
+    return out
+end
+
 Catalog.FIND_MAX = 20
 -- Item IDs for what a player typed: digits match an ID or its start, other
 -- text is a plain, case-blind part of the name (nameOf(itemString) may give

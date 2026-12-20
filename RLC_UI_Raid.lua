@@ -1,5 +1,5 @@
 -- RLC_UI_Raid.lua
--- The Raid page: new raid, start, reserves, specs, the player list and the
+-- The Raid page: new raid, start, wishlists, specs, the player list and the
 -- officer buttons. Loads after RLC_UI.lua, which owns the window and the
 -- shared widgets (NS.UI); hands its redraw to UI.refresh and its glowing
 -- buttons to UI.STEP_BUTTON (the next-step breadcrumbs).
@@ -63,7 +63,7 @@ end
 local READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14|t "
 local WAIT = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:14|t "
 local function setupLines(S)
-    local lines = { READY .. "Raid open. Players check their spec and reserve now." }
+    local lines = { READY .. "Raid open. Players check their spec and wishlist now." }
     if not IsInGroup() then
         lines[#lines + 1] = WAIT .. "Invite your raid."
     else
@@ -85,35 +85,70 @@ local function setupLines(S)
     return lines
 end
 
--- Reserve controls.
+-- Your wishlist: a box for an item link, ID or name, Pick... from your
+-- stars and Clear on one row; the items on it below, each a click to take
+-- it off. Adding stars it in the Catalogue and taking off unstars it: the
+-- stars are the wishlist (NS.AddWish, NS.Unstar in RLC_Core.lua).
+local Catalog = NS.Catalog
 local resLabel = Text(rpg, "GameFontNormal")
-resLabel:SetWidth(600)
-local resBox = InputBox(rpg, 180, "Shift-click an item or ID")
-local function doReserve()
-    local text = resBox:GetText() or ""
+local resBox = InputBox(rpg, 170, "Item link, ID or name")
+resBox:SetPoint("LEFT", resLabel, "LEFT", 196, 0)
+local function itemName(s)
+    return (C_Item.GetItemInfo(s))
+end
+local function addFromBox()
+    local text = strtrim(resBox:GetText() or "")
     local id = NS.ItemIDFrom(text)
+    if not id and text ~= "" then
+        -- A name: the raid's own instance first, then the whole Catalogue.
+        local S = NS.S()
+        local inst = S and NS.RaidInstance(S)
+        local hits = inst and Catalog.FindItems(NS.DB.catalog, text, itemName, inst) or {}
+        if #hits == 0 then
+            hits = Catalog.FindItems(NS.DB.catalog, text, itemName)
+        end
+        if #hits > 1 then
+            local entries = { { text = "Which one?" } }
+            for i = 1, math.min(#hits, 12) do
+                local hit = hits[i]
+                entries[#entries + 1] = {
+                    text = NS.LinkOf("item:" .. hit),
+                    onClick = function()
+                        resBox:SetText("")
+                        NS.AddWish(hit)
+                    end,
+                }
+            end
+            showFlyout(resBox, entries, true)
+            return
+        end
+        id = hits[1]
+    end
     if id then
-        NS.Act("RES", id)
         resBox:SetText("")
         resBox:ClearFocus()
+        NS.AddWish(id)
+    elseif text == "" then
+        NS.Notice("Shift-click an item into the box, or type its name or item ID.")
     else
-        NS.Notice("Shift-click an item into the box, or type its item ID.")
+        NS.Notice("Nothing in your Catalogue has that name (names load as you browse). Try the item ID.")
     end
 end
-resBox:SetScript("OnEnterPressed", doReserve)
-local resBtn = Button(rpg, "Reserve", 80, doReserve)
+resBox:SetScript("OnEnterPressed", addFromBox)
+local resBtn = Button(rpg, "Add", 60, addFromBox)
 resBtn:SetPoint("LEFT", resBox, "RIGHT", 6, 0)
--- Most items to reserve are not in your bags to shift-click: offer the
--- wishlist, and the Catalogue to browse.
+-- Stars from other raids' Catalogue, and the Catalogue to browse.
+local PICK_MAX = 15
 local pickBtn = Button(rpg, "Pick...", 64, function(self)
+    local S, me = NS.S(), NS.Me()
     local entries = {}
     for id in pairs(NS.Wish()) do
-        if type(id) == "number" then
+        if type(id) == "number" and not (S and Rules.Wished(S, me, id)) then
             entries[#entries + 1] = {
                 text = NS.LinkOf("item:" .. id),
                 sort = itemKey("item:" .. id),
                 onClick = function()
-                    NS.Act("RES", id)
+                    NS.AddWish(id)
                 end,
             }
         end
@@ -121,7 +156,10 @@ local pickBtn = Button(rpg, "Pick...", 64, function(self)
     table.sort(entries, function(a, b)
         return a.sort < b.sort
     end)
-    table.insert(entries, 1, { text = #entries > 0 and "From your wishlist:" or "Your wishlist is empty." })
+    for i = #entries, PICK_MAX + 1, -1 do
+        entries[i] = nil
+    end
+    table.insert(entries, 1, { text = #entries > 0 and "Your other stars:" or "No other stars." })
     entries[#entries + 1] = {
         text = "Browse the Catalogue...",
         onClick = function()
@@ -132,17 +170,55 @@ local pickBtn = Button(rpg, "Pick...", 64, function(self)
 end)
 pickBtn:SetPoint("LEFT", resBtn, "RIGHT", 4, 0)
 local unresBtn = Button(rpg, "Clear", 60, function()
-    NS.Act("RES", 0)
+    NS.Confirm("Take every item off your wishlist? Their Catalogue stars go too.", function()
+        local S = NS.S()
+        NS.Unstar(S and Rules.WishList(S, NS.Me()) or {})
+    end)
 end)
 unresBtn:SetPoint("LEFT", pickBtn, "RIGHT", 4, 0)
--- A soft glow on the reserve box: reserving is a choice, not a must.
+-- A soft glow on the box: a wishlist is a choice, not a must.
 local resGlow = CreateFrame("Frame", nil, rpg)
 resGlow:SetPoint("TOPLEFT", resBox, "TOPLEFT", -6, 2)
 resGlow:SetPoint("BOTTOMRIGHT", resBtn, "BOTTOMRIGHT", 2, -2)
 resGlow:SetAlpha(0.5)
 AddGlow(resGlow)
+-- The items on the list, one click each to take off.
+local WISH_W = 136
+local wishBtns = {}
+for i = 1, Rules.MAX_WISH do
+    local b = CreateFrame("Button", nil, rpg)
+    b:SetSize(WISH_W - 4, 18)
+    b.label = Text(b)
+    b.label:SetAllPoints()
+    b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    b:SetScript("OnClick", function(self)
+        if IsModifiedClick() then
+            local link = NS.LinkOf("item:" .. self.id)
+            if NS.ItemStringOf(link) then
+                HandleModifiedItemClick(link)
+            end
+        elseif self.open then
+            NS.Unstar({ self.id })
+        end
+    end)
+    b:SetScript("OnEnter", function(self)
+        ItemTooltip(self, "item:" .. self.id)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(
+            self.open and "Click: take it off your wishlist (its star goes too)." or "Wishlists are closed.",
+            0.6,
+            0.6,
+            0.6
+        )
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    wishBtns[i] = b
+end
+local wishHint = Text(rpg, "GameFontDisableSmall")
+wishHint:SetText("Star items in the Catalogue, or add them here. Wished by you alone, an item is yours.")
 
--- Shift-clicking an item while the reserve box has focus fills it in.
+-- Shift-clicking an item while the wishlist box has focus fills it in.
 local function onInsertLink(text)
     if resBox:HasFocus() and type(text) == "string" then
         resBox:SetText(text)
@@ -176,30 +252,42 @@ confirmSpecBtn:SetPoint("LEFT", mySpecBtn, "RIGHT", 6, 0)
 AddGlow(mySpecBtn)
 AddGlow(confirmSpecBtn)
 
--- Who rolls first tonight and who is on the bench (or, while reserving,
--- who has no reserve yet), one wrapped line each. The list sits below.
+-- Who rolls first tonight and who is on the bench (or, while wishlists are
+-- open, who has none yet), one wrapped line each. The list sits below.
 local firstText = Text(rpg)
 firstText:SetWordWrap(true)
 firstText:SetMaxLines(6)
 firstText:SetSpacing(5) -- the Bench and Regulars lines read as two blocks
 
+-- Officers, the host and the group's leader or assistants: everyone gets
+-- a nudge to check their wishlist (a window for an empty one).
+local askBtn = Button(rpg, "Ask for wishlists", 130, function()
+    NS.Act("ASKWISH")
+end)
+Tip(askBtn, "Ask everyone to check their wishlist. Raiders with none get a window to pick from. Once a minute.")
+
 local players = List(rpg, 690, 205, { 110, 100, 170, 60, 200 }, false, function(name)
     raidSel = name
     NS.Refresh()
-end, { "Player", "Spec", "Reserve", "Won", "Status" })
+end, { "Player", "Spec", "Wishlist", "Won", "Status" })
+-- A player's wishlist as item icons: five fit the column.
+local function wishIcons(S, name)
+    local t = {}
+    for i, id in ipairs(S and Rules.WishList(S, name) or {}) do
+        t[i] = "|T" .. NS.IconOf("item:" .. id) .. ":16:16|t"
+    end
+    return table.concat(t, " ")
+end
 players.frame:SetPoint("TOPLEFT", firstText, "BOTTOMLEFT", 4, -26)
 players.frame:SetPoint("BOTTOMLEFT", rpg, "BOTTOMLEFT", 4, 62)
 players.frame:SetPoint("BOTTOMRIGHT", rpg, "BOTTOMRIGHT", -26, 62)
 players.onEnter = function(row, name)
     local S = NS.S()
-    local id = S and Rules.WishList(S, name)[1]
-    if id then
-        ItemTooltip(row, "item:" .. id)
-        GameTooltip:AddLine(" ")
-    else
-        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-    end
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(NS.ColorName(name)) -- the full name: the list shows first names
+    for _, id in ipairs(S and Rules.WishList(S, name) or {}) do
+        GameTooltip:AddLine("|T" .. NS.IconOf("item:" .. id) .. ":14:14|t " .. NS.LinkOf("item:" .. id))
+    end
     local v = name == NS.Me() and NS.VERSION or NS.versions[name]
     GameTooltip:AddLine("Addon: " .. (v or "not heard from yet"), 0.6, 0.6, 0.6)
     GameTooltip:Show()
@@ -398,13 +486,16 @@ end)
 owedClearBtn:SetPoint("BOTTOMRIGHT", 0, 0)
 owedText:SetWordWrap(true)
 owedText:SetMaxLines(2)
-Tip(newBtn, "Start a new raid and open it for reserves. For the group leader and assistants.")
-Tip(beginBtn, "Close reserves and start handing out loot.")
+Tip(newBtn, "Start a new raid and open it for wishlists. For the group leader and assistants.")
+Tip(beginBtn, "Close wishlists and start handing out loot.")
 Tip(endBtn, "End the raid. It stays in History.")
 Tip(optBtn, "Resync, who has the addon, and for officers: bench, raid chat and the roll timer.")
-Tip(resBtn, "Reserve the item in the box.")
-Tip(unresBtn, "Take your reserve back.")
-Tip(pickBtn, "Reserve an item from your wishlist, or find one in the Catalogue (Reserve this).")
+Tip(
+    resBtn,
+    "Add the item in the box to your wishlist: a shift-clicked link, an item ID, or a name from your Catalogue."
+)
+Tip(unresBtn, "Take every item off your wishlist.")
+Tip(pickBtn, "Add one of your stars from another raid, or find items in the Catalogue.")
 Tip(mySpecBtn, "Pick the spec you want loot for.")
 Tip(confirmSpecBtn, "Confirm the spec read from your talents as your loot spec.")
 Tip(lockBtn, "A player who won an item is locked out of normal rolls. This sets or lifts that for the picked player.")
@@ -429,7 +520,7 @@ local function refreshRaid(S)
     optBtn:SetShown(running or lead or officer)
 
     -- Top to bottom in the order things happen: setup (host), your spec,
-    -- your reserve, then the raid.
+    -- your wishlist, then the raid.
     local reserving = S ~= nil and S.phase == "reserve"
     local y = -30
     local setup = reserving and NS.IsHost()
@@ -444,22 +535,31 @@ local function refreshRaid(S)
 
     mySpecLabel:SetPoint("TOPLEFT", 0, y)
 
-    local mine = S and Rules.WishList(S, me)[1]
+    local mine = S and Rules.WishList(S, me) or {}
+    local head = (reserving and "2. " or "")
+        .. (S and S.phase == "ended" and "Your wishlist last raid" or "Your wishlist")
     resLabel:SetText(
-        (reserving and "2. " or "")
-            .. (S and S.phase == "ended" and "Your reserve last raid: " or "Your reserve: ")
-            .. (mine and NS.LinkOf("item:" .. mine) or (reserving and "none (optional)" or "none"))
+        reserving and (head .. (" (%d of %d)"):format(#mine, Rules.MAX_WISH))
+            or (head .. (#mine == 0 and ": none" or ":"))
     )
     resLabel:SetShown(S ~= nil)
-    -- Reserves close at the first item on the list.
-    local resOpen = reserving and next(S.items) == nil
+    -- Wishlists close at the first item on the list.
+    local resOpen = NS.WishesOpen(S)
     resBox:SetShown(reserving)
     resBtn:SetShown(reserving)
     resBtn:SetEnabled(resOpen)
     pickBtn:SetShown(reserving)
     pickBtn:SetEnabled(resOpen)
-    unresBtn:SetShown(reserving and mine ~= nil)
+    unresBtn:SetShown(reserving and #mine > 0)
     unresBtn:SetEnabled(resOpen)
+    for i, b in ipairs(wishBtns) do
+        b.id, b.open = mine[i] or false, resOpen
+        b:SetShown(b.id ~= false)
+        if b.id then
+            b.label:SetText(NS.LinkOf("item:" .. b.id))
+        end
+    end
+    wishHint:SetShown(reserving and #mine == 0)
 
     -- First names only, unless two players here share one: surnames make
     -- every line twice as long. Hovering a row shows the full name.
@@ -506,7 +606,7 @@ local function refreshRaid(S)
                 or "|cff999999nobody yet (not enough past raids)|r"
             )
     elseif S then
-        -- Reserving: who in the group has not reserved yet.
+        -- Wishlists open: who in the group has none yet.
         local none = {}
         for name in pairs(NS.roster) do
             if not S.wishes[name] then
@@ -514,8 +614,8 @@ local function refreshRaid(S)
             end
         end
         local missing = colored(none)
-        lines[#lines + 1] = #missing > 0 and ("|cffffd100No reserve yet:|r " .. table.concat(missing, ", "))
-            or "|cff66ff66Everyone in the group has a reserve.|r"
+        lines[#lines + 1] = #missing > 0 and ("|cffffd100No wishlist yet:|r " .. table.concat(missing, ", "))
+            or "|cff66ff66Everyone in the group has a wishlist.|r"
     end
     firstText:SetText(table.concat(lines, "\n"))
 
@@ -555,8 +655,7 @@ local function refreshRaid(S)
             return spec and specName(spec) or ""
         end,
         function(name)
-            local res = S and Rules.WishList(S, name)[1]
-            return res and itemKey("item:" .. res) or ""
+            return S and #Rules.WishList(S, name) or 0
         end,
         function(name)
             return won[name] or 0
@@ -570,10 +669,9 @@ local function refreshRaid(S)
         r.data = name
         -- Bench or gone: said in Status, where it has room (not after the name).
         r.cols[1]:SetText(nameOf(name))
-        local res = S and Rules.WishList(S, name)[1]
         local spec = S and S.specs[name]
         r.cols[2]:SetText(spec and specName(spec) or "|cff999999-|r")
-        r.cols[3]:SetText(res and NS.LinkOf("item:" .. res) or "")
+        r.cols[3]:SetText(wishIcons(S, name))
         r.cols[4]:SetText(won[name] and (won[name] .. " won") or "")
         -- Only what sets a player apart: "can roll" on every row hid the rest.
         local st = {}
@@ -633,19 +731,24 @@ local function refreshRaid(S)
     ruleAt(2, y)
     rules[2]:SetShown(S ~= nil)
     y = y - 10
-    resLabel:SetPoint("TOPLEFT", 0, y)
+    -- The label with the box beside it while open, then the items.
+    resLabel:SetPoint("TOPLEFT", 0, y - (reserving and 4 or 0))
     if S then
-        y = y - 22
-    end
-    resBox:SetPoint("TOPLEFT", 8, y)
-    if reserving then
-        y = y - 28
+        y = y - (reserving and 28 or 20)
+        for i, b in ipairs(wishBtns) do
+            b:SetPoint("TOPLEFT", 8 + (i - 1) * WISH_W, y)
+        end
+        wishHint:SetPoint("TOPLEFT", 8, y - 3)
+        y = y - ((#mine > 0 or reserving) and 22 or 0)
     end
     ruleAt(3, y)
     rules[3]:SetShown(S ~= nil)
     y = y - 10
+    local asking = resOpen and (officer or NS.IsLeadOrAssist(me))
+    askBtn:SetShown(asking)
+    askBtn:SetPoint("TOPRIGHT", 0, y + 4)
     firstText:SetPoint("TOPLEFT", 0, y)
-    firstText:SetPoint("TOPRIGHT", 0, y)
+    firstText:SetPoint("TOPRIGHT", asking and -140 or 0, y)
 
     local parts, owedNames = {}, {}
     for name in pairs(NS.DB.owed) do
@@ -681,3 +784,171 @@ end
 UI.refresh.raid = refreshRaid
 local steps = UI.STEP_BUTTON
 steps.begin, steps.new, steps.spec, steps.confirm, steps.reserve = beginBtn, newBtn, mySpecBtn, confirmSpecBtn, resGlow
+
+-- Ask for wishlists, on each raider's side (NS.OnWishAsk, from the ASKWISH
+-- op): an empty wishlist gets a window with the raid instance's drops to
+-- star, a wishlist with items one chat line. Never mid-fight: it waits.
+do
+    local win, list, hint, count, empty
+    local rows = {}
+    local askedBy -- who asked, for the window's line
+    local afterFight -- an ask that came in combat
+    local function fill(S)
+        local wish = NS.Wish()
+        local inst = NS.RaidInstance(S)
+        local rec = inst and NS.DB.catalog[inst]
+        win:SetTitle("Wishlist" .. (rec and (" for " .. rec.name) or ""))
+        wipe(rows)
+        for _, key in ipairs(rec and NS.Catalog.SortedBosses(rec) or {}) do
+            local boss = rec.b[key]
+            local ids = {}
+            for id in pairs(boss.i) do
+                if NS.Specs.SuitsMe("item:" .. id) then
+                    ids[#ids + 1] = id
+                end
+            end
+            table.sort(ids, function(a, b)
+                return itemKey("item:" .. a) < itemKey("item:" .. b)
+            end)
+            if #ids > 0 then
+                rows[#rows + 1] = { boss = boss.name }
+                for _, id in ipairs(ids) do
+                    rows[#rows + 1] = { id = id }
+                end
+            end
+        end
+        list:Set(#rows, function(r, i)
+            local row = rows[i]
+            r.data = row
+            if row.boss then
+                r.icon:SetTexture(nil)
+                r.cols[1]:SetText("|cffffd100" .. row.boss .. "|r")
+                return false
+            end
+            r.icon:SetTexture(NS.IconOf("item:" .. row.id))
+            r.cols[1]:SetText((wish[row.id] and "|cffffd100*|r " or "") .. NS.LinkOf("item:" .. row.id))
+            return wish[row.id] == true
+        end)
+        empty:SetShown(#rows == 0)
+        hint:SetText(
+            (askedBy and (NS.ColorName(askedBy) .. " asks for wishlists. ") or "")
+                .. "Click the items you want, up to "
+                .. Rules.MAX_WISH
+                .. ". Wished by you alone, an item is yours."
+        )
+        count:SetText(("%d of %d on your wishlist"):format(#NS.RaidWishes(S), Rules.MAX_WISH))
+    end
+    local function build()
+        win = CreateFrame("Frame", "RaidLootControllerWishes", UIParent, "ButtonFrameTemplate")
+        win:SetSize(400, 460)
+        win:SetPoint("CENTER", 0, 40)
+        -- Over the main window (HIGH): a child would take the window's strata.
+        win:SetFrameStrata("DIALOG")
+        win:SetToplevel(true)
+        win:SetMovable(true)
+        win:EnableMouse(true)
+        win:RegisterForDrag("LeftButton")
+        win:SetScript("OnDragStart", win.StartMoving)
+        win:SetScript("OnDragStop", win.StopMovingOrSizing)
+        win:SetClampedToScreen(true)
+        ButtonFrameTemplate_HidePortrait(win)
+        tinsert(UISpecialFrames, "RaidLootControllerWishes") -- Escape closes it
+        hint = Text(win, "GameFontHighlightSmall")
+        hint:SetPoint("TOPLEFT", 14, -30)
+        hint:SetPoint("TOPRIGHT", -14, -30)
+        hint:SetWordWrap(true)
+        list = List(win, 380, 330, { 320 }, true, function(row)
+            local S = NS.S()
+            if not (row and row.id and NS.WishesOpen(S)) then
+                return
+            end
+            if NS.Wish()[row.id] then
+                NS.Unstar({ row.id })
+            else
+                local ok, why = NS.Star(row.id)
+                if not ok then
+                    NS.Print(why)
+                end
+            end
+            fill(S)
+        end)
+        list.frame:SetPoint("TOPLEFT", 14, -66)
+        list.frame:SetPoint("BOTTOMRIGHT", -32, 36)
+        list.onEnter = function(r, row)
+            if row and row.id then
+                ItemTooltip(r, "item:" .. row.id)
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Click: star it or take the star off.", 0.6, 0.6, 0.6)
+                GameTooltip:Show()
+            end
+        end
+        empty = Text(list.frame, "GameFontDisable", "CENTER")
+        empty:SetPoint("LEFT", 20, 0)
+        empty:SetPoint("RIGHT", -20, 0)
+        empty:SetWordWrap(true)
+        empty:SetText(
+            "Your Catalogue has no drops for this raid yet. Open the Catalogue to star items, or add them on the Raid tab."
+        )
+        count = Text(win, "GameFontNormal")
+        count:SetPoint("BOTTOMLEFT", 16, 12)
+        local done = Button(win, "Done", 80, function()
+            win:Hide()
+        end)
+        done:SetPoint("BOTTOMRIGHT", -8, 6)
+        local cat = Button(win, "Catalogue", 90, function()
+            win:Hide()
+            NS.ShowPage("catalog")
+        end)
+        cat:SetPoint("RIGHT", done, "LEFT", -6, 0)
+        Tip(cat, "Open the Catalogue: every drop seen, from every raid.")
+    end
+    -- On every NS.Refresh (RLC_UI.lua): item names arrive, the raid starts.
+    function UI.wishWindow(S)
+        if win and win:IsShown() then
+            if NS.WishesOpen(S) then
+                fill(S)
+            else
+                win:Hide() -- wishlists closed: nothing left to pick
+            end
+        end
+    end
+    function NS.OnWishAsk(by)
+        local S = NS.S()
+        if not NS.WishesOpen(S) then
+            return
+        elseif InCombatLockdown() then
+            afterFight = by
+            return
+        end
+        local mine = NS.RaidWishes(S)
+        if #mine > 0 then
+            local links = {}
+            for i, id in ipairs(mine) do
+                links[i] = NS.LinkOf("item:" .. id)
+            end
+            NS.Print(
+                "%s asks everyone to check their wishlist. Yours (%d of %d): %s. Change it on the Raid tab.",
+                NS.ColorName(by),
+                #mine,
+                Rules.MAX_WISH,
+                table.concat(links, ", ")
+            )
+            return
+        end
+        if not win then
+            build()
+        end
+        askedBy = by
+        fill(S)
+        win:Show()
+        win:Raise()
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPEN)
+    end
+    NS.On("PLAYER_REGEN_ENABLED", function()
+        local by = afterFight
+        afterFight = nil
+        if by then
+            NS.OnWishAsk(by)
+        end
+    end)
+end

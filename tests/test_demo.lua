@@ -77,7 +77,20 @@ check(
     "catalogue: two raids with boss kills"
 )
 check(next(real.history) == nil and next(real.catalog) == nil, "real saved data untouched")
-check(S.locks["Shade-Demo"] and not S.wishes["Gorrum-Demo"], "winners locked, a won reserve is used up")
+check(S.locks["Shade-Demo"], "winners locked")
+check(
+    not Rules.Wished(S, "Gorrum-Demo", 16730) and Rules.Wished(S, "Gorrum-Demo", 16731),
+    "a won wish is used up, the rest of that wishlist stays"
+)
+local wishers, sizes = 0, true
+for _, set in pairs(S.wishes) do
+    local k = 0
+    for _ in pairs(set) do
+        k = k + 1
+    end
+    wishers, sizes = wishers + 1, sizes and k >= 1 and k <= 3
+end
+check(wishers >= 5 and sizes, "fake raiders carry 1 to 3 wishes each")
 
 -- Every new view has something to show.
 local u = S.items["12"].undone

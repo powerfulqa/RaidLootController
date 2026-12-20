@@ -1030,6 +1030,25 @@ try("catalogue messages", function()
         end
         error("no row " .. id)
     end
+    -- A star is the wishlist: none for an item the host would refuse. (The
+    -- stub items are cloth chests, and we are a combat rogue.)
+    pick(17001)
+    runTimers()
+    local refused
+    local notice0 = NS.Notice
+    NS.Notice = function(text)
+        refused = text
+    end
+    clickButton("Wish")
+    NS.Notice = notice0
+    check(
+        not NS.Wish()[17001] and refused and refused:find("doesn't suit", 1, true),
+        "W3: no star for an item that doesn't suit your loot spec"
+    )
+    local suitsMe = NS.Specs.SuitsMe
+    NS.Specs.SuitsMe = function()
+        return true
+    end
     for i = 1, 4 do -- 16800 is starred already
         pick(17000 + i)
         runTimers()
@@ -1050,6 +1069,7 @@ try("catalogue messages", function()
     NS.Notice = notice
     check(not NS.Wish()[16801], "a 6th star in one instance is refused")
     check(noticed and noticed:find("5 wishes for Molten Core", 1, true), "the refusal names the instance")
+    NS.Specs.SuitsMe = suitsMe
     for _, f in ipairs(frames) do
         local hint = rawget(f, "hint")
         if type(hint) == "table" and hint.text == "Search by name or ID" then
@@ -1203,8 +1223,6 @@ try("setup checklist and options", function()
     check(onScreen("^Roll timer$"), "Options lists the roll timer")
 end)
 
--- Group demo: the leader's made-up raid reaches the group on its own
--- prefix (RLCD). Real raids, the catalogue and older copies never see it.
 local function fromAnn(prefix, op)
     fire("CHAT_MSG_ADDON", prefix, Rules.EncodeOp(op), "RAID", "Ann Stub")
 end
@@ -1233,6 +1251,180 @@ local function printedHas(text)
         end
     end
 end
+
+-- Wishlists: our Catalogue stars for the raid's instance are our list; the
+-- Raid tab adds and takes off; Ask for wishlists nudges every raider.
+reset()
+try("wishlist, hosting", function()
+    local S, me = NS.S(), NS.Me()
+    -- Every stub item suits us, here and on the host's check.
+    local suitsMe, describe = NS.Specs.SuitsMe, NS.Specs.DescribeItem
+    NS.Specs.SuitsMe = function()
+        return true
+    end
+    NS.Specs.DescribeItem = function()
+        return 0, ""
+    end
+    local said
+    local shown = NS.Notice
+    NS.Notice = function(text)
+        said = text
+    end
+    -- Outside, a raid named "Setup" has no instance yet: nothing to send.
+    instance = nil
+    NS.ApplyOps({ { "RES", me, "" } }, true)
+    NS.Specs.Report(true) -- our spec on record: a later SPEC can't sync for us
+    runTimers()
+    check(NS.WishesOpen(S) and NS.RaidInstance(S) == nil, "W4: an open raid, not placed yet")
+    check(#Rules.WishList(S, me) == 0, "W4: takes no stars")
+    -- Inside Molten Core it has one: our stars there become our wishlist.
+    instance = { name = "Molten Core", type = "raid", maxPlayers = 40, id = 409 }
+    fire("PLAYER_ENTERING_WORLD", false, false)
+    runTimers()
+    check(NS.RaidInstance(S) == 409, "W4: placed by the raid instance we are in")
+    local mc = NS.Catalog.WishesIn(NS.DB.catalog, NS.Wish(), 409)
+    local list = function()
+        return table.concat(Rules.WishList(S, me), ",")
+    end
+    check(#mc == 5 and list() == table.concat(mc, ","), "W4: our stars there are our wishlist")
+    NS.ShowPage("raid")
+    runTimers()
+    local function wishButton(id)
+        for _, f in ipairs(frames) do
+            if f.shown and rawget(f, "label") and rawget(f, "id") == id then
+                return f
+            end
+        end
+    end
+    local b = wishButton(mc[1])
+    check(b ~= nil and b.label.text:find("item:" .. mc[1], 1, true), "W5: the Raid tab lists each item")
+    b.scripts.OnClick(b)
+    runTimers()
+    check(not NS.Wish()[mc[1]] and #Rules.WishList(S, me) == 4, "W5: a click takes it off and unstars it")
+    local box
+    for _, f in ipairs(frames) do
+        local hint = rawget(f, "hint")
+        box = box or (type(hint) == "table" and hint.text == "Item link, ID or name" and f)
+    end
+    box:SetText("Item item:16801") -- the stub's name for it
+    clickButton("Add")
+    runTimers()
+    check(Rules.Wished(S, me, 16801) and NS.Wish()[16801], "W5: a name from the Catalogue goes on, starred")
+    box:SetText("item:1700")
+    clickButton("Add")
+    local asked
+    for _, f in ipairs(frames) do
+        asked = asked or f.text == "Which one?" -- only this pick list says it
+    end
+    check(asked and #Rules.WishList(S, me) == 5, "W5: a name that fits several asks which one")
+    box:SetText("19019")
+    clickButton("Add")
+    check(said and said:find("full", 1, true) and not NS.Wish()[19019], "W5: a sixth is refused")
+    NS.Unstar({ 17004 })
+    box:SetText("19019")
+    clickButton("Add")
+    runTimers()
+    check(Rules.Wished(S, me, 19019) and NS.Wish()[19019], "W5: an ID from another raid goes on, starred")
+    fire("PLAYER_ENTERING_WORLD", false, false)
+    runTimers()
+    check(Rules.Wished(S, me, 19019) and #Rules.WishList(S, me) == 5, "W5: and stays through the next sync")
+    -- An item given by whisper (a raider without the addon).
+    reset()
+    local whispers = {}
+    local chat, guid, instant = G.C_ChatInfo.SendChatMessage, G.UnitGUID, G.C_Item.GetItemInfoInstant
+    G.C_ChatInfo.SendChatMessage = function(text)
+        whispers[#whispers + 1] = text
+    end
+    G.UnitGUID = function(unit)
+        return unit == "raid2" and "Player-Ann" or nil
+    end
+    G.C_Item.GetItemInfoInstant = function()
+        return 1, "Misc", "Junk", "", 134400, 15, 0 -- not gear: suits anyone
+    end
+    local function whisper(text)
+        now = now + 10
+        fire("CHAT_MSG_WHISPER", text, "Ann Stub", "", "", "", "", 0, 0, "", 0, 0, "Player-Ann")
+    end
+    whisper("!rlc wish 16800")
+    whisper("!rlc reserve 16801")
+    check(Rules.Wished(S, "Ann Stub", 16800) and Rules.Wished(S, "Ann Stub", 16801), "W6: !rlc wish adds, reserve too")
+    check(whispers[2] and whispers[2]:find("(2 of 5)", 1, true), "W6: the answer counts the list")
+    whisper("!rlc clear")
+    check(#Rules.WishList(S, "Ann Stub") == 0, "W6: !rlc clear empties it")
+    G.C_ChatInfo.SendChatMessage, G.UnitGUID, G.C_Item.GetItemInfoInstant = chat, guid, instant
+    -- Ask for wishlists: we asked, so no window for us; the group hears it.
+    reset()
+    clickButton("Ask for wishlists")
+    drain()
+    check(sentOn("RAID"):find("ASKWISH " .. me, 1, true) and S.wishAsk, "W7: the ask goes to the group")
+    clickButton("Ask for wishlists")
+    check(said and said:find("less than a minute", 1, true), "W7: once a minute")
+    -- Ann (an officer) asks through us: our list is full, so a chat line.
+    NS.ApplyOps({ { "ASKWISH", now, "Ann Stub" } }, true)
+    runTimers()
+    check(printedHas("Yours (5 of 5)"), "W7: a raider with a wishlist gets one chat line")
+    -- Emptied, the next ask opens the window over the main one.
+    NS.Unstar(Rules.WishList(S, me))
+    local before = #frames
+    NS.ApplyOps({ { "ASKWISH", now, "Ann Stub" } }, true)
+    runTimers()
+    local win
+    for i = before + 1, #frames do
+        win = win or (frames[i].strata == "DIALOG" and frames[i])
+    end
+    check(win and win.shown and win.parent == G.UIParent, "W7: an empty wishlist gets the window, on UIParent")
+    local row
+    for i = before + 1, #frames do
+        local d = frames[i].shown and rawget(frames[i], "data")
+        row = row or (type(d) == "table" and d.id and frames[i])
+    end
+    check(row ~= nil, "W7: it lists the instance's drops")
+    row.scripts.OnClick(row)
+    runTimers()
+    check(Rules.Wished(S, me, row.data.id), "W7: a click stars it and it goes on the list")
+    hoverAll()
+    -- The first item up closes wishlists, and the window with them.
+    NS.ApplyOps({ { "ADD", tostring(S.seq + 1), "item:16800" } }, true)
+    runTimers()
+    check(not win.shown, "W7: the window closes when wishlists do")
+    local sends = #sent
+    NS.Unstar({ row.data.id })
+    runTimers()
+    check(#sent == sends and Rules.Wished(S, me, row.data.id), "W4: after the lock a star change sends nothing")
+    NS.Specs.SuitsMe, NS.Specs.DescribeItem, NS.Notice = suitsMe, describe, shown
+end)
+
+-- Not the host: the stars go as a request, once.
+reset()
+try("wishlist, raiding", function()
+    local t = GetServerTime()
+    local suitsMe = NS.Specs.SuitsMe
+    NS.Specs.SuitsMe = function()
+        return true
+    end
+    NS.ApplyOps({ { "NEW", "Ann Stub-" .. t, "Ann Stub", "Molten Core week 3", t } })
+    instance = nil -- outside: the raid's name says where it is
+    check(not NS.IsHost() and NS.RaidInstance(NS.S()) == 409, "W8: a raid named for its instance")
+    NS.Star(17002)
+    runTimers()
+    drain()
+    check(sentWith("RLC2"):find("?RES", 1, true), "W8: a star goes to the host as the whole list")
+    sent = {}
+    NS.SyncWishes()
+    drain()
+    check(not sentWith("RLC2"):find("?RES", 1, true), "W8: and not again while the answer is on its way")
+    NS.ApplyOps({ { "PHASE", "live", t } })
+    now = now + 60
+    NS.Star(17003)
+    drain()
+    check(NS.Wish()[17003] and not sentWith("RLC2"):find("?RES", 1, true), "W8: once the raid starts, nothing is sent")
+    instance = { name = "Molten Core", type = "raid", maxPlayers = 40, id = 409 }
+    NS.Specs.SuitsMe = suitsMe
+    NS.ApplyOps({ { "NEW", NS.Me() .. "-" .. now, NS.Me(), "Setup", now } }, true)
+end)
+
+-- Group demo: the leader's made-up raid reaches the group on its own
+-- prefix (RLCD). Real raids, the catalogue and older copies never see it.
 reset()
 try("group demo, hosting", function()
     local real, realS = NS.DB, NS.S()
@@ -1366,6 +1558,25 @@ try("group demo, joining", function()
     local t = GetServerTime() - 600
     local id = "Ann Stub-" .. t
     fromAnn("RLCD", { "NEW", id, "Ann Stub", "Barrow Deeps (demo)", t })
+    -- The raider view takes wishlists, and the host's ask reaches it.
+    NS.ShowPage("raid")
+    runTimers()
+    local label
+    for _, f in ipairs(frames) do
+        label = label or (f.shown and type(f.text) == "string" and f.text:find("^2%. Your wishlist %(") and f)
+    end
+    check(label and not NS.FullView(), "W9: a joiner's Raid tab takes a wishlist without More")
+    local early = sentWith("RLCD") -- our spec went in at once (nothing up yet)
+    fromAnn("RLCD", { "ASKWISH", t, "Ann Stub" })
+    runTimers()
+    local win
+    for i = 1, #frames do
+        win = win or (frames[i].strata == "DIALOG" and frames[i].shown and frames[i])
+    end
+    check(win, "W9: and the host's ask opens the wishlist window")
+    if win then
+        clickButton("Done")
+    end
     fromAnn("RLCD", { "PHASE", "live", t })
     fromAnn("RLCD", { "ADD", "1", "item:16800" })
     check(NS.S() and NS.S().id == id and NS.S().items["1"], "the host's raid arrives")
@@ -1399,7 +1610,10 @@ try("group demo, joining", function()
     NS.Act("WANT", "1")
     drain()
     local out = sentWith("RLCD")
-    check(out:find("?SPEC", 1, true) and out:find("?WANT 1", 1, true), "our spec and clicks go to the demo host")
+    check(
+        (early .. out):find("?SPEC", 1, true) and out:find("?WANT 1", 1, true),
+        "our spec and clicks go to the demo host"
+    )
     check(sentWith("RLC2") == "", "and never to a real raid")
     for _ = 1, 3 do
         sent = {}

@@ -20,11 +20,11 @@ local STATE_TEXT = {
 local MODE_TEXT = {
     normal = "for players without an item",
     open = "open to everyone",
-    reserve = "reserved",
+    reserve = "wishlists first",
 }
-local HOW_TEXT = { roll = "roll", open = "open roll", reserve = "reserve", manual = "given" }
+local HOW_TEXT = { roll = "roll", open = "open roll", reserve = "wishlist", manual = "given" }
 local PHASE_TEXT = {
-    reserve = "|cff66ccffReserves open|r",
+    reserve = "|cff66ccffWishlists open|r",
     live = "|cff00ff00Raid in progress|r",
     ended = "|cff999999Ended|r",
 }
@@ -1336,7 +1336,7 @@ local function refreshLoot(S)
     if not S then
         emptyText:SetText(
             "No raid session yet.\n\nThe raid leader starts one on the Raid tab with New raid. "
-                .. "Then everyone can reserve an item there before the raid starts."
+                .. "Then everyone can make a wishlist there before the raid starts."
         )
     elseif not item then
         emptyText:SetText(
@@ -1363,7 +1363,7 @@ local function refreshLoot(S)
     local wanted = item.wants[me]
     local canRoll = Rules.CanRoll(S, item, me, myClass)
     if item.state == "done" and item.how == "reserve" and not item.rolls[item.winner] then
-        myInfo:SetText("It was reserved, so it went to the reserver with no roll.")
+        myInfo:SetText("It was on one wishlist only, so it went to that player with no roll.")
     elseif item.state == "done" or item.state == "cancelled" or item.state == "pending" then
         myInfo:SetText("")
     elseif canRoll then
@@ -1789,7 +1789,7 @@ local function myStep(S)
             return {
                 id = "begin",
                 tab = "raid",
-                text = "Next: click Start raid when the raid begins. Reserves close then.",
+                text = "Next: click Start raid when the raid begins. Wishlists close then.",
             }
         end
         later(wait)
@@ -1826,7 +1826,7 @@ local function myStep(S)
                 id = "reserve",
                 tab = "raid",
                 soft = true,
-                text = "Next (optional): reserve the one item you want most. Pick... lists your wishlist.",
+                text = "Next (optional): put up to 5 items you want on your wishlist.",
             }
         end
     end
@@ -1878,7 +1878,7 @@ local TAB_TIPS = {
         if not S or S.phase == "ended" then
             return "No raid running. The raid leader starts one here with New raid."
         elseif S.phase == "reserve" then
-            return "Reserves are open. Reserve an item only you want, and it is yours. If several do, only they roll."
+            return "Wishlists are open: up to 5 items. Wished by you alone, an item is yours. Wished by several, they roll."
         end
         return "The raid is on. One item each before anyone gets two. Loot shows on the " .. lootAt() .. "."
     end,
@@ -1961,6 +1961,9 @@ local function refreshNow()
     trackUp(S)
     if UI.card then
         UI.card(S) -- the roll card (RLC_UI_Card.lua): shown with the window closed too
+    end
+    if UI.wishWindow then
+        UI.wishWindow(S) -- the Ask for wishlists window (RLC_UI_Raid.lua), likewise
     end
     local step = myStep(S)
     if mmButton then

@@ -6,8 +6,8 @@ local Rules = NS.Rules
 local UI = NS.UI
 local Text, Button, Tip, List, page = UI.Text, UI.Button, UI.Tip, UI.List, UI.page
 local ItemTooltip, itemKey = UI.ItemTooltip, UI.itemKey
--- Every item seen drop, by instance and boss. Pick an item and Reserve it
--- while the raid is taking reserves, or shift-click it to link it in chat.
+-- Every item seen drop, by instance and boss. Pick an item and Wish it:
+-- the stars are the wishlist (NS.Star), or shift-click it to link it in chat.
 
 local cp = page("catalog")
 local Catalog = NS.Catalog
@@ -24,7 +24,6 @@ local function sizesClosed()
     return NS.DB.catSizesClosed
 end
 local catSpec, catWish = nil, false -- filters: only items for my spec (nil: not read yet), only my wishlist
-local wishRev = 0 -- counts wishlist changes, for the cached scan below
 
 -- A search scans the whole catalogue, so it waits until typing pauses.
 local searchTimer
@@ -56,18 +55,17 @@ local wishOnlyBtn = Button(cp, "Wishlist: off", 96, function()
 end)
 wishOnlyBtn:SetPoint("LEFT", specBtn, "RIGHT", 4, 0)
 -- Wished items are saved per character (NS.Wish, by item ID), named in
--- chat when they drop (RLC_Catalog.lua) and marked on item tooltips.
+-- chat when they drop (RLC_Catalog.lua) and marked on item tooltips. While
+-- a raid in their instance takes wishlists, they are its wishlist.
 local wishBtn = Button(cp, "Wish", 70, function()
     local id = catItem and Rules.ItemIDOf(catItem)
-    if id then
-        local ok, where = Catalog.CanWish(NS.DB.catalog, NS.Wish(), id, NS.MAX_WISH)
+    if id and NS.Wish()[id] then
+        NS.Unstar({ id })
+    elseif id then
+        local ok, why = NS.Star(id)
         if not ok then
-            NS.Notice(("You have %d wishes for %s. Remove one first."):format(NS.MAX_WISH, where))
-            return
+            NS.Notice(why)
         end
-        NS.Wish()[id] = not NS.Wish()[id] or nil
-        wishRev = wishRev + 1
-        NS.Refresh()
     end
 end)
 wishBtn:SetPoint("LEFT", wishOnlyBtn, "RIGHT", 4, 0)
@@ -235,13 +233,6 @@ catItems.onEnter = function(row, rec)
     GameTooltip:Show()
 end
 
-local catReserve = Button(cp, "Reserve this", 110, function()
-    local id = catItem and Rules.ItemIDOf(catItem)
-    if id then
-        NS.Act("RES", id)
-    end
-end)
-catReserve:SetPoint("BOTTOMLEFT", 266, 22)
 local catAsk = Button(cp, "Ask guild", 90, function()
     Catalog.Ask("GUILD", true)
     if IsInGroup() then
@@ -250,6 +241,7 @@ local catAsk = Button(cp, "Ask guild", 90, function()
     NS.AskVersions(true) -- so everyone with the addon shows on the Versions page
     NS.Notice("Asked your guild and group for loot they have seen.", true)
 end)
+catAsk:SetPoint("BOTTOMLEFT", 266, 22)
 -- boss: a tree row { instID, bossKey }. Also Alt + right-click on the row.
 local function forgetBoss(boss)
     local inst = boss and NS.DB.catalog[boss.instID]
@@ -298,8 +290,10 @@ Tip(
     "Show only items that suit your loot spec. With no boss picked, it lists them from every boss: handy for building a wishlist."
 )
 Tip(wishOnlyBtn, "Show only your starred items, from every boss.")
-Tip(wishBtn, "Star the picked item (up to 5 per raid). You are told when it drops.")
-Tip(catReserve, "Reserve the picked item for this raid.")
+Tip(
+    wishBtn,
+    "Star the picked item (up to 5 per raid). Your stars are your wishlist for a raid where they drop, and you are told when one drops."
+)
 Tip(catAsk, "Ask your guild and group for drops you have not seen, and who has the addon.")
 Tip(catForget, "Delete this boss and its drops from your Catalogue.")
 Tip(catForgetHeard, "Delete everything other players' addons sent you. What you saw drop yourself stays.")
@@ -310,19 +304,7 @@ catHelp:SetWordWrap(true)
 catHelp:SetMaxLines(2) -- the buttons sit right above it
 local CAT_MORE = "Showing the first " .. CAT_SHOWN_MAX .. " matches. Type more to narrow it."
 
-local function sortedBosses(inst)
-    local keys = {}
-    for key in pairs(inst.b) do
-        keys[#keys + 1] = key
-    end
-    table.sort(keys, function(a, b)
-        if (a == 0) ~= (b == 0) then
-            return b == 0 -- trash last
-        end
-        return (inst.b[a].f or 0) < (inst.b[b].f or 0)
-    end)
-    return keys
-end
+local sortedBosses = Catalog.SortedBosses
 
 local scrollToPick = false -- once drawn, scroll the tree so the picked boss shows
 local function drawLists()
@@ -399,7 +381,7 @@ local function drawLists()
     local shown = {}
     -- My spec with no boss picked: every item, across all bosses.
     if query ~= "" or catWish or (catSpec and not catBoss) then
-        local key = table.concat({ query, tostring(cat), catRev, tostring(catWish), wishRev, tostring(wish) }, "\0")
+        local key = table.concat({ query, tostring(cat), catRev, tostring(catWish), NS.wishGen, tostring(wish) }, "\0")
         if key ~= catSearchKey then
             catSearchKey, catSearchHits = key, {}
             for _, inst in pairs(cat) do
@@ -578,7 +560,7 @@ local function refreshCatalog()
         tostring(catSpec),
         tostring(NS.Specs.Mine()),
         tostring(catWish),
-        wishRev,
+        NS.wishGen,
         tostring(NS.Wish()),
         tostring(catItems.sortCol),
         tostring(catItems.desc),
@@ -596,15 +578,6 @@ local function refreshCatalog()
     end
 
     local wish = NS.Wish()
-    local S = NS.S()
-    catReserve:SetShown(S ~= nil and S.phase == "reserve")
-    catAsk:ClearAllPoints()
-    if catReserve:IsShown() then
-        catAsk:SetPoint("LEFT", catReserve, "RIGHT", 6, 0)
-    else
-        catAsk:SetPoint("BOTTOMLEFT", 266, 22)
-    end
-    catReserve:SetEnabled(catItem ~= nil and S ~= nil and next(S.items) == nil) -- closed at the first item
     catForget:SetEnabled(catBoss ~= nil)
     specBtn:SetText(catSpec and "My spec: on" or "My spec: off")
     wishOnlyBtn:SetText(catWish and "Wishlist: on" or "Wishlist: off")

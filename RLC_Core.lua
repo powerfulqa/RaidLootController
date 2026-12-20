@@ -857,6 +857,141 @@ function NS.Wish()
     return NS.DB.wish[me]
 end
 
+-- ---- the raid wishlist -------------------------------------------------------
+-- One list: the Catalogue stars. While a raid takes wishlists, the host's
+-- list for us is kept equal to our stars for the raid's instance, plus items
+-- added by hand (box, /rlc wish, Pick...), which are starred too. Taking an
+-- item off unstars it. Sent only when it differs, never once wishlists lock.
+
+NS.wishGen = 0 -- bumped on every star change (the Catalogue's cached scans)
+
+-- Whether the raid still takes wishlists: before the start and the first item.
+function NS.WishesOpen(S)
+    return S ~= nil and S.phase == "reserve" and next(S.items) == nil
+end
+
+-- The raid's instance: where it ran, else what its name says ("MC week 3"),
+-- else the raid instance we are standing in.
+function NS.RaidInstance(S)
+    return S.inst or NS.Catalog.InstanceOf(NS.DB.catalog, S.title) or raidInstance()
+end
+
+local function suitsMe(id)
+    return NS.Specs.SuitsMe("item:" .. id)
+end
+
+-- What we last asked the host for: its list until the answer is in.
+local wishSent -- { id = session id, list = item IDs, at = GetTime() }
+local function wishBase(S)
+    if wishSent and wishSent.id == S.id and GetTime() - wishSent.at < 10 then
+        return wishSent.list
+    end
+    return Rules.WishList(S, NS.Me())
+end
+
+-- The list this raid should have for us (sorted item IDs). `add`: one more
+-- item, starred already.
+function NS.RaidWishes(S, add)
+    local cur = { unpack(wishBase(S)) }
+    cur[#cur + 1] = add
+    return NS.Catalog.RaidWishes(NS.DB.catalog, NS.Wish(), NS.RaidInstance(S), cur, Rules.MAX_WISH, suitsMe)
+end
+
+function NS.SyncWishes(add)
+    local S, me = NS.S(), NS.Me()
+    if not me or not NS.WishesOpen(S) then
+        return
+    end
+    local want = NS.RaidWishes(S, add)
+    local csv = table.concat(want, ",")
+    if csv == table.concat(wishBase(S), ",") then
+        return
+    end
+    wishSent = { id = S.id, list = want, at = GetTime() }
+    NS.Act("RES", csv)
+end
+
+-- Ops for us arrive in bursts (a snapshot): one sync after them.
+local syncPending = false
+local function syncSoon()
+    if not syncPending then
+        syncPending = true
+        C_Timer.After(0, function()
+            syncPending = false
+            NS.SyncWishes()
+        end)
+    end
+end
+
+-- Star an item: on the wishlist of every raid where it drops. True, or nil
+-- and why not.
+local function star(id)
+    local wish = NS.Wish()
+    if wish[id] then
+        return true
+    end
+    local ok, where = NS.Catalog.CanWish(NS.DB.catalog, wish, id, Rules.MAX_WISH)
+    if not ok then
+        return nil, ("You have %d wishes for %s. Take one off first."):format(Rules.MAX_WISH, where)
+    elseif not C_Item.GetItemInfoInstant(id) then
+        return nil, "No item has that ID."
+    elseif suitsMe(id) == false then
+        return nil, "That item doesn't suit your loot spec."
+    end
+    wish[id] = true
+    NS.wishGen = NS.wishGen + 1
+    return true
+end
+
+function NS.Star(id)
+    local ok, why = star(id)
+    if ok then
+        NS.SyncWishes()
+    end
+    NS.Refresh()
+    return ok, why
+end
+
+-- Unstar items (a list of IDs): off every raid wishlist. Also drops an
+-- item left on the host's list that is not starred.
+function NS.Unstar(ids)
+    for _, id in ipairs(ids) do
+        NS.Wish()[id] = nil
+    end
+    NS.wishGen = NS.wishGen + 1
+    NS.SyncWishes()
+    NS.Refresh()
+end
+
+-- Put one item on our raid wishlist by hand, whatever instance it drops
+-- in: starred, and sent. Says why when it can't.
+function NS.AddWish(id)
+    id = Rules.Int(id, 1, Rules.MAX_ID)
+    if not id then
+        NS.Notice("Not an item. Shift-click one, or type its item ID.")
+        return
+    end
+    local S, me = NS.S(), NS.Me()
+    local open = NS.WishesOpen(S)
+    local link = NS.LinkOf("item:" .. id)
+    if open and Rules.Wished(S, me, id) then
+        NS.Notice(link .. " is already on your wishlist.", true)
+        return
+    elseif open and #wishBase(S) >= Rules.MAX_WISH then
+        NS.Notice(("Your wishlist is full (%d items). Take one off first."):format(Rules.MAX_WISH))
+        return
+    end
+    local ok, why = star(id)
+    if not ok then
+        NS.Notice(why)
+    elseif open then
+        NS.SyncWishes(id)
+    else
+        NS.Notice("Starred " .. link .. ". It goes on your wishlist in the next raid where it drops.", true)
+    end
+    NS.Refresh()
+end
+
 -- Who won what in saved raids (Rules.Wins), for every tooltip that says so.
 local wins, winsGen
 function NS.Wins()
@@ -993,6 +1128,14 @@ function NS.ApplyOps(ops, broadcast)
             end
             local k = op[1]
             gotNew = gotNew or k == "NEW"
+            if (k == "RES" or k == "SPEC") and op[2] == NS.Me() then
+                syncSoon() -- our spec is on record now, or the host's list moved
+            elseif k == "ASKWISH" and op[3] ~= NS.Me() and NS.OnWishAsk then
+                local by = op[3]
+                C_Timer.After(0, function() -- after the rest of this batch
+                    NS.OnWishAsk(by)
+                end)
+            end
             S.untrusted = S.untrusted or (k == "NEW" and op.untrusted) or nil
             if k == "NEW" or k == "PHASE" or k == "AWARD" or k == "CANCEL" or k == "ADD" or k == "UNDO" then
                 changedHistory = true
@@ -1071,7 +1214,10 @@ function NS.ApplyOps(ops, broadcast)
     -- A new or replayed session may not have our spec yet. Asked once the
     -- rest of a snapshot (with the specs) has had time to arrive.
     if gotNew and NS.Specs and not broadcast then
-        C_Timer.After(5, NS.Specs.Report)
+        C_Timer.After(5, function()
+            NS.Specs.Report()
+            NS.SyncWishes() -- after the spec: the host checks each item against it
+        end)
     end
     return rejected
 end
@@ -1168,6 +1314,9 @@ local intentCtx = {
     end,
     isMasterLooter = function(name)
         return NS.Loot.IsMasterLooter(name)
+    end,
+    leadOrAssist = function(name)
+        return NS.IsLeadOrAssist(name)
     end,
 }
 
@@ -1303,9 +1452,10 @@ function NS.NewSession(title)
     local t = GetServerTime()
     NS.ApplyOps({ { "NEW", me .. "-" .. t, me, title ~= "" and title or (GetInstanceInfo() or "Raid"), t } }, true)
     NS.Announce(
-        "New raid session. Open /rlc to reserve an item before the raid starts. No addon? Whisper me: !rlc reserve <item>"
+        "New raid session. Open /rlc to make your wishlist (up to 5 items) before the raid starts. No addon? Whisper me: !rlc wish <item>"
     )
     NS.Specs.Report(true)
+    NS.SyncWishes()
 end
 
 -- ---- events ------------------------------------------------------------------
@@ -1508,6 +1658,9 @@ local function onRoster()
     end
 end
 NS.On("PLAYER_ENTERING_WORLD", onRoster)
+-- Into a raid instance: a raid named otherwise now knows where it is, and
+-- the stars for there go on the wishlist.
+NS.On("PLAYER_ENTERING_WORLD", syncSoon)
 -- Names hidden during a fight read again after it.
 NS.On("ENCOUNTER_END", onRoster)
 
@@ -1528,7 +1681,7 @@ NS.On("ENCOUNTER_START", function()
         end
     end
     if S.phase == "reserve" and raidInstance() then
-        NS.Print("A boss was pulled, so the raid has started. Reserves are closed.")
+        NS.Print("A boss was pulled, so the raid has started. Wishlists are closed.")
         NS.Act("PHASE", "live")
     end
 end)
@@ -1582,14 +1735,15 @@ NS.On("GET_ITEM_INFO_RECEIVED", function(itemID, success)
     end
 end)
 
--- Reserving by whisper, for raiders without the addon: "!rlc reserve
--- <item link or ID>" to the host. It runs as their own RES request, so the
--- rules are the same; the answer goes back by whisper, at most one per
+-- A wishlist by whisper, for raiders without the addon: "!rlc wish <item
+-- link or ID>" to the host adds one item ("!rlc reserve" too, as before
+-- wishlists), "!rlc clear" empties it. It runs as their own RES request, so
+-- the rules are the same; the answer goes back by whisper, at most one per
 -- player per 5 s.
 local lastWhisperTo = {}
 NS.On("CHAT_MSG_WHISPER", function(text, sender, _, _, _, _, _, _, _, _, _, guid)
     if NS.Demo and NS.Demo.active then
-        return -- the fake raid: never tell a real player it took their reserve
+        return -- the fake raid: never tell a real player it took their wish
     end
     if not NS.IsHost() or not NS.CanRead(text, sender, guid) or type(text) ~= "string" then
         return
@@ -1597,7 +1751,7 @@ NS.On("CHAT_MSG_WHISPER", function(text, sender, _, _, _, _, _, _, _, _, _, guid
     local cmd, arg = text:match("^!rlc%s*(%a*)%s*(.-)%s*$")
     local who = cmd and NS.Canon(sender)
     -- The GUID, not the name: first names are not unique here, and a
-    -- stranger sharing one would otherwise reserve as that raider.
+    -- stranger sharing one would otherwise wish as that raider.
     local r = who and NS.roster[who]
     r = r and not r.stale and r or nil
     local unitGUID = r and r.unit and UnitGUID(r.unit)
@@ -1607,11 +1761,24 @@ NS.On("CHAT_MSG_WHISPER", function(text, sender, _, _, _, _, _, _, _, _, _, guid
     lastWhisperTo[who] = GetTime()
     local reply
     local id = NS.ItemIDFrom(arg)
-    if cmd:lower() == "reserve" and id then
-        local ok, note = NS.HandleRequest(who, { "RES", id }, true)
-        reply = ok and ("Reserved " .. NS.LinkOf("item:" .. id) .. ".") or note
+    cmd = cmd:lower()
+    local S = NS.S()
+    local list = Rules.WishList(S, who)
+    if (cmd == "wish" or cmd == "reserve") and id and Rules.Wished(S, who, id) then
+        reply = NS.LinkOf("item:" .. id) .. " is already on your wishlist."
+    elseif (cmd == "wish" or cmd == "reserve") and id then
+        list[#list + 1] = id
+        local ok, note = NS.HandleRequest(who, { "RES", table.concat(list, ",") }, true)
+        reply = ok and ("Added %s to your wishlist (%d of %d)."):format(NS.LinkOf("item:" .. id), #list, Rules.MAX_WISH)
+            or note
+    elseif cmd == "clear" then
+        local ok, note = NS.HandleRequest(who, { "RES", "" }, true)
+        reply = ok and "Your wishlist is empty now." or note
     end
-    reply = reply or "Reserve with: !rlc reserve <shift-click the item, or its item ID>"
+    reply = reply
+        or ("Wishlist: !rlc wish <shift-click the item, or its item ID>, up to %d items. !rlc clear empties it."):format(
+            Rules.MAX_WISH
+        )
     if not C_ChatInfo.InChatMessagingLockdown() then
         C_ChatInfo.SendChatMessage(reply, "WHISPER", nil, sender)
     end
@@ -1637,24 +1804,26 @@ end
 -- Every /rlc command, in the order the Commands page lists them. One table
 -- drives the slash handler, /rlc help and the tab's Run buttons.
 --   args: the command needs more typed (the tab's How prints what to type)
+--   alias: an older name that still works when typed
 --   state(): true/false for a toggle, shown as on/off
 --   when(S): shown only when it can do something for you right now. The
 --   host still re-checks every request, so this only tidies the list.
 NS.Commands = {
     {
         section = "Everyone",
-        cmd = "reserve",
+        cmd = "wish",
+        alias = "reserve",
         args = "<item or ID>",
-        text = "Reserve an item before the raid starts",
+        text = "Put an item on your wishlist (up to 5) before the raid starts",
         when = function(S)
-            return S ~= nil and S.phase == "reserve"
+            return NS.WishesOpen(S)
         end,
         fn = function(rest)
             local id = NS.ItemIDFrom(rest)
             if id then
-                NS.Act("RES", id)
+                NS.AddWish(id)
             else
-                NS.Print("Usage: /rlc reserve <shift-click an item, or its item ID>")
+                NS.Print("Usage: /rlc wish <shift-click an item, or its item ID>")
             end
         end,
     },
@@ -1878,7 +2047,7 @@ SlashCmdList.RAIDLOOTCONTROLLER = function(msg)
     end
     -- Typed commands always run: the host decides what a request may do.
     for _, c in ipairs(NS.Commands) do
-        if c.cmd == cmd then
+        if c.cmd == cmd or c.alias == cmd then
             c.fn(rest)
             return
         end

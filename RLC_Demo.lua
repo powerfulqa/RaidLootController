@@ -134,11 +134,20 @@ local function buildSession(now, group)
     if mine then
         S = apply(S, { "SPEC", me, mine })
     end
-    -- Reserves made before the start: two hunters want the same bow.
-    S = apply(S, { "RES", full("Fenna"), 16677 })
-    S = apply(S, { "RES", full("Tavik"), 16677 })
-    S = apply(S, { "RES", full("Tor"), 16466 })
-    S = apply(S, { "RES", full("Gorrum"), 16730 })
+    -- Wishlists made before the start (up to 5 each): two hunters want the
+    -- same bow, two warriors the same helm.
+    local WISHES = {
+        Fenna = "16677,16466",
+        Tavik = "16677,16674",
+        Tor = "16466,16669",
+        Gorrum = "16730,16731,16733",
+        Brakk = "16731",
+        Miriel = "16693,16690",
+        Ilyra = "16688,18814",
+    }
+    for name, ids in pairs(WISHES) do
+        S = apply(S, { "RES", full(name), ids })
+    end
     S = apply(S, { "PHASE", "live", now - 4800 })
     S = apply(S, { "OFF", full("Lyssa"), 1 })
 
@@ -169,7 +178,7 @@ local function buildSession(now, group)
     end
 
     -- Waiting their turn.
-    S = apply(S, { "ADD", "7", "item:16677" }) -- reserved by two hunters
+    S = apply(S, { "ADD", "7", "item:16677" }) -- on two hunters' wishlists
     S = apply(S, { "ADD", "8", "item:16466" })
     S = apply(S, { "ITEM", "8", "pending", "normal", 0, "", "HUNTER.BM,HUNTER.MM,HUNTER.SV,SHAMAN.ENH" })
     S = apply(S, { "ADD", "9", "item:16455" })
