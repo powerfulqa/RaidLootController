@@ -508,9 +508,10 @@ end)
 
 local function refreshRaid(S)
     local me = NS.Me()
-    -- Setting up a raid has no place while one runs (New raid would end it).
+    -- Setting up a raid has no place while one runs (New raid would end it),
+    -- nor in the raider view: a raider alone would host a raid by mistake.
     local lead = canLead()
-    local canStart = lead and not (S and S.phase == "live")
+    local canStart = lead and NS.FullView() and not (S and S.phase == "live")
     titleBox:SetShown(canStart)
     newBtn:SetShown(canStart)
     local officer = NS.IsOfficer()

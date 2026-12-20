@@ -1365,7 +1365,8 @@ function Rules.Intent(S, who, req, ctx)
                     local mask, specs = ctx.describe("item:" .. id)
                     local view = { classMask = mask or 0, mode = "normal", specs = Rules.CSVToSpecs(specs) }
                     if not Rules.Suits(S, view, who, classOf(who)) then
-                        bad = "That item doesn't suit your class or loot spec."
+                        bad = S.specs[who] and "That item doesn't suit your class or loot spec."
+                            or "That item doesn't suit every spec of your class. Ask an officer to set your loot spec."
                     end
                 end
                 if bad then
@@ -1432,11 +1433,12 @@ function Rules.Intent(S, who, req, ctx)
         -- item, and only the first roll from each player.
         local name, roll, low, high = req[2], Rules.Int(req[3], 1, 100), tonumber(req[4]), tonumber(req[5])
         local item = S.active and S.items[S.active]
-        if not item or item.state ~= "rolling" or not roll then
-            return nil -- not rolling for anything: a /roll for some other reason
-        end
-        if not classOf(name) then
-            return nil -- not in the group: a bystander's /roll seen nearby
+        if not item or not roll or not classOf(name) then
+            return nil -- nothing up, or a bystander's /roll seen nearby
+        elseif item.state == "interest" and low == 1 and high == 100 then
+            return nil, "Rolls aren't open yet. Click I want this first."
+        elseif item.state ~= "rolling" then
+            return nil -- a /roll for some other reason
         end
         -- The reasons go back to the player who rolled.
         if low ~= 1 or high ~= 100 then
@@ -1444,7 +1446,7 @@ function Rules.Intent(S, who, req, ctx)
         elseif item.rolls[name] then
             return nil, "You already rolled for this item. Only your first roll counts."
         elseif not Rules.CanRoll(S, item, name, classOf(name)) then
-            return nil, "Your roll didn't count: you can't roll for this item. The Loot tab says why."
+            return nil, "Your roll didn't count: you can't roll for this item. Why can't I? on the roll card says why."
         end
         -- No spec on record is NOT refused here, unlike WANT: a raider
         -- without the addon cannot report one and rolls on class alone. A
@@ -1918,7 +1920,7 @@ function Rules.Intent(S, who, req, ctx)
         end
         local ops =
             addItemOps({ { "REROLL", item.key, first } }, item, "rolling", item.mode, item.classMask, item.restrict)
-        return audit(ops, now, who, "void", nil, item.key), "Rolls wiped. Everyone rolls again."
+        return audit(ops, now, who, "void", nil, item.key), "Rolls wiped. Roll again if you rolled."
     elseif kind == "DELIV" then
         if st ~= "done" then
             return nil, "Only a won item can be delivered."

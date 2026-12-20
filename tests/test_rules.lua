@@ -3086,5 +3086,32 @@ do -- WL15: what a wisher is told when the spec is locked, and after Undo win
     check(why and why:find("Click Start", 1, true), "WL15: Undo win says the item waits for Start")
 end
 
+do -- R1: a /roll before rolls are called is answered
+    fresh()
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:500" })
+    act(HOST, { "START", "1" })
+    local ops, why = act(HOST, { "ROLLSEEN", A, 50, 1, 100 })
+    check(ops == nil and why and why:find("aren't open yet", 1, true), "R1: an early roll is told to wait")
+    ops, why = act(HOST, { "ROLLSEEN", A, 5, 1, 10 })
+    check(ops == nil and why == nil, "R1: a /roll 10 for something else is not")
+    ops, why = act(HOST, { "ROLLSEEN", "Stranger-Realm", 50, 1, 100 })
+    check(ops == nil and why == nil, "R1: nor a bystander's")
+end
+
+do -- R2: a wish refused for spec says what to do with no spec on record
+    fresh()
+    ctx.describe = function()
+        return 0, "WARRIOR.PROT"
+    end
+    R.CLASS_SPECS.WARRIOR = { "WARRIOR.ARMS", "WARRIOR.FURY", "WARRIOR.PROT" } -- as RLC_Specs.lua fills it
+    local _, why = act(A, { "RES", "500" })
+    check(why and why:find("Ask an officer to set your loot spec", 1, true), "R2: no spec: ask an officer")
+    act(A, { "SPEC", "WARRIOR.FURY" })
+    _, why = act(A, { "RES", "500" })
+    check(why and why:find("your class or loot spec", 1, true), "R2: with a spec: the usual reason")
+    ctx.describe, R.CLASS_SPECS.WARRIOR = nil, nil
+end
+
 print(string.format("test_rules: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

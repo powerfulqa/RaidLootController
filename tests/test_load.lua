@@ -51,6 +51,9 @@ local methods = {
         return self.scripts[name]
     end,
     HookScript = function() end,
+    SetEnabled = function(self, on)
+        self.enabled = on
+    end,
     SetFrameStrata = function(self, strata)
         self.strata = strata
     end,
@@ -789,6 +792,25 @@ try("roll card", function()
     runTimers()
     check(not NS.UI.cardFrame.shown, "/rlc card off hides it")
     NS.DB.rollCard = nil
+    -- In a boss fight a roll is not read, and the fight's end wipes rolls.
+    local canRoll, fight = NS.Rules.CanRoll, G.C_InstanceEncounter.IsEncounterInProgress
+    NS.Rules.CanRoll = function()
+        return true
+    end
+    G.C_InstanceEncounter.IsEncounterInProgress = function()
+        return true
+    end
+    NS.Refresh()
+    runTimers()
+    local roll, said = NS.UI.cardFrame.buttons[2], false
+    for _, f in ipairs(frames) do
+        said = said or (type(f.text) == "string" and f.text:find("after the fight", 1, true) ~= nil)
+    end
+    check(roll.enabled == false and said, "F1: Roll greys in a boss fight, and says when rolls count")
+    NS.Rules.CanRoll, G.C_InstanceEncounter.IsEncounterInProgress = canRoll, fight
+    NS.Refresh()
+    runTimers()
+    check(roll.enabled == true, "F1: and comes back after it")
 end)
 drawAll("demo raid")
 try("bug report", function()
@@ -2137,6 +2159,57 @@ try("raider: card, never a hidden tab", function()
     NS.Refresh()
     runTimers()
     check(cued() == "", "and stops with Less")
+end)
+reset()
+try("a snapshot arriving asks for no wishlist", function()
+    G.UnitIsGroupLeader = function(unit)
+        return unit == "raid2"
+    end
+    fire("GROUP_ROSTER_UPDATE")
+    runTimers()
+    local sync, calls = NS.SyncWishes, 0
+    NS.SyncWishes = function(...)
+        calls = calls + 1
+        return sync(...)
+    end
+    local t = GetServerTime() - 600
+    fromAnn("RLC2", { "NEW", "Ann Stub-" .. t, "Ann Stub", "Snap", t })
+    fromAnn("RLC2", { "SPEC", NS.Me(), "ROGUE.ASSA" })
+    check(NS.S() and NS.S().id == "Ann Stub-" .. t, "the host's raid arrives")
+    runTimers()
+    NS.SyncWishes = sync
+    check(calls == 1, "S1: one wishlist check, after the snapshot, not one per message: " .. calls)
+end)
+reset()
+try("a raider alone has no New raid", function()
+    local saved = {}
+    for i, m in pairs(group) do
+        saved[i], group[i] = m, nil
+    end
+    fire("GROUP_ROSTER_UPDATE")
+    runTimers()
+    local function newShown()
+        for _, f in ipairs(frames) do
+            if f.text == "New raid" and f.shown then
+                return true
+            end
+        end
+        return false
+    end
+    NS.ShowPage("raid")
+    NS.Refresh()
+    runTimers()
+    check(not NS.FullView() and not newShown(), "N1: the raider view hides New raid")
+    RaidLootControllerDB.showAll = true
+    NS.Refresh()
+    runTimers()
+    check(newShown(), "N1: More shows it")
+    RaidLootControllerDB.showAll = nil
+    for i, m in pairs(saved) do
+        group[i] = m
+    end
+    fire("GROUP_ROSTER_UPDATE")
+    runTimers()
 end)
 print(string.format("test_load: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

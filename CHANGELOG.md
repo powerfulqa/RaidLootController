@@ -29,6 +29,8 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - Close roll lights for a wished item when none of its wishers roll. After the roll timer every wisher may roll, and if none did, the item goes back to the raid as usual.
 - Undo win says to click Start to put the item up again. A wished item goes back on its winner's wishlist, so Start gives it to them again; to give it to someone else, use Give to player.
 - Whisper `!rlc wish` and `!rlc clear` to the host. `!rlc reserve` still works.
+- A wishlist win goes out by master loot like a won roll, and Undo win no longer leaves a trade to the old winner.
+- Joining a raid that has already started no longer sends wishers a "Wishlists are closed" line they did nothing for.
 - If the raid host can't take one item on your list (their copy doesn't know it, or it doesn't suit your loot spec), the rest still counts and you are told which item was left off.
 - A raid saved by an older version keeps its reserves, as one-item wishlists.
 - Catalogue search takes an item ID as well as a name. Reserve this is gone: Wish does the job.
@@ -39,6 +41,10 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - When an item goes up, a raider gets the roll card. The window no longer opens by itself for them. Closed the card with the X? Opening the window brings it back.
 - A guild officer sees every tab soon after login, without opening the guild window first.
 - Why can't I? on another class's item now says it isn't for your class, instead of asking you to pick a loot spec.
+- Roll greys out during a boss fight, where the game hides rolls, and says rolls count after it. A /roll typed before rolls are called is told to wait.
+- New raid is gone from a raider's Raid tab, so nobody starts a raid alone by mistake. More shows it.
+- Once tonight's wishlists are closed, the Catalogue says stars count from the next raid.
+- A wish refused for a player with no loot spec on record (no addon) says to ask an officer to set it.
 - Loot tab: a tick marks items to come that are best for your loot spec, and the line under an item you can't take part in gives the same reason as Why can't I?.
 
 **Learn it together: a group demo.**

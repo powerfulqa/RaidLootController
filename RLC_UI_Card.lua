@@ -405,7 +405,9 @@ function UI.card(S)
     drawTimer()
 
     local canRoll = item.state == "rolling" and Rules.CanRoll(S, item, me, myClass)
-    summary:SetText(summaryText(S, item, me, canRoll))
+    local fight = canRoll and UI.inFight() -- a roll now is not read, and the fight's end wipes it
+    canRoll = canRoll and not fight
+    summary:SetText(summaryText(S, item, me, canRoll) .. (fight and " |cffff8800Rolls count after the fight.|r" or ""))
 
     -- Wins this raid, and who is still to roll (named players, else wanters).
     local won = {}

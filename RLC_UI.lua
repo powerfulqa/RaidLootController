@@ -978,6 +978,7 @@ local UI = {
     needSpec = needSpec,
     rollOpen = rollOpen,
     showPage = showPage,
+    inFight = inFight,
     window = f,
     refresh = {},
 }
@@ -1369,11 +1370,15 @@ local function refreshLoot(S)
 
     local canWant = Rules.CanWant(S, item, me, myClass)
     local wanted = item.wants[me]
-    local canRoll = Rules.CanRoll(S, item, me, myClass)
+    -- A roll in a boss fight is not read, and the fight's end wipes the rolls.
+    local fight = item.state == "rolling" and inFight() and Rules.CanRoll(S, item, me, myClass)
+    local canRoll = not fight and Rules.CanRoll(S, item, me, myClass)
     if item.state == "done" and item.how == "reserve" and not item.rolls[item.winner] then
         myInfo:SetText("It went to a player who wished for it, with no roll.")
     elseif item.state == "done" or item.state == "cancelled" or item.state == "pending" then
         myInfo:SetText("")
+    elseif fight then
+        myInfo:SetText("|cffff8800Rolls count after the fight.|r")
     elseif canRoll then
         myInfo:SetText("|cff00ff00You can roll now.|r")
     elseif item.rolls[me] then
@@ -1745,7 +1750,7 @@ local function myStep(S)
     local myClass = NS.ClassOf(me)
 
     -- An item waiting on this player.
-    if item and item.state == "rolling" and Rules.CanRoll(S, item, me, myClass) then
+    if item and item.state == "rolling" and not inFight() and Rules.CanRoll(S, item, me, myClass) then
         return { id = "roll", tab = "loot", key = item.key, text = "Next: click Roll (1-100)." }
     end
     if item and item.state == "interest" and not item.wants[me] and Rules.CanWant(S, item, me, myClass) then
@@ -1903,6 +1908,10 @@ local TAB_TIPS = {
         return "Who came to how many raids, and how many items each player won."
     end,
     catalog = function()
+        local S = NS.S()
+        if S and S.phase ~= "ended" and not NS.WishesOpen(S) then
+            return "Wishlists are closed for tonight. Stars count from the next raid."
+        end
         return "Turn on My spec to see items for you, then Wish the ones you want."
     end,
     versions = function()

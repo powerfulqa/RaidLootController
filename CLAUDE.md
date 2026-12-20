@@ -607,6 +607,29 @@ only from the session host (and `NEW` only from a leader or assistant).
       both at once. Expected: that is how the game's special-frames list
       (`UISpecialFrames`) works, not a bug.
 
+47. Raid simulation round (2026-12-20), unmeasured in game. A scripted
+    10-player night (9 copies plus one without the addon) found these; the
+    same script confirms the fixes:
+    - A wishlist win the rules decided (Call with one wisher left) is given
+      by master loot and marked delivered, not owed as "given by hand".
+    - Undo win after a by-hand give leaves no trade owed to the old winner
+      (`Loot.Forget`; the `GiveMasterLoot` hook drops a by-hand give made
+      to someone else).
+    - A late joiner's snapshot sends no wisher a "Wishlists are closed"
+      line (`replayUntil` in `RLC_Core.lua` holds the wish sync 5 s).
+    - Roll greys on the card and the Loot tab while
+      `C_InstanceEncounter.IsEncounterInProgress()` is true, with "Rolls
+      count after the fight."; the void line after the fight reads by
+      whether rolls were wiped.
+    - A /roll 1-100 typed while the item is up for interest is answered
+      "Rolls aren't open yet." (an addon `ERR`; a player without the addon
+      sees nothing).
+    - New raid is hidden in the raider view (a lone raider no longer hosts
+      by mistake).
+    - Open: a /reload or late join resends the whole raid on the live lane,
+      so live ops wait behind it (about 75 s for a 40-player raid, estimated).
+      "Best for: nobody" items still read as "not for your class".
+
 ## Dev tooling
 
 Declared in `.claude/settings.json` (committed). On a new machine Claude Code

@@ -171,7 +171,9 @@ local ENTRIES = {
         q = "Does everyone need the addon?",
         a = "It works best if they do. Players without it can still type /roll and their rolls count, "
             .. "and they can make a wishlist by whispering the raid host: !rlc wish, then shift-click the item "
-            .. "(or type its item ID). !rlc clear empties it. They can't click I want this or report their spec.",
+            .. "(or type its item ID). !rlc clear empties it. They can't click I want this or report their spec.\n\n"
+            .. "With no spec on record, they only roll on items that suit every spec of their class. An officer "
+            .. "can set their loot spec on the Raid tab.",
     },
     {
         q = "How do I install it?",
@@ -290,8 +292,9 @@ local ENTRIES = {
     },
     {
         q = "A boss was pulled while we were rolling.",
-        a = "The game can hide rolls during a boss fight. So when the fight ends, the roll is wiped "
-            .. "and everyone rolls again. Officers can't call or close a roll during a boss fight.",
+        a = "The game can hide rolls during a boss fight. So Roll greys out until the fight ends, and a roll "
+            .. "open at the pull is wiped after it: roll again then. Officers can't call or close a roll during "
+            .. "a boss fight.",
     },
 
     { section = "regulars", title = "Regulars and attendance" },

@@ -317,9 +317,11 @@ if GiveMasterLoot then
         local raw = GetMasterLootCandidate(slot, index)
         local name = NS.CanRead(raw) and NS.Canon(raw) or nil
         local g = byHand[slot]
-        if g and name == g.winner then
+        if g and name then -- given: to the winner it is delivered, to anyone else not owed
             byHand[slot] = nil
-            giving[slot], lastGive = g, slot
+            if name == g.winner then
+                giving[slot], lastGive = g, slot
+            end
         end
         local item = name and sessionItemAt(slot)
         if item and item.winner ~= name then
@@ -443,6 +445,17 @@ NS.On("LOOT_CLOSED", function()
         NS.Refresh()
     end
 end)
+
+-- A win taken back (UNDO): its winner is no longer owed it at loot close.
+function Loot.Forget(winner, itemString)
+    for _, t in ipairs({ giving, byHand }) do
+        for slot, g in pairs(t) do
+            if g.winner == winner and sameItem(g.itemString, itemString) then
+                t[slot] = nil
+            end
+        end
+    end
+end
 
 -- Mark the win of `itemString` by `winner` delivered, if this raid has one
 -- not marked yet. Only the host and officers can (the host checks it).

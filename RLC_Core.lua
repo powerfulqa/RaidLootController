@@ -930,14 +930,18 @@ function NS.SyncWishes(add, onBeat)
     NS.Act("RES", csv)
 end
 
--- Ops for us arrive in bursts (a snapshot): one sync after them.
-local syncPending = false
+-- Ops for us arrive in bursts (a snapshot): one sync after them. Not while
+-- a snapshot is still arriving: its NEW reads as open wishlists until its
+-- PHASE comes, a message later. The timer after a NEW syncs then.
+local syncPending, replayUntil = false, -1
 local function syncSoon()
     if not syncPending then
         syncPending = true
         C_Timer.After(0, function()
             syncPending = false
-            NS.SyncWishes()
+            if GetTime() >= replayUntil then
+                NS.SyncWishes()
+            end
         end)
     end
 end
@@ -1125,6 +1129,9 @@ function NS.ApplyOps(ops, broadcast)
             local log, n = newS.log, newS.log and #newS.log or 0
             logMoved = logMoved or (n > 1 and (log[n].t or 0) < (log[n - 1].t or 0))
         end
+        if undone and newS then
+            NS.Loot.Forget(undone.who, undone.s)
+        end
         local owedList = undone and newS and NS.DB.owed[undone.who]
         if owedList then
             for i, s in ipairs(owedList) do
@@ -1237,6 +1244,7 @@ function NS.ApplyOps(ops, broadcast)
     -- A new or replayed session may not have our spec yet. Asked once the
     -- rest of a snapshot (with the specs) has had time to arrive.
     if gotNew and NS.Specs and not broadcast then
+        replayUntil = GetTime() + 5
         C_Timer.After(5, function()
             NS.Specs.Report()
             NS.SyncWishes() -- after the spec: the host checks each item against it
@@ -1742,7 +1750,10 @@ NS.On("ENCOUNTER_END", function()
     for key, id in pairs(rollingAtPull) do
         local item = S and S.id == id and NS.IsHost() and S.items[key]
         if item and item.state == "rolling" then
-            NS.Print("A boss was pulled during the roll. Everyone rolls again.")
+            NS.Print(
+                next(item.rolls) and "A boss was pulled during the roll. It starts over: roll again."
+                    or "The fight is over. Rolls count again."
+            )
             NS.Act("VOID", key)
         end
     end
