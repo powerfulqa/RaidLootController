@@ -11,6 +11,8 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - Raids now sync for everyone. Since the game stopped giving realm names (November), copies could name the same player two ways, and a raider's copy then ignored the raid leader's raid. Players are now named "First Surname" on every copy, as the game itself names them. Your saved raids, specs and wishlist are updated once when you log in.
 - Copies older than this one no longer hear a raid run by this one, and the other way round. Options... > Versions shows who needs the update, and Whisper link sends it.
 - `/rlc demo` no longer stops with an error when the game can't read your name yet; it says so instead.
+- Sending is steadier: when the game says to slow down, the addon waits longer each time and sends the same message again; a message that fails three times is dropped instead of holding up every later one; nothing is sent in the first seconds after a loading screen. `/rlc report` names the last send the game refused.
+- A group demo asks again every 30 seconds for 5 minutes while someone in the group has not joined, so an invite lost to a loading screen still reaches them. Someone who said No is not asked again.
 
 **Learn it together: a group demo.**
 

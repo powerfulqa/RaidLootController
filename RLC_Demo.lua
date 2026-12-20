@@ -394,6 +394,24 @@ local function realRaidLive()
     return S ~= nil and S.phase == "live"
 end
 
+-- For 5 minutes after /rlc groupdemo the host asks again every 30 s while
+-- a group member has not joined: an invite sent during their loading
+-- screen is lost, and nobody should need the leader to type it again.
+-- Copies already asked ignore it ("again" in Demo.Heard).
+local againUntil, lastAgain, againTicker = 0, 0, nil
+local function askAgain()
+    if Demo.group ~= NS.Me() or GetTime() > againUntil or GetTime() - lastAgain < 30 then
+        return
+    end
+    for name, r in pairs(NS.roster) do
+        if r.unit and not r.stale and name ~= NS.Me() and not Demo.joined[name] and NS.IsOnline(name) ~= false then
+            lastAgain = GetTime()
+            NS.Net.Queue({ "DEMO", "again" })
+            return
+        end
+    end
+end
+
 -- /rlc groupdemo: start a group demo, or ask the group again (for a player
 -- who joined the group late, reloaded or said No).
 function Demo.StartGroup()
@@ -419,6 +437,8 @@ function Demo.StartGroup()
         Demo.group, Demo.joined = NS.Me(), {}
     end
     NS.Net.Queue({ "DEMO", "on" })
+    againUntil, lastAgain = GetTime() + 300, GetTime()
+    againTicker = againTicker or C_Timer.NewTicker(5, askAgain)
     NS.Print(
         "Group demo on: everyone in your group with the newest version is asked to join. Nothing is saved. Options... > Versions shows who has it."
     )
@@ -451,6 +471,7 @@ end
 -- host asking again (after their /reload) gets a fresh join: its answer
 -- brings us their raid again.
 local lastAsked = -60 -- GetTime() of the last Join box
+local askedBy = {} -- hosts whose invite reached us; "again" from them is ignored
 local askAfterFight = false -- an invite came in combat: ask once it ends
 local function ask(sender)
     NS.Show()
@@ -471,7 +492,14 @@ end)
 
 function Demo.Heard(op, sender)
     local what = op[2]
+    if what == "again" then
+        if askedBy[sender] then
+            return -- we saw the invite: a No stays a No
+        end
+        what = "on"
+    end
     if what == "on" and not Demo.group and NS.IsLeadOrAssist(sender) then
+        askedBy[sender] = true
         if realRaidLive() then
             NS.Print("%s started a group demo. Your raid is running, so you were not asked.", NS.ColorName(sender))
         elseif GetTime() - lastAsked >= 10 then -- a leader spamming it can't keep the box up

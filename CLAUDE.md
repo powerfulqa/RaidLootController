@@ -562,6 +562,13 @@ only from the session host (and `NEW` only from a leader or assistant).
       group's names) and "Heard:" (messages per prefix, prefix registration
       codes, last unknown sender, last raid refused). In a group test every
       copy's "Names:" line should list the same spellings.
+    - `Net.Status` (in `/rlc report`) lists "refused:" per prefix (last
+      `SendAddonMessage` code, messages given up after 3 errors); throttle
+      codes 3 / 8 / 11 wait 1, 2, 4... 16 s; sends hold 5 s after a
+      loading screen (not login or reload). The group demo host repeats
+      `DEMO again` every 30 s for 5 minutes while a member has not joined;
+      a copy that saw the first invite ignores it. "Events refused:" lists
+      event names `RegisterEvent` threw on (`NS.On`).
     - A raid and a group demo sync between a copy installed before
       2026-11-20 and a fresh one. Raids run on `RLC2`; a v0.12 copy hears
       nothing from them (Versions still lists it, on `RLCC`).

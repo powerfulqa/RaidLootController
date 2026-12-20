@@ -257,6 +257,11 @@ function NS.BugReport()
     add("Net: %s", NS.Net.Status())
     add("Dropped messages: %s", NS.Net.Dropped())
     add("Heard: %s", NS.Net.Heard())
+    add(
+        "Events refused: %s; trial account: %s",
+        #NS.badEvents > 0 and table.concat(NS.badEvents, ", ") or "none",
+        tostring(IsTrialAccount and (IsTrialAccount() or (IsVeteranTrialAccount and IsVeteranTrialAccount())))
+    )
     add("Chat lockdown: %s", tostring(C_ChatInfo.InChatMessagingLockdown()))
     if S then
         local n, officers = 0, 0
@@ -1308,10 +1313,15 @@ end
 local frame = CreateFrame("Frame")
 local handlers = {}
 
+-- An event name this client does not know throws in RegisterEvent and
+-- would stop the rest of the file loading: note it for /rlc report instead.
+NS.badEvents = {}
 function NS.On(event, fn)
     handlers[event] = handlers[event] or {}
     table.insert(handlers[event], fn)
-    frame:RegisterEvent(event)
+    if not pcall(frame.RegisterEvent, frame, event) then
+        NS.badEvents[#NS.badEvents + 1] = event
+    end
 end
 
 -- One handler failing (a secret value, an unmeasured API) must not stop

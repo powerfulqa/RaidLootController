@@ -123,6 +123,21 @@ local PERMANENT = {
     [RESULT.NotInGuild or 10] = true,
 }
 
+-- The server asks us to slow down (throttle) or holds addon messages
+-- (lockdown): wait, longer each time in a row, then send the same again.
+local SLOW = {
+    [RESULT.AddonMessageThrottle or 3] = true,
+    [RESULT.ChannelThrottle or 8] = true,
+    [RESULT.AddOnMessageLockdown or 11] = true,
+}
+-- Per prefix: the last failed send's code, failures in a row, messages
+-- given up on, and when sending may start again (for /rlc report too).
+local failCode, failRun, gaveUp, holdUntil = {}, {}, {}, {}
+-- No sends for a moment after a loading screen: messages sent while the
+-- client comes back are the ones that go missing (a peer addon's lesson,
+-- not measured here).
+local settleUntil = 0
+
 -- Send one message from a lane if it can go now. Returns nothing.
 local function serve(lane)
     local queue = lane.queue
@@ -137,7 +152,12 @@ local function serve(lane)
         lane.head = 1
         return
     end
-    if tokens[lane.prefix] < 1 or C_ChatInfo.InChatMessagingLockdown() then
+    local p = lane.prefix
+    if
+        tokens[p] < 1
+        or GetTime() < math.max(settleUntil, holdUntil[p] or 0)
+        or C_ChatInfo.InChatMessagingLockdown()
+    then
         return
     end
     -- Catalogue sharing can wait out a fight; live rolls cannot.
@@ -151,12 +171,23 @@ local function serve(lane)
         lane.head = nextHead -- nothing packable here: every op was oversize
         return
     end
-    local result = C_ChatInfo.SendAddonMessage(lane.prefix, msg, ch)
+    local result = C_ChatInfo.SendAddonMessage(p, msg, ch)
     if result ~= nil and result ~= SUCCESS and not PERMANENT[result] then
-        tokens[lane.prefix] = 0 -- throttled or blocked; back off and retry
-        return
+        failRun[p] = failCode[p] == result and (failRun[p] or 0) + 1 or 1
+        failCode[p], tokens[p] = result, 0
+        if SLOW[result] then
+            holdUntil[p] = GetTime() + math.min(16, 2 ^ (failRun[p] - 1)) -- 1, 2, 4... 16 s
+            return
+        elseif failRun[p] < 3 then
+            return -- an error a retry may fix: again in a second
+        end
+        -- Three in a row (GeneralError, TargetOffline...): give this message
+        -- up, or one bad message blocks every later one for good.
+        gaveUp[p], failRun[p] = (gaveUp[p] or 0) + 1, 0
+    else
+        failRun[p] = 0
     end
-    tokens[lane.prefix] = tokens[lane.prefix] - 1
+    tokens[p] = tokens[p] - 1
     lane.head = nextHead -- drop the ops that went out, and oversize ones skipped
     if lane.head > #queue then
         wipe(queue) -- empty: start over at 1
@@ -194,17 +225,25 @@ function Net.CatalogBacklog(dest)
     return pending(dest == "GUILD" and CAT_GUILD or CAT_GROUP)
 end
 
--- For the bug report: ops waiting per lane, and the send budget left.
+-- For the bug report: ops waiting per lane, the send budget left, and the
+-- last send the server refused per prefix.
 function Net.Status()
+    local fails = {}
+    for prefix, code in pairs(failCode) do
+        fails[#fails + 1] = ("%s code %s, %d given up"):format(prefix, tostring(code), gaveUp[prefix] or 0)
+    end
+    table.sort(fails)
     return string.format(
-        "queued live %d, demo %d, catalogue group %d, guild %d; budget live %.1f, catalogue %.1f; channel %s",
+        "queued live %d, demo %d, catalogue group %d, guild %d; budget live %.1f, demo %.1f, catalogue %.1f; channel %s; refused: %s",
         pending(LIVE),
         pending(DEMO),
         pending(CAT_GROUP),
         pending(CAT_GUILD),
         tokens[PREFIX],
+        tokens[DEMO_PREFIX],
         tokens[CAT_PREFIX],
-        groupChannel() or "none"
+        groupChannel() or "none",
+        #fails > 0 and table.concat(fails, "; ") or "none"
     )
 end
 
@@ -333,8 +372,11 @@ local function acceptNew(S, op, sender)
 end
 -- A loading screen can drop part of a snapshot: stop skipping, or the
 -- host's next live ops would be counted off as snapshot ops.
-NS.On("PLAYER_ENTERING_WORLD", function()
+NS.On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
     skipSnap = nil
+    if not isLogin and not isReload then
+        settleUntil = GetTime() + 5 -- a zone change, not a fresh start
+    end
 end)
 
 NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)

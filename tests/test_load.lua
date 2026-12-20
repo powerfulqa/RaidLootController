@@ -27,6 +27,7 @@ end
 setmetatable(mock, mt)
 
 local now = 1000
+local sendResult = 0 -- what SendAddonMessage answers
 local timers, tickers, sent, tooltipCalls = {}, {}, {}, {}
 -- The group and place the stubs report; the tests change these.
 local group = {} -- raid units in order: { first, surname }
@@ -53,6 +54,7 @@ local methods = {
         self.strata = strata
     end,
     RegisterEvent = function(self, event)
+        assert(not event:find("^BAD_"), "unknown event") -- as the client throws
         self.events[event] = true
     end,
     Show = function(self)
@@ -388,7 +390,7 @@ local G = {
         end,
         SendAddonMessage = function(prefix, msg, channel)
             sent[#sent + 1] = { prefix = prefix, msg = msg, channel = channel }
-            return 0
+            return sendResult
         end,
         SendChatMessage = function() end,
         InChatMessagingLockdown = function()
@@ -1137,11 +1139,19 @@ try("group demo, hosting", function()
     end
     check(next(Rules.CLASS_SPECS) and #missing == 0, "every spec has a waiting item: " .. table.concat(missing, ","))
     check(sentWith("RLCD") == "DEMO on" and sentWith("RLC2") == "", "the group is asked on the demo prefix only")
-    reset()
+    sent = {}
+    now = now + 30
+    drain()
+    check(sentWith("RLCD") == "DEMO again", "the host asks again while a member has not joined")
+    sent, printed = {}, {}
     fromAnn("RLCD", { "DEMO", "join" })
     check(printedHas("joined the group demo"), "the host hears who joined")
     drain()
     check(sentWith("RLCD"):find("NEW " .. NS.S().id .. ",", 1, true) == 1, "and sends them the raid at once")
+    sent = {}
+    now = now + 30
+    drain()
+    check(sentWith("RLCD") == "", "and asks no more once everyone joined")
     -- A join sent again and again gets no quick resend, and one line.
     sent, printed = {}, {}
     now = now + 10
@@ -1295,6 +1305,80 @@ try("group demo, joining", function()
     group[2] = { "Ann", "Stub" }
     fire("GROUP_ROSTER_UPDATE")
     runTimers()
+    -- The repeated invite: a box only for a copy that missed the first one.
+    confirm, asked = NS.Confirm, nil
+    NS.Confirm = function()
+        asked = true
+    end
+    reset()
+    fromAnn("RLCD", { "DEMO", "again" })
+    check(not asked, "a repeated invite after one we saw asks nothing")
+    group[3] = { "Bob", "Stub" }
+    G.UnitIsGroupLeader = function(unit)
+        return unit == "raid3"
+    end
+    fire("GROUP_ROSTER_UPDATE")
+    runTimers()
+    reset()
+    fire("CHAT_MSG_ADDON", "RLCD", Rules.EncodeOp({ "DEMO", "again" }), "RAID", "Bob Stub")
+    check(asked and NS.Demo.invite == "Bob Stub", "one we missed asks as the first would")
+    NS.Confirm = confirm
+    fire("CHAT_MSG_ADDON", "RLCD", Rules.EncodeOp({ "DEMO", "off" }), "RAID", "Bob Stub")
+    group[3] = nil
+    G.UnitIsGroupLeader = function(unit)
+        return unit == "raid2"
+    end
+    fire("GROUP_ROSTER_UPDATE")
+    runTimers()
+end)
+
+-- A send the server refuses: throttles wait longer each time and send the
+-- same message again; an error three times in a row gives that message up,
+-- so it can't block every later one.
+reset()
+try("refused sends", function()
+    sendResult = 3 -- AddonMessageThrottle
+    NS.Net.Queue({ "PING", "a" })
+    drain()
+    check(#sent == 1, "a throttled send waits")
+    now = now + 1.5
+    drain()
+    check(#sent == 2 and sent[2].msg == sent[1].msg, "then tries the same message again")
+    now = now + 1.5
+    drain()
+    check(#sent == 2, "and waits longer the next time")
+    sendResult = 0
+    now = now + 1
+    drain()
+    check(#sent == 3 and sent[3].msg == sent[1].msg, "until it goes")
+    check(NS.Net.Status():find("RLC2 code 3, 0 given up", 1, true), "the report names the refusal")
+    sent = {}
+    sendResult = 9 -- GeneralError
+    NS.Net.Queue({ "PING", "b" }) -- one message each (ops queued together share one)
+    drain()
+    NS.Net.Queue({ "PING", "c" })
+    drain()
+    check(#sent == 6, "three tries each, then the next message")
+    check(sent[1].msg == sent[3].msg and sent[4] and sent[4].msg ~= sent[3].msg, "in order")
+    check(NS.Net.Status():find("RLC2 code 9, 2 given up", 1, true), "the report counts what was given up")
+    sendResult = 0
+    sent = {}
+    NS.Net.Queue({ "PING", "d" })
+    drain()
+    check(#sent == 1, "a later message goes at once")
+    -- A loading screen (not a login or reload) holds sends 5 s.
+    sent = {}
+    fire("PLAYER_ENTERING_WORLD", false, false)
+    NS.Net.Queue({ "PING", "e" })
+    drain()
+    check(#sent == 0, "nothing goes right after a loading screen")
+    now = now + 5
+    drain()
+    check(#sent == 1, "then it goes")
+    -- An event name this client lacks is noted, and later setup still runs.
+    NS.On("BAD_EVENT", function() end)
+    check(NS.badEvents[#NS.badEvents] == "BAD_EVENT", "an unknown event does not throw")
+    check(NS.BugReport():find("Events refused: BAD_EVENT", 1, true), "and the report names it")
 end)
 
 -- History: raids from a sheet come in, and each raid goes out as Discord
