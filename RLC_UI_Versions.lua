@@ -15,14 +15,6 @@ local vp = page("versions")
 local verSummary = Text(vp, "GameFontHighlight")
 verSummary:SetPoint("TOPLEFT", 0, -2)
 verSummary:SetPoint("TOPRIGHT", 0, -2)
-local verHelp = Text(vp, "GameFontDisableSmall")
-verHelp:SetPoint("BOTTOMLEFT", 0, 4)
-verHelp:SetPoint("BOTTOMRIGHT", -318, 4)
-verHelp:SetWordWrap(true)
-verHelp:SetText(
-    "Players with the addon answer when you join the group. Check again asks your group and "
-        .. "guild. A v0.8.0 or older copy in the guild shows only after it sends something."
-)
 local verCheck = Button(vp, "Check again", 100, function()
     if NS.AskVersions(true) then
         NS.Notice("Asked your group and guild who has the addon. Answers can take up to a minute.", true)
@@ -148,7 +140,7 @@ local verWhisper = Button(vp, "Whisper link", 100, function()
     end)
 end)
 verWhisper:SetPoint("RIGHT", verCopy, "LEFT", -4, 0)
-Tip(verCheck, "Ask your group and guild who has the addon.")
+Tip(verCheck, "Ask your group and guild who has the addon. Players with it also answer when you join a group.")
 Tip(verCopy, "Open the list of group members with the addon as text you can copy.")
 Tip(verWhisper, "Whisper the download link to group members without the addon. For the leader and assistants.")
 
