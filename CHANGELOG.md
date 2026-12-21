@@ -4,7 +4,7 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
-### Unreleased
+### v0.13.0
 
 **Everyone in the raid needs this version.**
 

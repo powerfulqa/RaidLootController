@@ -119,7 +119,7 @@ Officers can:
 
 ## The roll card
 
-When an item goes up for interest or rolls, a small card pops up, with the main window closed too.
+When an item goes up for interest or rolls, a small card pops up, with the main window closed too. It shows on top of every other window.
 
 - **The border** takes the item's quality colour.
 - **The item:** hover the icon for its tooltip, shift-click it to link it.
@@ -127,6 +127,7 @@ When an item goes up for interest or rolls, a small card pops up, with the main 
 - **The line under it** says where things stand: how many want the item, how many of those expected have rolled and who is still to roll, or who won and with what.
 - **The list:** everyone who wants the item, rolled or is named to roll, best roll first, with a bar for each roll and a tag for wants and wishes. Past eight players it shows how many more. Players still to roll are dimmed. "won N" shows how many items a player already won this raid. The winner is lit in gold.
 - **I want this** and **Roll** work as on the Loot tab, and typing `/roll` works too.
+- **Why can't I?** shows when you can't take part, and names the rule. Click it five times in a row for a window that explains it in full: who the item suits and why, the loot rules, and links to the files they live in.
 - The card fades in, and fades out a few seconds after the win. Drag it to move it (the place is saved); dragged to the lower half of the screen, it grows upward. The X hides it for that item until rolls are called or you open the window. `/rlc card` turns it off and on.
 
 ## The loot catalogue
