@@ -111,6 +111,9 @@ Also from that file:
   garbage), and the tooltip post-call stays registered when `/rlc tooltip`
   is off (it returns at once; the API has no unregister).
 - **No per-frame allocation in hot paths.** Card text fixed 2026-12-05.
+  Raid tab wish icons cached per item and the Catalogue's My spec judged
+  100 items a frame (2026-12-21). Measured and left alone: `Rules.Wins`
+  rebuilds in 1.8 ms at 100 saved raids; the send ticker allocates nothing.
 - **ASCII only** in code and strings. Already a rule here (no em dashes).
 - **Only read code you may read.** Never study, or let an AI read, another
   addon's code unless it has an open-source licence or its author said yes.

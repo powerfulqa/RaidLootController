@@ -1218,6 +1218,26 @@ try("catalogue messages", function()
         "wishlist and drop lines on the item tooltip"
     )
 end)
+
+-- The Catalogue's My spec filter reads at most its budget of tooltips a frame.
+try("spec filter budget", function()
+    local mine, hyper, reads = NS.Specs.Mine, G.C_TooltipInfo.GetHyperlink, 0
+    NS.Specs.Mine = function()
+        return "WARRIOR.ARMS"
+    end
+    G.C_TooltipInfo.GetHyperlink = function(...)
+        reads = reads + 1
+        return hyper(...)
+    end
+    local budget = { n = 1 }
+    local _, wait1 = NS.Specs.SuitsMe("item:777001", budget)
+    local ok2, wait2 = NS.Specs.SuitsMe("item:777002", budget)
+    check(reads == 1 and budget.n == 0 and not wait1, "spec filter: one tooltip read in the budget")
+    check(ok2 and wait2, "spec filter: past the budget an item shows and asks again")
+    NS.Specs.SuitsMe("item:777001", budget)
+    check(reads == 1, "spec filter: a judged item is not read again")
+    NS.Specs.Mine, G.C_TooltipInfo.GetHyperlink = mine, hyper
+end)
 -- Why can't I?: the real reason twice, then a joke.
 reset()
 local notice = NS.Notice
@@ -1326,6 +1346,7 @@ try("secret values", function()
     fire("CHAT_MSG_WHISPER", "!rlc reserve 16800", "SECRET")
     fire("CHAT_MSG_ADDON", "RLC2", "SECRET", "RAID", "Ann Stub")
     fire("CHAT_MSG_ADDON", "RLC2", "x", "RAID", "SECRET")
+    fire("CHAT_MSG_ADDON", "SECRET", "x", "RAID", "Ann Stub")
     fire("ENCOUNTER_END", "SECRET", "SECRET", 1, 40, 1)
     fire("ENCOUNTER_LOOT_RECEIVED", 663, 16800, "SECRET", 1, "Ann Stub")
     runTimers()

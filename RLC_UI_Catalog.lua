@@ -439,13 +439,20 @@ local function drawLists()
         end
     end
     if catSpec then
-        local suited = {}
+        -- At most 100 new items judged per frame (about 3 ms): a whole
+        -- catalogue at once held one frame for 10 ms or more.
+        local suited, budget, later = {}, { n = 100 }, false
         for _, e in ipairs(shown) do
-            if NS.Specs.SuitsMe(e.rec.s) then
+            local ok, wait = NS.Specs.SuitsMe(e.rec.s, budget)
+            later = later or wait
+            if ok then
                 suited[#suited + 1] = e
             end
         end
         shown = suited
+        if later then
+            NS.Refresh()
+        end
     end
     -- One row frame per match: keep it bounded. After the filter, so the
     -- rows shown are the first matches that pass it.

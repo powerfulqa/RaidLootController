@@ -288,13 +288,24 @@ local players = List(rpg, 690, 205, { 110, 100, 170, 60, 200 }, false, function(
     raidSel = name
     NS.Refresh()
 end, { "Player", "Spec", "Wishlist", "Won", "Status" })
--- A player's wishlist as item icons: five fit the column.
+-- A player's wishlist as item icons: five fit the column. Icon strings are
+-- kept per item and the buffer reused, so a 40-player redraw makes little garbage.
+local iconText, iconBuf = {}, {}
 local function wishIcons(S, name)
-    local t = {}
-    for i, id in ipairs(S and Rules.WishList(S, name) or {}) do
-        t[i] = "|T" .. NS.IconOf("item:" .. id) .. ":16:16|t"
+    local n = 0
+    for _, id in ipairs(S and Rules.WishList(S, name) or {}) do
+        local s = iconText[id]
+        if not s then
+            local icon = NS.IconOf("item:" .. id)
+            s = "|T" .. icon .. ":16:16|t"
+            if icon ~= 134400 then -- not the "?" icon NS.IconOf gives an unknown item
+                iconText[id] = s
+            end
+        end
+        n = n + 1
+        iconBuf[n] = s
     end
-    return table.concat(t, " ")
+    return table.concat(iconBuf, " ", 1, n)
 end
 players.frame:SetPoint("TOPLEFT", firstText, "BOTTOMLEFT", 4, -26)
 players.frame:SetPoint("BOTTOMLEFT", rpg, "BOTTOMLEFT", 4, 62)

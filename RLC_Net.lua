@@ -461,8 +461,9 @@ NS.On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
 end)
 
 NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
-    -- Before any comparison: comparing a secret value throws.
-    if not NS.CanRead(prefix, msg, channel, sender) then
+    -- Before any comparison: comparing a secret value throws. The prefix
+    -- alone first: every addon's messages come here, most of them not ours.
+    if not NS.CanRead(prefix) then
         return
     end
     -- Our session's own prefix (none in a solo demo). Group demo invites
@@ -470,6 +471,9 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
     local lane = sessionLane()
     local session = lane ~= nil and prefix == lane.prefix
     if not session and prefix ~= DEMO_PREFIX and (prefix ~= CAT_PREFIX or demo()) then
+        return
+    end
+    if not NS.CanRead(msg, channel, sender) then
         return
     end
     NS.FlushRoster()

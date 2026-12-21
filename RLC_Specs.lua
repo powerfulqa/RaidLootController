@@ -542,14 +542,25 @@ end
 -- both its info and its tooltip: a half-loaded item would be kept wrong.
 -- itemString -> set of suited specs, or false for no spec limit.
 local suitedSet = {}
-function Specs.SuitsMe(itemString)
+-- budget (optional): { n = items still to judge this frame }. Judging reads
+-- the item's tooltip; past the budget an item counts as suited for now, and
+-- the second return says to ask again next frame.
+function Specs.SuitsMe(itemString, budget)
     local mine = Specs.Mine()
     if not mine then
         return true
     end
     local suited = suitedSet[itemString]
     if suited == nil then
-        local data = C_Item.GetItemInfo(itemString) and C_TooltipInfo.GetHyperlink(itemString)
+        if not C_Item.GetItemInfo(itemString) then
+            return true
+        elseif budget then
+            if budget.n <= 0 then
+                return true, true
+            end
+            budget.n = budget.n - 1
+        end
+        local data = C_TooltipInfo.GetHyperlink(itemString)
         if not data then
             return true
         end
