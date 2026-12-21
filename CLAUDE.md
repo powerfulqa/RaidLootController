@@ -95,6 +95,10 @@ only from the session host (and `NEW` only from a leader or assistant).
    system lines (read / outside group / no match / secret xN, with "(fight)"),
    saved in `RaidLootControllerDB.rollLog`. One raid night's report answers
    this item and item 13.
+   *Seen 2026-12-21 in the host's `/rlc report`:* three roll lines on
+   2026-12-10 19:51 logged "(fight) secret x3": roll lines are secret
+   during a boss fight, as the fight-aware Roll (item 47) assumes. Outside a
+   fight in a raid instance is still open.
 3. Master loot is offered by the server: `GetMasterLootCandidate` /
    `GiveMasterLoot` work. If not, the trade path is the only delivery.
    *Read 2026-12-09 (players on the Forever forum, 2026-12-01, no Blizzard
@@ -461,7 +465,9 @@ only from the session host (and `NEW` only from a leader or assistant).
     [docs/probes.md](docs/probes.md#performance). `C_AddOnProfiler` numbers
     for this addon idle, with the roll card up, with bags open and an owed
     item, and after a raid boss (`EncounterAverageTime`); memory twice a
-    minute apart. Targets in `docs/DESIGN.md`.
+    minute apart. Targets in `docs/DESIGN.md`. Since 2026-12-21 every
+    `/rlc report` has a "Performance:" line (recent, fight, peak, frames
+    over 5 ms, memory), so a tester's report carries the numbers.
 
 40. Six tabs (2026-12-05), unmeasured: the six 113 px tabs fill the row at
     the minimum width; Versions (top right of the Raid tab, for the leader,
@@ -571,7 +577,11 @@ only from the session host (and `NEW` only from a leader or assistant).
       loading screen (not login or reload). The group demo host repeats
       `DEMO again` every 30 s for 5 minutes while a member has not joined;
       a copy that saw the first invite ignores it. "Events refused:" lists
-      event names `RegisterEvent` threw on (`NS.On`).
+      event names `RegisterEvent` threw on (`NS.On`). Fixed 2026-12-21: it
+      listed every event with a second handler (`RegisterEvent` returns
+      false for one the frame has); `NS.On` now registers once. A copy
+      installed by hand carries `## X-Build:` (git describe) in its `.toc`,
+      shown on the report's Version line.
     - The host sends `BEAT <Rules.Digest>` alone on its lane every 60 s
       while idle; a copy whose own digest differs asks `?SYNC` (at most 3
       per raid; "behind the host" in Dropped counts every mismatch). On a

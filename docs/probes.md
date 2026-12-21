@@ -199,6 +199,8 @@ Open Import raids... first (History tab). From the 2026-12-19 review.
 
 Checklist item 39. `C_AddOnProfiler` and `Enum.AddOnProfilerMetric` are in
 Forever's API docs (checked 2026-12-05). Times are ms per frame.
+Since 2026-12-21 `/rlc report` prints these on its "Performance:" line, so
+a tester's report already holds them.
 
 This addon's cost (`EncounterAverageTime` is the average over the last boss fight):
 

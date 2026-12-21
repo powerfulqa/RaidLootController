@@ -2742,6 +2742,13 @@ do -- D1: raid posts pasted from Discord as they are (2026-12-19)
     check(again.raids[1].items["2"].name == "Gloves of Nothing", "D1: CSV round trip of a name-only win")
     local _, why = R.ImportCSV("hello there", d1ctx())
     check(why and why:find("not a raid post from Discord", 1, true), "D1: neither a post nor a sheet")
+    -- A month 0 or a line of brackets: no error, no freeze (security review, 2026-12-21).
+    local ok =
+        pcall(R.ImportCSV, "Team, Molten Core attendance, Thu 0/5/26 (1 players)\nThu 5/0, Molten Core\n", d1ctx())
+    check(ok, "D1: a month or day of 0 is refused, not an error")
+    local t0 = os.clock()
+    pcall(R.ImportCSV, "Thu 12/17, Molten Core\nAnn " .. string.rep("[", 40000), d1ctx())
+    check(os.clock() - t0 < 1, "D1: a 40000-letter line imports in under a second")
 end
 
 -- ---- wishlists (up to MAX_WISH items per player per raid) -------------------
@@ -3111,6 +3118,39 @@ do -- R2: a wish refused for spec says what to do with no spec on record
     _, why = act(A, { "RES", "500" })
     check(why and why:find("your class or loot spec", 1, true), "R2: with a spec: the usual reason")
     ctx.describe, R.CLASS_SPECS.WARRIOR = nil, nil
+end
+
+-- ByRules: master loot gives only a win the rules decided. An open roll
+-- puts a player without an item ahead of a higher roll from one with an
+-- item: still the rules' pick, not a by-hand give (code review, 2026-12-21).
+do
+    fresh()
+    local function go(who, req)
+        assert(act(who, req))
+    end
+    go(HOST, { "ADD", "item:100" })
+    go(HOST, { "START", "1" })
+    go(A, { "WANT", "1", 1 })
+    go(HOST, { "CALL", "1" })
+    go(HOST, { "ROLLSEEN", A, 50, 1, 100 })
+    go(HOST, { "CLOSE", "1" })
+    go(HOST, { "ADD", "item:101" })
+    go(HOST, { "START", "2" })
+    go(HOST, { "CALL", "2" })
+    go(HOST, { "CALL", "2" })
+    go(HOST, { "ROLLSEEN", A, 90, 1, 100 })
+    go(HOST, { "ROLLSEEN", B, 10, 1, 100 })
+    go(HOST, { "CLOSE", "2" })
+    local it = host.items["2"]
+    check(it.winner == B and R.Top(it) == A, "ByRules: open roll, the lower roll without an item wins")
+    check(R.ByRules(it, B, ctx.classOf), "ByRules: and that is the rules' pick")
+    check(not R.ByRules({ how = "manual", rolls = { [B] = 99 } }, B, ctx.classOf), "ByRules: by hand is not")
+    check(
+        not R.ByRules({ how = "open", rolls = { [A] = 90, [B] = 10 } }, B, ctx.classOf),
+        "ByRules: open to a lower roll"
+    )
+    check(R.ByRules({ how = "open", rolls = { Gone = 90, [B] = 10 } }, B, ctx.classOf), "ByRules: who left drops out")
+    check(R.ByRules({ how = "reserve", rolls = {}, restrict = { [B] = true } }, B, ctx.classOf), "ByRules: one wisher")
 end
 
 print(string.format("test_rules: %d passed, %d failed", passed, failed))

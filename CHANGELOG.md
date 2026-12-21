@@ -65,6 +65,14 @@ Per-release notes. For what the addon does, see the [README](README.md).
 - History: **CSV** gives a raid's attendance and loot for a spreadsheet. Shift-click for every raid.
 - History: **Import raids...** adds raids played before the addon. Paste your raid posts from Discord as they are, attendance and loot, or rows from a sheet. You see what will be added before it is saved, and a day History already has a raid is left out. Raids named as the game names them (or MC, BWL, Naxx) count toward regulars. They show as (imported).
 
+**Fixes.**
+
+- Master loot now hands over an open-roll win the rules gave to a player without an item, even when someone with an item rolled higher. It used to ask the master looter to give it by hand.
+- Undo win with two copies of an item on the boss no longer forgets the other copy's handover.
+- After a reload or late join, a win taken back earlier no longer removes an item still owed to its new winner.
+- Import raids no longer stops with an error on a date with month 0, or freezes on a very long line.
+- The bug report no longer lists events as refused when they work, names the message prefixes' results, and adds how much time and memory the addon uses.
+
 ### v0.12.0
 
 **Easier to set up and run a raid.**

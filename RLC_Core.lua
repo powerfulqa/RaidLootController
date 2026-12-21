@@ -185,7 +185,18 @@ function NS.BugReport()
     local build, buildNum = GetBuildInfo()
     local S = NS.S()
     add("Raid Loot Controller bug report")
-    add("Version %s, client %s (%s), %s, %s", NS.VERSION, build, buildNum, GetLocale(), date("%Y-%m-%d %H:%M"))
+    -- X-Build: the commit a copy was installed from by hand (git describe),
+    -- since such a copy keeps the last release's version.
+    local dev = C_AddOns.GetAddOnMetadata(ADDON, "X-Build")
+    add(
+        "Version %s%s, client %s (%s), %s, %s",
+        NS.VERSION,
+        dev and (" (build " .. dev .. ")") or "",
+        build,
+        buildNum,
+        GetLocale(),
+        date("%Y-%m-%d %H:%M")
+    )
     add("Me: %s, %s, role: %s", tostring(NS.Me()), select(2, UnitClass("player")) or "?", NS.RoleName())
     local spec, picked = NS.Specs.Mine()
     add("Spec: %s (%s)", tostring(spec), picked and "picked by hand" or "from talents")
@@ -263,6 +274,23 @@ function NS.BugReport()
         tostring(IsTrialAccount and (IsTrialAccount() or (IsVeteranTrialAccount and IsVeteranTrialAccount())))
     )
     add("Chat lockdown: %s", tostring(C_ChatInfo.InChatMessagingLockdown()))
+    -- Checklist item 39 in every report: this addon's time per frame (fight:
+    -- the last boss fight) and its memory.
+    local P, M = C_AddOnProfiler, Enum.AddOnProfilerMetric
+    local perf = "profiler not available"
+    if P and P.GetAddOnMetric and M then
+        local function get(k)
+            return P.GetAddOnMetric(ADDON, M[k]) or 0
+        end
+        perf = ("recent %.3f ms, fight %.3f ms, peak %.1f ms, frames over 5 ms %d"):format(
+            get("RecentAverageTime"),
+            get("EncounterAverageTime"),
+            get("PeakTime"),
+            get("CountTimeOver5Ms")
+        )
+    end
+    UpdateAddOnMemoryUsage()
+    add("Performance: %s; memory %.0f KB", perf, GetAddOnMemoryUsage(ADDON))
     if S then
         local n, officers = 0, 0
         for _ in pairs(S.items) do
@@ -770,8 +798,10 @@ end
 
 -- ---- items -----------------------------------------------------------------
 
+-- A secret link (a loot slot read in a fight, say) reads as none: string
+-- methods on a secret throw.
 function NS.ItemStringOf(link)
-    return type(link) == "string" and link:match("|H(item:[%d:%-]+)|h") or nil
+    return type(link) == "string" and NS.CanRead(link) and link:match("|H(item:[%d:%-]+)|h") or nil
 end
 
 -- An item ID from typed text: a bare number or a pasted item link.
@@ -1102,8 +1132,13 @@ function NS.ApplyOps(ops, broadcast)
     local rejected = 0
     for _, op in ipairs(ops) do
         -- An UNDO takes the win back, so the old winner is no longer owed it.
+        -- Not a snapshot's replay of a win taken back earlier (its AWARD has
+        -- no time): that winner may be owed this item again since.
         local undone = op[1] == "UNDO" and S and S.items[op[2]]
-        undone = undone and undone.winner and { who = undone.winner, s = undone.itemString }
+        undone = undone
+            and undone.winner
+            and (undone.awardedAt or 0) > 0
+            and { who = undone.winner, s = undone.itemString }
         -- A resent NEW of our own session keeps who attended (local only)
         -- and every officer log entry we saw.
         local prev = op[1] == "NEW" and S and S.id == op[2] and S
@@ -1507,14 +1542,19 @@ local handlers = {}
 
 -- An event name this client does not know throws in RegisterEvent and
 -- would stop the rest of the file loading: note it for /rlc report instead.
+-- Registered once, with the first handler: RegisterEvent returns false for
+-- an event the frame already has, which read as refused (seen in a
+-- report, 2026-12-21: every event with two handlers or more was listed).
 NS.badEvents = {}
 function NS.On(event, fn)
-    handlers[event] = handlers[event] or {}
-    table.insert(handlers[event], fn)
-    local ok, registered = pcall(frame.RegisterEvent, frame, event)
-    if not ok or registered == false then
-        NS.badEvents[#NS.badEvents + 1] = event
+    if not handlers[event] then
+        handlers[event] = {}
+        local ok, registered = pcall(frame.RegisterEvent, frame, event)
+        if not ok or registered == false then
+            NS.badEvents[#NS.badEvents + 1] = event
+        end
     end
+    table.insert(handlers[event], fn)
 end
 
 -- One handler failing (a secret value, an unmeasured API) must not stop

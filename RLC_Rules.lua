@@ -1281,6 +1281,31 @@ local function asked(S, name)
     return cur ~= nil and cur.state == "interest" and cur.wants[name] == true
 end
 
+-- Whether the rules picked `winner` of a done item, not a person, so master
+-- loot may give it. CLOSE alone awards "roll" (a by-hand award is "manual",
+-- "reserve" or "open"); in an open roll it puts players without an item
+-- first, so the top roll is not always the winner. For "reserve" and
+-- "open": the top roll among players still here (`here(name)`, as CLOSE
+-- drops those who left), or the one wisher here who had no need to roll.
+function Rules.ByRules(item, winner, here)
+    if item.how == "roll" then
+        return true
+    elseif item.how == "manual" then
+        return false
+    end
+    local rolls, wishers = {}, 0
+    for name, n in pairs(item.rolls or {}) do
+        if here(name) then
+            rolls[name] = n
+        end
+    end
+    for name in pairs(item.restrict or {}) do
+        wishers = wishers + (here(name) and 1 or 0)
+    end
+    return Rules.Top({ rolls = rolls }) == winner
+        or (item.how == "reserve" and next(item.rolls or {}) == nil and wishers == 1 and item.restrict[winner] == true)
+end
+
 -- The AWARD op. Applying it takes the item off the winner's wishlist.
 local function awardOps(_, item, name, how, now)
     return { "AWARD", item.key, name, how, now }
@@ -2485,12 +2510,15 @@ end
 -- not counted again. Other lines are skipped. `today` is "YYYY-MM-DD".
 -- nil when the text holds no such post; else rows and problems.
 local DOW = { sun = 0, mon = 1, tue = 2, wed = 3, thu = 4, fri = 5, sat = 6 }
-local function weekday(y, m, d) -- 0 is Sunday
+local function weekday(y, m, d) -- 0 is Sunday; nil for no month (0/5/26)
+    local k = ({ 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 })[m]
+    if not k then
+        return nil -- the date check refuses the row later, with its line
+    end
     if m < 3 then
         y = y - 1
     end
-    local t = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 }
-    return (y + math.floor(y / 4) - math.floor(y / 100) + math.floor(y / 400) + t[m] + d) % 7
+    return (y + math.floor(y / 4) - math.floor(y / 100) + math.floor(y / 400) + k + d) % 7
 end
 local function postDay(dow, a, b, y)
     a, b, y = tonumber(a), tonumber(b), tonumber(y)
@@ -2506,7 +2534,9 @@ local function discordRows(text, today)
     local post, section, n = nil, nil, 0
     for line in (text .. "\n"):gmatch("([^\n]*)\n") do
         n = n + 1
-        line = line:gsub("[\r*]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+        -- A Discord message is at most 4000 letters: a longer line is no
+        -- post, and the item pattern below slows with its length squared.
+        line = line:sub(1, 4000):gsub("[\r*]", ""):gsub("^%s+", ""):gsub("%s+$", "")
         local head, dow, a, b, y = line:match("^(.-) attendance, (%a+) (%d%d?)/(%d%d?)/(%d+)")
         local cls, names = line:match("^(%a[%a ]-) %(%d+%): (.+)$")
         local ldow, la, lb, ly, linst = line:match("^(%a+) (%d%d?)/(%d%d?)/?(%d*), (.+)$")

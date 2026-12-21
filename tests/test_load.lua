@@ -65,7 +65,9 @@ local methods = {
     end,
     RegisterEvent = function(self, event)
         assert(not event:find("^BAD_"), "unknown event") -- as the client throws
+        local new = not self.events[event] -- false for one it has, as the client
         self.events[event] = true
+        return new
     end,
     Show = function(self)
         self.shown = true
@@ -213,7 +215,13 @@ local G = {
     UISpecialFrames = {},
     SlashCmdList = {},
     SOUNDKIT = {},
-    Enum = { LootMethod = { Masterlooter = 2, Group = 3 }, ItemQuality = {}, TooltipDataType = { Item = 0 } },
+    Enum = {
+        LootMethod = { Masterlooter = 2, Group = 3 },
+        ItemQuality = {},
+        TooltipDataType = { Item = 0 },
+        RegisterAddonMessagePrefixResult = { Success = 0, DuplicatePrefix = 1 },
+        AddOnProfilerMetric = { RecentAverageTime = 1, EncounterAverageTime = 2, PeakTime = 4, CountTimeOver5Ms = 6 },
+    },
     Constants = {},
     YES = "Yes",
     NO = "No",
@@ -255,6 +263,15 @@ local G = {
     end,
     GetBuildInfo = function()
         return "1.60.1", "70888", "Nov 1 2026", 16001
+    end,
+    C_AddOnProfiler = {
+        GetAddOnMetric = function(_, metric)
+            return metric == 6 and 2 or 0.0125
+        end,
+    },
+    UpdateAddOnMemoryUsage = function() end,
+    GetAddOnMemoryUsage = function()
+        return 812.4
     end,
     GetLocale = function()
         return "enUS"
@@ -396,7 +413,7 @@ local G = {
     },
     C_ChatInfo = {
         RegisterAddonMessagePrefix = function()
-            return true
+            return 0 -- Enum.RegisterAddonMessagePrefixResult.Success
         end,
         SendAddonMessage = function(prefix, msg, channel)
             local m = { prefix = prefix, msg = msg, channel = channel }
@@ -798,6 +815,18 @@ do
     check(NS.FullView(), "even to a player who runs nothing in it")
     NS.IsOfficer, NS.IsHost = isOfficer, isHost
 end
+try("a replayed undo keeps a trade owed", function()
+    local S = NS.S()
+    local key = tostring(S.seq + 1)
+    NS.DB.owed["Ann Stub"] = { "item:16800" }
+    -- A snapshot replays a win taken back earlier with no time on it.
+    NS.ApplyOps({ { "ADD", key, "item:16800", "" }, { "AWARD", key, "Ann Stub", "manual", 0 }, { "UNDO", key } })
+    check(#NS.DB.owed["Ann Stub"] == 1, "a snapshot's replay of an undone win leaves Ann's trade owed")
+    NS.ApplyOps({ { "AWARD", key, "Ann Stub", "manual", GetServerTime() }, { "UNDO", key } })
+    check(#(NS.DB.owed["Ann Stub"] or {}) == 0, "a real undo takes it off")
+    NS.ApplyOps({ { "CANCEL", key } })
+    NS.DB.owed["Ann Stub"] = nil
+end)
 try("ADD and CANCEL keep the wins cache", function()
     local S, gen = NS.S(), NS.historyGen
     local key = tostring(S.seq + 1)
@@ -1255,6 +1284,15 @@ try("secret values", function()
     check(
         report:find("secret x2", 1, true) and report:find("outside group: Stranger", 1, true),
         "the report lists them"
+    )
+    check(report:find("RLC2 Success, RLCC Success", 1, true), "prefix results by the game's name")
+    check(
+        report:find(
+            "Performance: recent 0.013 ms, fight 0.013 ms, peak 0.0 ms, frames over 5 ms 2; memory 812 KB",
+            1,
+            true
+        ),
+        "the addon's cost"
     )
     for i = 1, NS.Loot.ROLL_LOG_MAX + 5 do
         fire("CHAT_MSG_SYSTEM", "Ann Stub rolls " .. i .. " (1-100)")
@@ -1978,6 +2016,7 @@ try("refused sends", function()
     -- An event name this client lacks is noted, and later setup still runs.
     NS.On("BAD_EVENT", function() end)
     check(NS.badEvents[#NS.badEvents] == "BAD_EVENT", "an unknown event does not throw")
+    check(#NS.badEvents == 1, "an event with several handlers is not listed as refused")
     check(NS.BugReport():find("Events refused: BAD_EVENT", 1, true), "and the report names it")
 end)
 

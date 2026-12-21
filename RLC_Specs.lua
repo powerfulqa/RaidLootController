@@ -29,6 +29,11 @@ local Rules = NS.Rules
 
 local Specs = {}
 NS.Specs = Specs
+-- A secret tooltip line reads as none (string methods on a secret throw).
+-- The test suite loads this file without the kit.
+local canRead = NS.Kit and NS.Kit.CanRead or function()
+    return true
+end
 
 -- Item weapon subclasses (Enum.ItemWeaponSubclass).
 local AXE1, AXE2, BOW, GUN, MACE1, MACE2, POLE, SWORD1, SWORD2 = 0, 1, 2, 3, 4, 5, 6, 7, 8
@@ -446,7 +451,7 @@ function Specs.ItemKinds(stats, lines)
         end
     end
     for _, line in ipairs(lines or {}) do
-        local text = type(line.leftText) == "string" and line.leftText:lower()
+        local text = type(line.leftText) == "string" and canRead(line.leftText) and line.leftText:lower()
         if text and (text:find("^equip:") or text:find("^use:")) then
             for _, p in ipairs(LINE_PHRASES) do
                 local n

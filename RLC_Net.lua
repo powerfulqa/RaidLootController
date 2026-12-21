@@ -33,10 +33,16 @@ local BURST, REGEN = 6, 1 -- messages in a burst, messages per second after
 
 -- MANDATORY on this client: without it CHAT_MSG_ADDON is never delivered
 -- for a prefix, and the symptom is silence, not an error.
--- The result codes go in /rlc report (0 is Success).
+-- The result codes go in /rlc report by the game's name (0 is Success).
 local registered = {}
 for _, p in ipairs({ PREFIX, CAT_PREFIX, DEMO_PREFIX }) do
-    registered[#registered + 1] = p .. " " .. tostring(C_ChatInfo.RegisterAddonMessagePrefix(p))
+    local code = C_ChatInfo.RegisterAddonMessagePrefix(p)
+    for name, v in pairs(Enum.RegisterAddonMessagePrefixResult or {}) do
+        if v == code then
+            code = name
+        end
+    end
+    registered[#registered + 1] = p .. " " .. tostring(code)
 end
 
 local function groupChannel()

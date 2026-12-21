@@ -348,18 +348,9 @@ function Loot.Deliver(item)
                 break
             end
         end
-        -- The rules decided only if the winner is the top roller, or the one
-        -- reserver who did not need to roll. Anything else (given by hand,
-        -- or to a lower roller) a person decided: the master looter's call.
-        local rolls, reservers = item.rolls or {}, 0
-        for name in pairs(item.restrict or {}) do
-            reservers = reservers + (NS.ClassOf(name) and 1 or 0)
-        end
-        local byRules = item.how ~= "manual"
-            and (
-                Rules.Top({ rolls = rolls }) == winner
-                or (item.how == "reserve" and next(rolls) == nil and reservers == 1 and item.restrict[winner])
-            )
+        -- Anything the rules did not decide (given by hand, or to a lower
+        -- roller) a person decided: the master looter's call.
+        local byRules = Rules.ByRules(item, winner, NS.ClassOf)
         if slot and not byRules and winner ~= NS.Me() then
             -- The master looter's call. Delivered only once they give this
             -- slot to the winner (the GiveMasterLoot hook below); an emptied
@@ -447,11 +438,14 @@ NS.On("LOOT_CLOSED", function()
 end)
 
 -- A win taken back (UNDO): its winner is no longer owed it at loot close.
+-- One win, one give: with two copies of the item on the boss, the other
+-- copy's give to the same winner stays.
 function Loot.Forget(winner, itemString)
     for _, t in ipairs({ giving, byHand }) do
         for slot, g in pairs(t) do
             if g.winner == winner and sameItem(g.itemString, itemString) then
                 t[slot] = nil
+                return
             end
         end
     end
@@ -674,7 +668,7 @@ function Loot.TooltipClassMask(itemString, data)
     end
     for _, line in ipairs(data.lines) do
         local text = line.leftText
-        local list = type(text) == "string" and text:match(classPattern)
+        local list = type(text) == "string" and NS.CanRead(text) and text:match(classPattern)
         if list then
             local mask = 0
             for className in list:gmatch("[^,]+") do
