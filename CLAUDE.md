@@ -468,6 +468,9 @@ only from the session host (and `NEW` only from a leader or assistant).
     minute apart. Targets in `docs/DESIGN.md`. Since 2026-12-21 every
     `/rlc report` has a "Performance:" line (recent, fight, peak, frames
     over 5 ms, memory), so a tester's report carries the numbers.
+    *Measured 2026-12-21 (v0.13.0, solo, idle, a live test raid open):*
+    recent 0.001 ms, peak 3.4 ms, 0 frames over 5 ms, memory 2320 KB.
+    Still open: memory a minute apart, the card up, bags, a raid boss.
 
 40. Six tabs (2026-12-05), unmeasured: the six 113 px tabs fill the row at
     the minimum width; Versions (top right of the Raid tab, for the leader,
@@ -699,6 +702,11 @@ only from the session host (and `NEW` only from a leader or assistant).
       or changed on the way, and `Net` should fall back to plain ops.
     - A copy without this change hears pieces as an op it does not know:
       one "newer version" line, no resync.
+    *Measured 2026-12-21 (solo, v0.13.0):* the zlib round trip works
+    (960 bytes to 34), and a 255-byte message holding every byte 1-255
+    came back unchanged on `WHISPER` to self and on `PARTY` (own echo).
+    Still open: a second copy receiving pieces, and the group demo / late
+    join counts.
 
 ## Dev tooling
 
