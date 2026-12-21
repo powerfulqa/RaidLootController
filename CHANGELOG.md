@@ -42,6 +42,8 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 - Raiders see Raid, Catalogue and Help. More, beside the tabs, shows Loot, History and Stats, and Less hides them again. Leaders, assistants, officers and the host see every tab.
 - When an item goes up, a raider gets the roll card. The window no longer opens by itself for them. Closed the card with the X? Opening the window brings it back.
+- The roll card now shows on top of every other window, so it is never hidden behind bags, the map or the addon's own window.
+- Click Why can't I? five times in a row for a window that explains it in full: who the item suits and why (armor, weapon type and stats, rule by rule for each of your specs), the loot rules, and links to the files the rules live in.
 - A guild officer sees every tab soon after login, without opening the guild window first.
 - Why can't I? on another class's item now says it isn't for your class, instead of asking you to pick a loot spec.
 - Roll greys out during a boss fight, where the game hides rolls, and says rolls count after it. A /roll typed before rolls are called is told to wait.

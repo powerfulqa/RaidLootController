@@ -29,7 +29,8 @@ local BAR_COLOR = {
 local card = CreateFrame("Frame", "RaidLootControllerCard", UIParent, "BackdropTemplate")
 card:SetSize(W, 160)
 card:SetPoint("TOP", UIParent, "TOP", 0, -140)
-card:SetFrameStrata("HIGH")
+card:SetFrameStrata("FULLSCREEN_DIALOG") -- over every window but tooltips: a roll waits for no one
+card:SetToplevel(true)
 card:SetClampedToScreen(true)
 card:SetMovable(true)
 card:SetDontSavePosition(true) -- the layout cache must not fight the saved spot

@@ -251,7 +251,8 @@ local ENTRIES = {
     {
         q = "Why can't I roll on this item?",
         a = "Click Why can't I? on the roll card or the Loot tab (where I want this would be): it names the one rule "
-            .. "in your way. The usual reasons:\n"
+            .. "in your way. Click it five times in a row for a window with the whole story: who the item suits and "
+            .. "why, the loot rules, and links to the files they live in. The usual reasons:\n"
             .. "- Rolls have not been called yet.\n"
             .. "- You already won an item this raid. You can roll again if nobody without an item wants it.\n"
             .. "- The item is not for your spec (see Best for: Loot tab, under More).\n"

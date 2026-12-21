@@ -263,5 +263,38 @@ do
     check(n > 0, "odd mail: goes to those who wear it")
 end
 
+-- Explain: SuitedSpecs' own check in words, one line per spec, so the two
+-- agree on every spec (the loose second pass included).
+do
+    local keys = {}
+    for _, spec in ipairs(Sp.LIST) do
+        keys[#keys + 1] = spec.key
+    end
+    local items = {
+        { classID = 4, subclassID = 3, equipLoc = "INVTYPE_CHEST", stats = { "AGI" } },
+        { classID = 2, subclassID = 15, equipLoc = "INVTYPE_WEAPON", stats = { "AGI", "AP" } },
+        { classID = 4, subclassID = 4, equipLoc = "INVTYPE_WAIST", stats = { "STR", "HEAL" } },
+        { classID = 4, subclassID = 1, equipLoc = "INVTYPE_CHEST", stats = { "INT", "HEAL" } },
+        { classID = 4, subclassID = 6, equipLoc = "INVTYPE_SHIELD", stats = {} },
+    }
+    for i, item in ipairs(items) do
+        local s = suits(item)
+        local lines = Sp.Explain(item, keys)
+        for j, key in ipairs(keys) do
+            local yes = lines[#lines - #keys + j]:find(": yes.", 1, true) ~= nil
+            check(yes == (s[key] == true), ("Explain agrees with SuitedSpecs: item %d, %s"):format(i, key))
+        end
+    end
+    local lines = Sp.Explain(items[1], NS.Rules.CLASS_SPECS.ROGUE, nil, "ROGUE.COMBAT")
+    local all = table.concat(lines, "\n")
+    check(all:find("ROGUE Combat (yours): no, it is mail and this class takes leather.", 1, true), "Explain: armor")
+    check(all:find("tell specs apart: agility.", 1, true), "Explain: the item's telling stats")
+    all = table.concat(Sp.Explain(items[2], { "ROGUE.COMBAT", "MAGE.FIRE" }), "\n")
+    check(all:find("ROGUE Combat: yes.", 1, true), "Explain: a dagger for a rogue")
+    check(all:find("MAGE Fire: no, this spec wants intellect, spell damage", 1, true), "Explain: wrong stats")
+    all = table.concat(Sp.Explain(items[3], { "PALADIN.HOLY" }), "\n")
+    check(all:find("that check was skipped", 1, true), "Explain: says when the stat groups were skipped")
+end
+
 print(string.format("test_specs: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -1181,6 +1181,36 @@ check(#printed == 3 and printed[2] == "Your class can't use this item.", "the re
 check(printed[3]:find("real reason", 1, true) ~= nil, "then a joke, pointing at the real reason")
 NS.UI.AskWhy("10", "Your class can't use this item.")
 check(printed[4] == "Your class can't use this item.", "a new item starts the count again")
+-- The fifth click in a row: the whole story in a window, with the rules and
+-- links to the source files.
+do
+    local S, copied = NS.S(), nil
+    local showCopy = NS.ShowCopy
+    NS.ShowCopy = function(_, text)
+        copied = text
+    end
+    S.items.why = {
+        key = "why",
+        itemString = "item:16800",
+        state = "rolling",
+        mode = "normal",
+        specs = { ["MAGE.FIRE"] = true },
+        rolls = {},
+        wants = {},
+    }
+    for _ = 1, 4 do
+        NS.UI.AskWhy("why", "It isn't for your class.")
+    end
+    check(copied == nil, "four clicks: still the line and the jokes")
+    NS.UI.AskWhy("why", "It isn't for your class.")
+    check(copied and copied:find("It isn't for your class.", 1, true), "the fifth click opens the window")
+    check(
+        copied and copied:find("Combat: no, it is cloth and this class takes leather.", 1, true),
+        "with the spec rule"
+    )
+    check(copied and copied:find("/blob/v9.9.9/RLC_Rules.lua", 1, true), "and a link to the rules, at this version")
+    S.items.why, NS.ShowCopy = nil, showCopy
+end
 NS.Notice = notice
 -- The guild roster for the bench box: every spelling of a name, the class kept.
 do

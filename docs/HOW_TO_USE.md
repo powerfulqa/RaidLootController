@@ -93,7 +93,7 @@ Two warriors and a paladin want it. One warrior already won an item tonight, so 
 Yes. Type `/roll` when rolls are called. To make a wishlist, whisper the raid host (who posted "New raid session" in raid chat) `!rlc wish` and shift-click the item. `!rlc clear` empties it.
 
 **Why can't I click I want this?**
-The item is not for your class or spec, you already have an item, someone wished for it (then only the players who wished for it roll), or you have not picked a spec yet (Raid tab). Click **Why can't I?** on the roll card or the Loot tab: it names the rule.
+The item is not for your class or spec, you already have an item, someone wished for it (then only the players who wished for it roll), or you have not picked a spec yet (Raid tab). Click **Why can't I?** on the roll card or the Loot tab: it names the rule. Click it five times in a row for a window that explains it in full: who the item suits and why, the loot rules, and links to the files they live in.
 
 **Someone won by mistake.**
 An officer selects the item and clicks **Undo win**, then **Start** to put it up again. A wished item goes back on its winner's wishlist, so Start gives it to them again: to give it to someone else, use **Give to player**.

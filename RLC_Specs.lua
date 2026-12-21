@@ -192,73 +192,200 @@ local GROUPS = { set("STR", "AGI", "AP"), set("SP", "HEAL"), set("DEF"), set("RA
 
 local CLASS_ID = Rules.CLASS_ID
 
--- item = { classID, subclassID, equipLoc, reqLevel, stats = {KIND = true},
---          classMask }. Returns the set of suited spec keys (possibly empty).
--- loose: skip the stat groups. Only for the second try below.
-function Specs.SuitedSpecs(item, loose)
-    local out = {}
+local NONE = {}
+
+-- Whether `spec` takes `item` (SuitedSpecs' input) and, when not, the rule
+-- that said no: "class", "armor", "shield", "relic", "weapon", "stats" or
+-- "group" (third return: that stat group). telling: the item's telling
+-- stats. One check for SuitedSpecs and Explain, so the two never disagree.
+local function judge(spec, item, telling, loose)
+    if not Rules.HasClass(item.classMask or 0, CLASS_ID[spec.class]) then
+        return false, "class"
+    end
+    if item.classID == 4 then -- armor
+        local sub = item.subclassID
+        if sub >= 1 and sub <= 4 and item.equipLoc ~= "INVTYPE_CLOAK" then
+            local pref = ARMOR[spec.class]
+            if sub ~= ((item.reqLevel or 60) >= 40 and pref[1] or pref[2]) then
+                return false, "armor"
+            end
+        elseif sub == 6 and not spec.shield then
+            return false, "shield"
+        elseif RELIC[sub] and RELIC[sub] ~= spec.class then
+            return false, "relic"
+        elseif sub == 11 and spec.class ~= "PALADIN" and spec.class ~= "DRUID" and spec.class ~= "SHAMAN" then
+            return false, "relic"
+        end
+    elseif item.classID == 2 and spec.weapons[item.subclassID] ~= true then -- weapon
+        return false, "weapon"
+    end
+    if next(telling) then
+        -- Wants at least one of the item's telling stats...
+        local any = false
+        for kind in pairs(telling) do
+            if spec.wants[kind] then
+                any = true
+                break
+            end
+        end
+        if not any then
+            return false, "stats"
+        end
+        -- ...and one of the item's own stats from every stat group it
+        -- carries, so intellect alone cannot pull a hunter onto a spell
+        -- staff, nor intellect a mage onto healing cloth.
+        -- Defense makes it a tank item whatever else is on it (hit, crit).
+        local tank = telling.DEF and spec.wants.DEF
+        for _, group in ipairs((loose or tank) and NONE or GROUPS) do
+            local present, wanted = false, false
+            for kind in pairs(group) do
+                if telling[kind] then
+                    present = true
+                    wanted = wanted or spec.wants[kind] == true
+                end
+            end
+            if present and not wanted then
+                return false, "group", group
+            end
+        end
+    end
+    return true
+end
+
+local function tellingOf(item)
     local telling = {}
-    for kind in pairs(item.stats or {}) do
+    for kind in pairs(item.stats or NONE) do
         if Specs.TELLING[kind] then
             telling[kind] = true
         end
     end
-    local hasTelling = next(telling) ~= nil
+    return telling
+end
+
+local function pass(item, telling, loose)
+    local out = {}
     for _, spec in ipairs(Specs.LIST) do
-        local ok = Rules.HasClass(item.classMask or 0, CLASS_ID[spec.class])
-        if ok and item.classID == 4 then -- armor
-            local sub = item.subclassID
-            if sub >= 1 and sub <= 4 and item.equipLoc ~= "INVTYPE_CLOAK" then
-                local pref = ARMOR[spec.class]
-                ok = sub == ((item.reqLevel or 60) >= 40 and pref[1] or pref[2])
-            elseif sub == 6 then
-                ok = spec.shield == true
-            elseif RELIC[sub] then
-                ok = RELIC[sub] == spec.class
-            elseif sub == 11 then
-                ok = spec.class == "PALADIN" or spec.class == "DRUID" or spec.class == "SHAMAN"
-            end
-        elseif ok and item.classID == 2 then -- weapon
-            ok = spec.weapons[item.subclassID] == true
-        end
-        if ok and hasTelling then
-            -- Wants at least one of the item's telling stats...
-            ok = false
-            for kind in pairs(telling) do
-                if spec.wants[kind] then
-                    ok = true
-                    break
-                end
-            end
-            -- ...and one of the item's own stats from every stat group it
-            -- carries, so intellect alone cannot pull a hunter onto a spell
-            -- staff, nor intellect a mage onto healing cloth.
-            -- Defense makes it a tank item whatever else is on it (hit, crit).
-            local tank = telling.DEF and spec.wants.DEF
-            for _, group in ipairs((loose or tank) and {} or GROUPS) do
-                if ok then
-                    local present, wanted = false, false
-                    for kind in pairs(group) do
-                        if telling[kind] then
-                            present = true
-                            wanted = wanted or spec.wants[kind] == true
-                        end
-                    end
-                    ok = not present or wanted
-                end
-            end
-        end
-        if ok then
+        if judge(spec, item, telling, loose) then
             out[spec.key] = true
         end
     end
+    return out
+end
+
+-- item = { classID, subclassID, equipLoc, reqLevel, stats = {KIND = true},
+--          classMask }. Returns the set of suited spec keys (possibly empty)
+-- and true when the stat groups were skipped (the second try below).
+function Specs.SuitedSpecs(item)
+    local telling = tellingOf(item)
+    local out = pass(item, telling)
     -- The stat groups left nobody (paladin plate with strength and
     -- healing): again without them. Armor and weapon rules still hold, so
     -- it goes to those who can wear it, not to the whole raid.
-    if hasTelling and not loose and not next(out) then
-        return Specs.SuitedSpecs(item, true)
+    if next(telling) and not next(out) then
+        return pass(item, telling, true), true
     end
     return out
+end
+
+-- Words for Explain (the addon's player text is English).
+local STAT_NAME = {
+    STR = "strength",
+    AGI = "agility",
+    INT = "intellect",
+    SPI = "spirit",
+    AP = "attack power",
+    RAP = "ranged attack power",
+    FAP = "feral attack power",
+    SP = "spell damage",
+    HEAL = "healing",
+    DEF = "defense",
+}
+local ARMOR_NAME = { "cloth", "leather", "mail", "plate" }
+local WEAPON_NAME = {
+    [AXE1] = "one-handed axes",
+    [AXE2] = "two-handed axes",
+    [BOW] = "bows",
+    [GUN] = "guns",
+    [MACE1] = "one-handed maces",
+    [MACE2] = "two-handed maces",
+    [POLE] = "polearms",
+    [SWORD1] = "one-handed swords",
+    [SWORD2] = "two-handed swords",
+    [STAFF] = "staves",
+    [FIST] = "fist weapons",
+    [DAGGER] = "daggers",
+    [THROWN] = "thrown weapons",
+    [XBOW] = "crossbows",
+    [WAND] = "wands",
+}
+local function words(keys, map, only)
+    local t = {}
+    for k in pairs(keys) do
+        if not only or only[k] then
+            t[#t + 1] = map[k] or tostring(k)
+        end
+    end
+    table.sort(t)
+    return table.concat(t, ", ")
+end
+
+-- Why SuitedSpecs gave `item` to some specs and not others, as lines for
+-- the player: the item's telling stats, then one line per spec in `keys`
+-- with the rule that decided. `label(token)` names a class; `mine` marks
+-- the player's own spec. Pure, like SuitedSpecs (tests/test_specs.lua).
+function Specs.Explain(item, keys, label, mine)
+    label = label or tostring
+    local telling = tellingOf(item)
+    local _, loose = Specs.SuitedSpecs(item)
+    local lines = {}
+    if next(telling) then
+        lines[1] = "Stats on it that tell specs apart: " .. words(telling, STAT_NAME) .. "."
+    else
+        lines[1] = "It has no stats that tell specs apart, so only its armor or weapon type counts."
+    end
+    if loose then
+        lines[#lines + 1] = "No spec wanted every kind of stat on it, so that check was skipped."
+    end
+    for _, key in ipairs(keys) do
+        local spec = Specs.BY_KEY[key]
+        if spec then
+            local ok, rule, group = judge(spec, item, telling, loose)
+            local why
+            if ok then
+                why = "yes."
+            elseif rule == "class" then
+                why = "no, the item's Classes: line leaves this class out."
+            elseif rule == "armor" then
+                local pref = ARMOR[spec.class]
+                local want = (item.reqLevel or 60) >= 40 and pref[1] or pref[2]
+                why = ("no, it is %s and this class takes %s%s."):format(
+                    ARMOR_NAME[item.subclassID],
+                    ARMOR_NAME[want],
+                    pref[1] ~= pref[2] and " on an item of this level" or ""
+                )
+            elseif rule == "shield" then
+                why = "no, it is a shield and this spec uses none."
+            elseif rule == "relic" then
+                why = "no, this relic is for another class."
+            elseif rule == "weapon" then
+                why = ("no, it is %s. This spec uses %s."):format(
+                    WEAPON_NAME[item.subclassID] or "a weapon type",
+                    words(spec.weapons, WEAPON_NAME)
+                )
+            elseif rule == "stats" then
+                why = ("no, this spec wants %s, and none of that is on it."):format(words(spec.wants, STAT_NAME))
+            else
+                why = ("no, it has %s, which this spec does not want."):format(words(group, STAT_NAME, telling))
+            end
+            lines[#lines + 1] = ("%s %s%s: %s"):format(
+                label(spec.class),
+                spec.name,
+                key == mine and " (yours)" or "",
+                why
+            )
+        end
+    end
+    return lines
 end
 
 -- Stat kinds from the client's stat table keys and the item's "Equip:" and
@@ -370,29 +497,38 @@ if not NS.On then
     return -- loaded by the test suite without the client
 end
 
+-- What SuitedSpecs reads about an item, from the client, or nil for an item
+-- that is not gear (no spec limit). data: the item's tooltip when known.
+function Specs.ItemFacts(itemString, data)
+    local _, _, _, equipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(itemString)
+    if classID ~= 2 and classID ~= 4 then
+        return nil
+    end
+    data = data or C_TooltipInfo.GetHyperlink(itemString)
+    local _, link, _, _, reqLevel = C_Item.GetItemInfo(itemString)
+    return {
+        classID = classID,
+        subclassID = subclassID,
+        equipLoc = equipLoc,
+        reqLevel = reqLevel,
+        stats = Specs.ItemKinds(C_Item.GetItemStats(link or itemString), data and data.lines),
+        classMask = NS.Loot.TooltipClassMask(itemString, data),
+    }
+end
+
 -- The host's describe() for Rules.Intent ADD: class mask from the item's
 -- "Classes:" line, and the suited specs as a list. Items that are not
 -- gear get no spec limit; an officer can always change it.
 -- data: the item's tooltip when the caller already has it.
 function Specs.DescribeItem(itemString, data)
     data = data or C_TooltipInfo.GetHyperlink(itemString) -- read once for both uses
-    local mask = NS.Loot.TooltipClassMask(itemString, data)
-    local _, _, _, equipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(itemString)
-    if classID ~= 2 and classID ~= 4 then
-        return mask, ""
+    local facts = Specs.ItemFacts(itemString, data)
+    if not facts then
+        return NS.Loot.TooltipClassMask(itemString, data), ""
     end
-    local _, link, _, _, reqLevel = C_Item.GetItemInfo(itemString)
-    local suited = Specs.SuitedSpecs({
-        classID = classID,
-        subclassID = subclassID,
-        equipLoc = equipLoc,
-        reqLevel = reqLevel,
-        stats = Specs.ItemKinds(C_Item.GetItemStats(link or itemString), data and data.lines),
-        classMask = mask,
-    })
     -- Armor or a weapon no spec takes: "nobody", not "" (any spec).
-    local csv = Rules.SetToCSV(suited)
-    return mask, csv ~= "" and csv or Rules.NO_SPEC
+    local csv = Rules.SetToCSV((Specs.SuitedSpecs(facts)))
+    return facts.classMask, csv ~= "" and csv or Rules.NO_SPEC
 end
 
 -- Whether an item suits the player's own spec (the Catalogue filter). True

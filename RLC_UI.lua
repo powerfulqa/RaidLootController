@@ -655,6 +655,12 @@ end)
 -- w, h: optional size; a single link needs far less than a report.
 function NS.ShowCopy(title, text, w, h)
     NS.Kit.ShowCopy("RaidLootControllerCopy", title, text, w, h)
+    -- Over the roll card (FULLSCREEN_DIALOG): the player just asked for it.
+    local copy = _G.RaidLootControllerCopy
+    if copy then
+        copy:SetFrameStrata("FULLSCREEN_DIALOG")
+        copy:Raise()
+    end
 end
 
 -- Yes/No before anything that cannot be taken back. fn runs on Yes. Our
@@ -1021,6 +1027,98 @@ local CLASS_JOKES = {
     WARRIOR = "Hitting the button harder won't help.",
     SHAMAN = "The spirits say no.",
 }
+-- The fifth click in a row: the whole story behind the one line, in a
+-- window, with the rules it comes from and where to read them (at this
+-- version's tag, or main for a copy without one).
+local WHY_WINDOW_AT = 5
+local SOURCE = "https://github.com/powerfulqa/RaidLootController/blob/%s/%s"
+local function plainClass(token)
+    return GetClassInfo(Rules.CLASS_ID[token] or 0) or token
+end
+function UI.WhyText(S, item, why)
+    local me = NS.Me()
+    local token = Rules.CLASS_TOKEN[NS.ClassOf(me) or 0]
+    local t = {}
+    local function add(fmt, ...)
+        t[#t + 1] = select("#", ...) > 0 and fmt:format(...) or fmt
+    end
+    local function nameOf(it)
+        return it.itemString and C_Item.GetItemInfo(it.itemString) or "an item"
+    end
+    add("%s: %s", nameOf(item), why)
+    add("")
+    if item.restrict and not item.restrict[me] then
+        local names = {}
+        for n in pairs(item.restrict) do
+            names[#names + 1] = NS.Short(n)
+        end
+        table.sort(names)
+        add("This round is only for: %s.", table.concat(names, ", "))
+    end
+    if S.locks[me] then
+        local won
+        for _, it in pairs(S.items) do
+            if it.state == "done" and it.winner == me and it.how ~= "open" then
+                won = nameOf(it)
+            end
+        end
+        add(won and ("You won %s this raid."):format(won) or "An officer marked you as having an item this raid.")
+    end
+    if not Rules.HasClass(item.classMask, Rules.CLASS_ID[token]) then
+        local can = {}
+        for id, tok in pairs(Rules.CLASS_TOKEN) do
+            if Rules.HasClass(item.classMask, id) then
+                can[#can + 1] = plainClass(tok)
+            end
+        end
+        table.sort(can)
+        add("Only these classes can use it: %s.", table.concat(can, ", "))
+    end
+    if item.mode ~= "open" and item.specs then
+        local mine = S.specs[me]
+        local spec = mine and NS.Specs.BY_KEY[mine]
+        add("Best for: %s.", NS.Specs.Describe(item.specs, plainClass))
+        add("Your loot spec: %s.", spec and (plainClass(spec.class) .. " " .. spec.name) or "none picked yet")
+        local facts = item.itemString and C_Item.GetItemInfo(item.itemString) and NS.Specs.ItemFacts(item.itemString)
+        if facts then
+            add("")
+            add(
+                "How the addon picks the specs (rules, not stat weights: a spec takes an item "
+                    .. "when it wears that armor, uses that weapon, and wants the item's stats):"
+            )
+            for _, line in ipairs(NS.Specs.Explain(facts, Rules.CLASS_SPECS[token] or {}, plainClass, mine)) do
+                add("- " .. line)
+            end
+            local csv = Rules.SetToCSV((NS.Specs.SuitedSpecs(facts)))
+            if (csv ~= "" and csv or Rules.NO_SPEC) ~= Rules.SetToCSV(item.specs) then
+                add("An officer changed who this item is for, so Best for is theirs, not the lines above.")
+            end
+        elseif item.itemString and not C_Item.GetItemInfo(item.itemString) then
+            add("The item's details are still loading. Click Why can't I? again in a moment.")
+        end
+    end
+    add("")
+    add("The loot rules:")
+    add("1. Everyone gets one item before anyone gets two. A win counts for the rest of the raid.")
+    add("2. Players here who wished for an item come first on it. Those without a win go ahead.")
+    add(
+        "3. Regulars (at %d%% of the last %d raids) roll first on an item they want.",
+        Rules.REGULAR_SHARE * 100,
+        Rules.REGULAR_WINDOW
+    )
+    add(
+        "4. An item goes to the classes and specs it suits. If none of them want it, it opens to "
+            .. "everyone after the wait, and a win on it does not count."
+    )
+    add("5. Every roll is the game's own /roll. A tie rolls again.")
+    add("")
+    add("Read the rules yourself: copy a link (click the text, Ctrl+C) into a browser.")
+    local ref = tostring(NS.VERSION):match("^v%d+%.%d+%.%d+$") and NS.VERSION or "main"
+    add("Who may roll (Rules.WhyNot): " .. SOURCE:format(ref, "RLC_Rules.lua"))
+    add("Who an item suits (Specs.SuitedSpecs): " .. SOURCE:format(ref, "RLC_Specs.lua"))
+    return table.concat(t, "\n")
+end
+
 local whyAsked = { key = nil, why = nil, n = 0 }
 function UI.AskWhy(key, why)
     if not why then
@@ -1033,6 +1131,11 @@ function UI.AskWhy(key, why)
     end
     if whyAsked.n < 3 then
         NS.Notice(why)
+        return
+    end
+    local S = NS.S()
+    if whyAsked.n >= WHY_WINDOW_AT and S and S.items[key] then
+        NS.ShowCopy("Why can't I?", UI.WhyText(S, S.items[key], why), 560, 440)
         return
     end
     local _, token = UnitClass("player")

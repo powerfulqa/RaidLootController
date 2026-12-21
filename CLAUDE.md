@@ -20,7 +20,7 @@ the end as open until someone ticks it off in a real group.
 | `AGENTS.md` | Licence notes for AI coding tools, shipped in the release zip so a tool reading an installed copy sees them. Must stay in step with `LICENSE`. |
 | `Bindings.xml` | The open/close key binding (labels and `RaidLootController_Toggle` in `RLC_Core.lua`). Shipped in the release zip. |
 | `RLC_Catalog.lua` | Loot catalogue by instance and boss. Pure data functions on top (`Record`, `CountKill`, `Digest`, `InstanceOps`, `ApplyOp`, `InstanceOf`: a raid name in a sheet to its instance), `Catalog.LIST` (the loot of The Barrow Deeps, Hyjal Summit and Upper Blackrock Spire by encounter ID, read 2026-12-20 from Wowhead's Forever pages and checked against the client's hotfix cache `Cache/ADB/enUS/DBCache.bin`) with `Seed` (files it as `n = 0` records at login and after Forget heard: never sent, never claimed in an ask digest), event glue and guild/group sync (prefix `RLCC`) below. |
-| `RLC_Specs.lua` | Which specs an item suits (armor, weapon and stat-group rules; pure `SuitedSpecs`, tested) and the player's own spec from talents (`C_Traits`, tab with the most points) or picked by hand. Own rules, not stat weights: weights cannot tell a hunter from a rogue. |
+| `RLC_Specs.lua` | Which specs an item suits (armor, weapon and stat-group rules; pure `SuitedSpecs`, tested) and the player's own spec from talents (`C_Traits`, tab with the most points) or picked by hand. Own rules, not stat weights: weights cannot tell a hunter from a rogue. `Specs.Explain` puts the same per-spec check (`judge`) in words for the Why can't I? window (`UI.WhyText` in `RLC_UI.lua`, the fifth click in a row). |
 | `RLC_Help.lua` | The Help tab: Q&A entries in collapsible sections with search (the WoWClearance help pattern). A page like the others (`NS.UI.page`, `UI.refresh.help`). Update it with any player-facing change. |
 | `RLC_Demo.lua` | `/rlc demo`: swaps `NS.DB` for an in-memory fake raid, history and catalogue; `RLC_Net` sends nothing while it is on. `/rlc groupdemo` (leader or assistant): the same raid for the group. `Demo.group` names its host; joiners swap in the fake history and catalogue and get the raid as a snapshot, all on prefix `RLCD`. No master loot or trade fill in any demo. `tests/test_demo.lua` builds it; `tests/test_load.lua` runs a group demo from both sides. |
 | `RLC_Daylight.lua` | DaylightUI look, through its public API only (`DaylightUI/API.md` in the game's AddOns folder; `API.major == 1`). Loads last and returns at once without DaylightUI. Skins the window, flyout and copy window (`Kit.Window`, `Kit.Auto` after each `NS.Refresh`), leaves `UI.nextBox` its own border, and adds `/rlc daylight` to `NS.Commands` (`RaidLootControllerDB.daylightLook`, on unless false). |
@@ -397,6 +397,9 @@ only from the session host (and `NEW` only from a leader or assistant).
     hidden until rolls are called; the dragged spot survives a reload
     (`RaidLootControllerDB.card`); I want this and Roll on the card work like
     the Loot tab's; a UI skin addon dresses it or leaves it readable.
+    Since 2026-12-21 the card is `FULLSCREEN_DIALOG` (was `HIGH`): it shows
+    over bags, the map, the main window and its popups, and the item
+    tooltip on its icon still draws over it.
 35. Roll card polish (2026-11-23), unmeasured:
     the border takes the item's quality colour (`C_Item.GetItemQualityByID`
     / `GetItemQualityColor`, grey until the item loads); the timer is a
@@ -659,6 +662,15 @@ only from the session host (and `NEW` only from a leader or assistant).
     - Gyth's loot is filed under Warchief Rend Blackhand (3063);
       Solakar Flamewreath, Jed Runewatcher and Goraluk Anvilcrack have no
       encounter, so theirs is under Trash.
+
+49. Why can't I? window (2026-12-21), unmeasured in game: the fifth click
+    in a row on the same item (card or Loot tab) opens the copy window,
+    above the roll card (`NS.ShowCopy` raises it to `FULLSCREEN_DIALOG`),
+    with the rule, Best for, one line per spec of your class from
+    `Specs.Explain`, the loot rules and links to `RLC_Rules.lua` /
+    `RLC_Specs.lua` at this version's tag (`main` for a copy without one).
+    Check the class names read (`GetClassInfo`), the lines wrap at the
+    window width, and the links open after Ctrl+C.
 
 ## Dev tooling
 
