@@ -223,3 +223,16 @@ Memory, run twice a minute apart (KB; a number that keeps climbing is garbage ma
 When to run: idle in a city, with the roll card counting down, with bags
 open and an owed item in them, and right after a raid boss with a loot
 window. Write the numbers into item 39.
+
+## Packed snapshot
+
+Checklist item 50. The client's zlib round trip (prints `true` and the
+size packed):
+
+```
+/run local C,Z=C_EncodingUtil,Enum.CompressionMethod.Zlib local s=string.rep("NEW\tAnn Stub-1\tAnn Stub^",40) local p=C.CompressString(s,Z) print(C.DecompressString(p,Z)==s,#s,#p)
+```
+
+In a raid, after one player `/reload`s, that player's `/rlc report` Dropped
+line should show neither "snapshot unreadable" nor a climbing "behind the
+host" count.

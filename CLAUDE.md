@@ -15,7 +15,7 @@ the end as open until someone ticks it off in a real group.
 | `RLC_Kit.lua` | Serv's shared kit, byte-identical to WoWClearance's `WoWClearance_Kit.lua`: palette, chat printer, `CanRead`, Help `Highlight`, glow, resize grip, copy window, minimap button and tooltip. Edit it here only, then `tools/sync-kit.sh` copies it across (`--check` compares). Loads first. |
 | `RLC_Rules.lua` | The loot rules and session model. Pure Lua, no WoW API. `Apply` (primitive ops), `Intent` (requests -> ops, host only), `Snapshot`, wire codec, roll-line parser, and a saved raid in and out (`HistoryText` for Discord, `HistoryCSV`, `ImportCSV` with `discordRows` for raid posts pasted from Discord, `ImportName`, `NameIndex`). `Rules.Cut` is the one way to shorten text (never splits a UTF-8 letter). Wishlists: `S.wishes` (name -> item IDs, up to `Rules.MAX_WISH`), `Rules.WishList`, `Rules.Digest` (the host's `BEAT` check), and `ASKWISH`, the officer's ask (spaced by `Rules.WISH_ASK_GAP`). |
 | `RLC_Core.lua` | Saved data, names, roster, `NS.ApplyOps` / `NS.HandleRequest` / `NS.Act`, events, slash commands. Also who has the addon (`NS.versions`, the `CV` ping: `NS.AskVersions`, `NS.OnVersion`), the shared wins index (`NS.Wins`, from `Rules.Wins`), the per-character wishlist (`NS.Wish`), the raid's list for us (`NS.SyncWishes`, from `Catalog.RaidWishes`), `NS.FullView` (which tabs a player sees) and `NS.IsOnline`. |
-| `RLC_Net.lua` | Addon-message queue (prefix `RLC2`, `RLC1` before v0.13.0; `RLCD` in a group demo), throttle, chat lockdown wait, trust checks on receive. |
+| `RLC_Net.lua` | Addon-message queue (prefix `RLC2`, `RLC1` before v0.13.0; `RLCD` in a group demo), throttle, chat lockdown wait, trust checks on receive. A snapshot goes packed (`C_EncodingUtil` zlib, `Rules.Pieces` / `Rules.AddPiece`: about 5x fewer messages), plain ops without the client's compression. |
 | `RLC_Loot.lua` | Roll lines from `CHAT_MSG_SYSTEM`, loot window, master loot, trade delivery, tooltip class line, the "RaidLoot:" tooltip lines and the green marks on owed items in bags. |
 | `AGENTS.md` | Licence notes for AI coding tools, shipped in the release zip so a tool reading an installed copy sees them. Must stay in step with `LICENSE`. |
 | `Bindings.xml` | The open/close key binding (labels and `RaidLootController_Toggle` in `RLC_Core.lua`). Shipped in the release zip. |
@@ -509,7 +509,8 @@ only from the session host (and `NEW` only from a leader or assistant).
     - `RLCD` registers (`/dump C_ChatInfo.GetRegisteredAddonMessagePrefixes()`
       lists three) and `DEMO on` from the leader opens the window with the
       Join box on every copy; an assistant's works in a raid.
-    - After Yes the raid arrives within about 10 s (13 messages). It starts
+    - After Yes the raid arrives within about 10 s (13 messages plain;
+      fewer packed since 2026-12-21, item 50). It starts
       with nothing up, so the joiner's spec goes in at once; I want this,
       /roll (read from the party's system lines by the host), Call roll and
       Close roll work for real members. Invites are skipped, and
@@ -650,8 +651,10 @@ only from the session host (and `NEW` only from a leader or assistant).
       sees nothing).
     - New raid is hidden in the raider view (a lone raider no longer hosts
       by mistake).
-    - Open: a /reload or late join resends the whole raid on the live lane,
-      so live ops wait behind it (about 75 s for a 40-player raid, estimated).
+    - A /reload or late join resends the whole raid on the live lane, so
+      live ops wait behind it. Measured 2026-12-21: 59 messages (about 55 s)
+      for 40 players and 40 items; packed since then, 13 (about 8 s). See
+      item 50.
       "Best for: nobody" items still read as "not for your class".
 
 48. Raid loot list (2026-12-20), unmeasured in game. `Catalog.LIST`
@@ -681,6 +684,21 @@ only from the session host (and `NEW` only from a leader or assistant).
     `RLC_Specs.lua` at this version's tag (`main` for a copy without one).
     Check the class names read (`GetClassInfo`), the lines wrap at the
     window width, and the links open after Ctrl+C.
+
+50. Packed snapshot (2026-12-21), unmeasured in game. Probe:
+    [docs/probes.md](docs/probes.md#packed-snapshot).
+    - `C_EncodingUtil.CompressString(text, Enum.CompressionMethod.Zlib,
+      Enum.CompressionLevel.OptimizeForSize)` and `DecompressString` work on
+      Forever (in its API docs and the captured surface; never called yet).
+    - Pieces (byte 2 first, bytes 2-255 raw, 0 and 1 escaped) arrive on
+      `RAID`, `PARTY` and `INSTANCE_CHAT`. Two loot addons send deflate data
+      the same way, one of them on Forever, but this addon never has.
+    - A late joiner or `/reload` in a 40-player raid gets the raid in about
+      13 messages (6 at once, then 1 a second). "snapshot unreadable" in
+      `/rlc report`'s Dropped stays 0; if it climbs, pieces are being lost
+      or changed on the way, and `Net` should fall back to plain ops.
+    - A copy without this change hears pieces as an op it does not know:
+      one "newer version" line, no resync.
 
 ## Dev tooling
 

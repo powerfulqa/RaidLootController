@@ -220,6 +220,8 @@ local G = {
         ItemQuality = {},
         TooltipDataType = { Item = 0 },
         RegisterAddonMessagePrefixResult = { Success = 0, DuplicatePrefix = 1 },
+        CompressionMethod = { Deflate = 0, Zlib = 1, Gzip = 2 },
+        CompressionLevel = { Default = 0, OptimizeForSpeed = 1, OptimizeForSize = 2 },
         AddOnProfilerMetric = { RecentAverageTime = 1, EncounterAverageTime = 2, PeakTime = 4, CountTimeOver5Ms = 6 },
     },
     Constants = {},
@@ -264,6 +266,25 @@ local G = {
     GetBuildInfo = function()
         return "1.60.1", "70888", "Nov 1 2026", 16001
     end,
+    -- Stand-in for the client's zlib: reversible, refuses what it did not
+    -- make, and turns tabs and newlines into bytes 0 and 1, so packed
+    -- snapshots exercise the escaping.
+    C_EncodingUtil = {
+        CompressString = function(s)
+            return "Z"
+                .. s:gsub(".", function(c)
+                    return string.char((c:byte() - 9) % 256)
+                end)
+        end,
+        DecompressString = function(s)
+            assert(s:sub(1, 1) == "Z", "not zlib data")
+            return (
+                s:sub(2):gsub(".", function(c)
+                    return string.char((c:byte() + 9) % 256)
+                end)
+            )
+        end,
+    },
     C_AddOnProfiler = {
         GetAddOnMetric = function(_, metric)
             return metric == 6 and 2 or 0.0125
@@ -1361,11 +1382,15 @@ local function fromAnn(prefix, op)
     fire("CHAT_MSG_ADDON", prefix, Rules.EncodeOp(op), "RAID", "Ann Stub")
 end
 -- What we sent with `prefix` since the last reset, as "KIND second-field".
+-- A packed snapshot counts once its last piece went out.
 local function sentWith(prefix)
-    local out = {}
+    local out, buf = {}, {}
     for _, m in ipairs(sent) do
         if m.prefix == prefix then
-            for _, op in ipairs(Rules.Decode(m.msg)) do
+            local ops = m.msg:byte(1) ~= 2 and Rules.Decode(m.msg)
+                or Rules.AddPiece(buf, m.msg, G.C_EncodingUtil.DecompressString)
+                or {}
+            for _, op in ipairs(ops) do
                 out[#out + 1] = op[1] .. (op[2] and op[2] ~= "" and " " .. op[2] or "")
             end
         end
@@ -1677,6 +1702,11 @@ try("group demo, hosting", function()
     check(printedHas("joined the group demo"), "the host hears who joined")
     drain()
     check(sentWith("RLCD"):find("NEW " .. NS.S().id .. ",", 1, true) == 1, "and sends them the raid at once")
+    local piecesSent = 0
+    for _, m in ipairs(sent) do
+        piecesSent = piecesSent + (m.msg:byte(1) == 2 and 1 or 0)
+    end
+    check(piecesSent > 0, "packed, in pieces")
     sent = {}
     now = now + 30
     drain()
@@ -1692,9 +1722,13 @@ try("group demo, hosting", function()
     fromAnn("RLCD", { "DEMO", "join" })
     drain()
     check(sentWith("RLCD") == "" and not printedHas("joined"), "a repeated join is not answered at once")
+    local zlib = G.C_EncodingUtil
+    G.C_EncodingUtil = nil -- a client without compression sends plain ops
     reset()
     drain()
+    G.C_EncodingUtil = zlib
     check(sentWith("RLCD"):find("NEW", 1, true) == 1, "only at the normal pace")
+    check(sent[1] and sent[1].msg:byte(1) ~= 2, "plain, without the client's compression")
     sent = {}
     fromAnn("RLCD", { "?SPEC", "ROGUE.ASSA" })
     drain()
@@ -1804,7 +1838,16 @@ try("group demo, joining", function()
     reset()
     local t = GetServerTime() - 600
     local id = "Ann Stub-" .. t
-    fromAnn("RLCD", { "NEW", id, "Ann Stub", "Barrow Deeps (demo)", t })
+    -- The raid comes packed, in pieces, and counts once the last is in,
+    -- whatever order they came in.
+    local new = { Rules.EncodeOp({ "NEW", id, "Ann Stub", "Barrow Deeps (demo)", t }) }
+    local packed = Rules.Pieces(new, G.C_EncodingUtil.CompressString, "7", 40)
+    check(#packed >= 3, "a packed raid comes in pieces")
+    for i = #packed, 2, -1 do
+        fire("CHAT_MSG_ADDON", "RLCD", packed[i], "RAID", "Ann Stub")
+    end
+    check(NS.S() == nil, "not before its last piece")
+    fire("CHAT_MSG_ADDON", "RLCD", packed[1], "RAID", "Ann Stub")
     -- The raider view takes wishlists, and the host's ask reaches it.
     NS.ShowPage("raid")
     runTimers()
@@ -1856,6 +1899,20 @@ try("group demo, joining", function()
     local bobID = "Bob Stub-" .. t
     fire("CHAT_MSG_ADDON", "RLCD", Rules.EncodeOp({ "NEW", bobID, "Bob Stub", "Mine", t }), "RAID", "Bob Stub")
     check(NS.S().id == id, "another group member can't replace the demo raid")
+    local bobNew = { Rules.EncodeOp({ "NEW", bobID, "Bob Stub", "Mine", t }) }
+    fire(
+        "CHAT_MSG_ADDON",
+        "RLCD",
+        Rules.Pieces(bobNew, G.C_EncodingUtil.CompressString, "1", 250)[1],
+        "RAID",
+        "Bob Stub"
+    )
+    check(NS.Net.Dropped():find("piece not from a host", 1, true), "nor send a packed raid, unread")
+    local junk = Rules.Pieces(bobNew, function(s)
+        return "X" .. s
+    end, "2", 250)
+    fire("CHAT_MSG_ADDON", "RLCD", junk[1], "RAID", "Ann Stub")
+    check(NS.S().id == id and NS.Net.Dropped():find("snapshot unreadable", 1, true), "a damaged packed raid is refused")
     group[3] = nil
     fire("GROUP_ROSTER_UPDATE")
     runTimers()

@@ -445,6 +445,58 @@ function Rules.Decode(msg)
     return ops
 end
 
+-- A snapshot sent packed (RLC_Net.lua): the joined ops, compressed by the
+-- client, cut into pieces that each fill a message. A piece starts with byte
+-- 2, which no op does: "\2" sid "," i "/" n ":" data. An addon message may
+-- hold any byte but 0, so 0 and 1 are escaped (\0 -> \1\2, \1 -> \1\1).
+-- A raid the client cannot pack, or one over MAX_PIECES, goes as plain ops.
+Rules.MAX_PIECES = 100 -- about 24 KB packed, 120 KB of ops: far past any raid
+local ESCAPE, UNESCAPE = { ["\0"] = "\1\2", ["\1"] = "\1\1" }, { ["\1"] = "\1", ["\2"] = "\0" }
+function Rules.Pieces(encoded, compress, sid, limit)
+    local data = compress(table.concat(encoded, OS))
+    if type(data) ~= "string" then
+        return nil
+    end
+    data = data:gsub("[%z\1]", ESCAPE)
+    local size = limit - #sid - 10 -- the widest header: n up to 999
+    local n = math.ceil(#data / size)
+    if n < 1 or n > Rules.MAX_PIECES then
+        return nil
+    end
+    local out = {}
+    for i = 1, n do
+        out[i] = "\2" .. sid .. "," .. i .. "/" .. n .. ":" .. data:sub((i - 1) * size + 1, i * size)
+    end
+    return out
+end
+
+-- One piece into `buf` (one sender's: { sid, n, got, parts }). Returns the
+-- snapshot's ops once its last piece is in, else nil; true second when the
+-- whole would not unpack. A new snapshot from the sender starts over.
+function Rules.AddPiece(buf, msg, decompress)
+    local sid, i, n, part = msg:match("^\2(%d+),(%d+)/(%d+):(.*)$")
+    i, n = tonumber(i), tonumber(n)
+    if not (sid and i and n) or n > Rules.MAX_PIECES or i < 1 or i > n then
+        return nil, true
+    end
+    if buf.sid ~= sid or buf.n ~= n then
+        buf.sid, buf.n, buf.got, buf.parts = sid, n, 0, {}
+    end
+    if not buf.parts[i] then
+        buf.parts[i], buf.got = part, buf.got + 1
+    end
+    if buf.got < n then
+        return nil
+    end
+    local data = table.concat(buf.parts, "", 1, n):gsub("\1([\1\2])", UNESCAPE)
+    buf.sid, buf.n, buf.got, buf.parts = nil, nil, nil, nil
+    local text = decompress(data)
+    if type(text) ~= "string" then
+        return nil, true
+    end
+    return Rules.Decode(text)
+end
+
 -- Minutes in a trade-time text as the game words it ("1 hour 47 min",
 -- "12 min", "30 sec"), or nil when it holds no time at all.
 function Rules.TradeMinutes(text)

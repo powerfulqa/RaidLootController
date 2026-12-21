@@ -3120,6 +3120,52 @@ do -- R2: a wish refused for spec says what to do with no spec on record
     ctx.describe, R.CLASS_SPECS.WARRIOR = nil, nil
 end
 
+-- Packed snapshots: pieces that each fill a message, any byte but 0 on the
+-- wire, whole only once every piece is in (RLC_Net.lua, 2026-12-21).
+do
+    local all = {}
+    for b = 0, 255 do
+        all[#all + 1] = string.char(b)
+    end
+    local function same(x)
+        return x
+    end
+    local enc = { R.EncodeOp({ "NEW", "Host-Realm-1", HOST, "Raid", 1 }), table.concat(all) .. "\t" .. "x" }
+    local pieces = R.Pieces(enc, same, "12", 60)
+    local wire = table.concat(pieces)
+    check(#pieces > 4 and not wire:find("%z"), "Pieces: no byte 0 on the wire")
+    local fits = true
+    for _, p in ipairs(pieces) do
+        fits = fits and #p <= 60 and p:byte(1) == 2
+    end
+    check(fits, "Pieces: each fits its message and starts with byte 2")
+    local buf, ops, text = {}, nil, nil
+    local function grab(x)
+        text = x
+        return x
+    end
+    for i = #pieces, 1, -1 do
+        check(ops == nil, "AddPiece: nothing before the last piece")
+        ops = R.AddPiece(buf, pieces[i], grab)
+        R.AddPiece(buf, pieces[i], grab) -- a piece heard twice changes nothing
+    end
+    check(ops and ops[1][1] == "NEW" and text == table.concat(enc, "^"), "AddPiece: every byte back")
+    local _, bad = R.AddPiece({}, "\2" .. "1,3/2:x", same)
+    check(bad, "AddPiece: a piece past the count is refused")
+    _, bad = R.AddPiece({}, "\2" .. "1,1/" .. (R.MAX_PIECES + 1) .. ":x", same)
+    check(bad, "AddPiece: more pieces than any raid needs are refused")
+    buf = {}
+    R.AddPiece(buf, R.Pieces(enc, same, "1", 60)[1], same)
+    local again = R.Pieces(enc, same, "2", 60)
+    for i = 2, #again do
+        ops = R.AddPiece(buf, again[i], same)
+    end
+    check(ops == nil, "AddPiece: a newer resend from the sender starts over")
+    ops, bad = R.AddPiece(buf, again[1], function() end)
+    check(ops == nil and bad, "AddPiece: a whole that will not unpack is refused")
+    check(R.Pieces(enc, function() end, "3", 60) == nil, "Pieces: nothing when the client can't pack")
+end
+
 -- ByRules: master loot gives only a win the rules decided. An open roll
 -- puts a player without an item ahead of a higher roll from one with an
 -- item: still the rules' pick, not a by-hand give (code review, 2026-12-21).

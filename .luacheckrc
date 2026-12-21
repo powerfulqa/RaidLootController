@@ -21,7 +21,7 @@ globals = {
     "StaticPopupDialogs",
 }
 read_globals = {
-    "C_AddOns", "C_AddOnProfiler", "UpdateAddOnMemoryUsage", "GetAddOnMemoryUsage", "C_ChatInfo", "C_ClassColor", "C_Container", "C_Item", "C_Timer", "C_TooltipInfo",
+    "C_AddOns", "C_AddOnProfiler", "C_EncodingUtil", "UpdateAddOnMemoryUsage", "GetAddOnMemoryUsage", "C_ChatInfo", "C_ClassColor", "C_Container", "C_Item", "C_Timer", "C_TooltipInfo",
     "ChatEdit_InsertLink", "ChatFrameUtil", "ClearCursor", "ClickTradeButton", "CopyTable",
     "CreateFrame", "StaticPopup_Show", "StaticPopup_StandardEditBoxOnEscapePressed", "YES", "NO", "OKAY", "CANCEL", "DEFAULT_CHAT_FRAME", "Enum", "ERR_TRADE_COMPLETE", "GameTooltip", "GameTooltip_Hide",
     "GetClassInfo", "GetCursorInfo", "GetInstanceInfo", "GetInventoryItemLink", "PlaySound", "SOUNDKIT", "GetLootSlotInfo", "GetLootSlotLink",
