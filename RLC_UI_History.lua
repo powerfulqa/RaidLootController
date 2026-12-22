@@ -4,7 +4,7 @@
 local _, NS = ...
 local Rules = NS.Rules
 local UI = NS.UI
-local Button, Tip, List, page = UI.Button, UI.Tip, UI.List, UI.page
+local Text, Button, Tip, List, page = UI.Text, UI.Button, UI.Tip, UI.List, UI.page
 local itemKey, HOW_TEXT = UI.itemKey, UI.HOW_TEXT
 
 local hp = page("history")
@@ -53,24 +53,38 @@ local function logLine(e, rec)
         .. (e.kept and " |cff999999(only on your copy)|r" or "")
 end
 
-local raidsList = List(hp, 230, 380, { 70, 130 }, false, function(id)
-    histSel = id
-    NS.Refresh()
-end, { "Date", "Raid" })
+local raidsList = List(
+    hp,
+    260,
+    380,
+    { 70, 150 },
+    false,
+    function(id) -- as wide as the Catalogue tree: the split sits at 264 on every tab
+        histSel = id
+        NS.Refresh()
+    end,
+    { "Date", "Raid" }
+)
 raidsList.frame:SetPoint("TOPLEFT", 4, -20)
 raidsList.frame:SetPoint("BOTTOMLEFT", hp, "BOTTOMLEFT", 4, 34)
 
-local histItems = List(hp, 436, 350, { 160, 100, 130 }, true, nil, { "Item", "Winner", "How" })
-histItems.frame:SetPoint("TOPLEFT", 250, -20)
-histItems.frame:SetPoint("BOTTOMLEFT", hp, "BOTTOMLEFT", 250, 34)
+-- Column minimums fit the pane at the smallest window, now it starts at 270.
+local histItems = List(hp, 436, 350, { 150, 95, 125 }, true, nil, { "Item", "Winner", "How" })
+histItems.frame:SetPoint("TOPLEFT", 270, -20)
+histItems.frame:SetPoint("BOTTOMLEFT", hp, "BOTTOMLEFT", 270, 34)
 histItems.frame:SetPoint("BOTTOMRIGHT", hp, "BOTTOMRIGHT", -26, 34)
 -- Slim lines: raids | the picked raid's items, and above the buttons.
 local split = UI.Rule(hp, true)
-split:SetPoint("TOPLEFT", 242, -4)
-split:SetPoint("BOTTOMLEFT", 242, 0)
+split:SetPoint("TOPLEFT", 264, -4)
+split:SetPoint("BOTTOMLEFT", 264, 0)
 local overBtns = UI.Rule(hp)
-overBtns:SetPoint("BOTTOMLEFT", 250, 28)
+overBtns:SetPoint("BOTTOMLEFT", 270, 28)
 overBtns:SetPoint("BOTTOMRIGHT", 0, 28)
+-- Why the list is empty, in the middle of it (as on the Catalogue).
+local histEmpty = Text(histItems.frame, "GameFontDisable", "CENTER")
+histEmpty:SetPoint("LEFT", 20, 0)
+histEmpty:SetPoint("RIGHT", -20, 0)
+histEmpty:SetWordWrap(true)
 -- Rolls (name -> number) as a list, highest first.
 local function byRoll(rolls)
     local out = {}
@@ -159,13 +173,19 @@ local delBtn = Button(hp, "Delete raid", 100, function()
     if id then
         NS.Confirm("Delete this raid from history? Stats change too.", function()
             NS.DB.history[id] = nil
+            -- The last raid is also the saved session (one table): drop it
+            -- there too, or the next login files it in History again.
+            local S = NS.S()
+            if S and S.id == id then
+                NS.DB.session = nil
+            end
             histSel = nil
             NS.historyGen = NS.historyGen + 1
             NS.Refresh()
         end)
     end
 end)
-logBtn:SetPoint("BOTTOMLEFT", 246, 0)
+logBtn:SetPoint("BOTTOMLEFT", 266, 0)
 -- Item names for export; `loading` says one was not loaded yet (asking
 -- for it loads it, so the next click has it).
 local loading
@@ -231,7 +251,7 @@ end)
 copyBtn:SetPoint("LEFT", logBtn, "RIGHT", 6, 0)
 csvBtn:SetPoint("LEFT", copyBtn, "RIGHT", 6, 0)
 delBtn:SetPoint("LEFT", csvBtn, "RIGHT", 6, 0) -- the one that deletes, last
-Tip(delBtn, "Delete the picked raid from History. Stats change too.")
+Tip(delBtn, "Delete the picked raid from History. Stats change too. A raid still running can't be deleted.")
 Tip(
     copyBtn,
     "The picked raid's loot and who was there, as text to paste into Discord. A long raid comes in parts: click again for the next."
@@ -411,7 +431,7 @@ local function showImport()
         ButtonFrameTemplate_HidePortrait(w)
         w:SetTitle("Import raids")
         tinsert(UISpecialFrames, "RaidLootControllerImport")
-        local hint = w:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        local hint = w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         hint:SetPoint("TOPLEFT", 14, -30)
         hint:SetPoint("TOPRIGHT", -14, -30)
         hint:SetJustifyH("LEFT")
@@ -420,6 +440,9 @@ local function showImport()
                 .. "Rows from a sheet work too (see Help)."
         )
         local sf = CreateFrame("ScrollFrame", nil, w, "UIPanelScrollFrameTemplate")
+        -- No bar on an empty box: the template shows it once a paste overflows.
+        sf.scrollBarHideable = true
+        sf.ScrollBar:Hide()
         sf:SetPoint("TOPLEFT", 12, -60)
         sf:SetPoint("BOTTOMRIGHT", -32, 34)
         local box = CreateFrame("EditBox", nil, sf)
@@ -443,6 +466,9 @@ local function showImport()
         Tip(go, "Read what you pasted, then ask before adding it to History.")
         w.box = box
         pasteWin = w
+        if UI.dressWindow then -- RLC_Daylight.lua: the main window's look
+            UI.dressWindow(w)
+        end
     end
     pasteWin:Show()
     pasteWin:Raise()
@@ -450,7 +476,7 @@ local function showImport()
     pasteWin.box:SetFocus()
 end
 local importBtn = Button(hp, "Import raids...", 120, showImport)
-importBtn:SetPoint("BOTTOMLEFT", 4, 0)
+importBtn:SetPoint("BOTTOMLEFT", 0, 0) -- in line with the other page buttons
 Tip(importBtn, "Add raids played before the addon: paste your Discord raid posts, or rows from a sheet.")
 
 local function refreshHistory()
@@ -526,7 +552,9 @@ local function refreshHistory()
         r.cols[2]:SetText(item.winner and NS.ColorName(item.winner) or "|cff999999-|r")
         r.cols[3]:SetText(howText(item))
     end)
-    delBtn:SetEnabled(rec ~= nil)
+    local S = NS.S()
+    delBtn:SetEnabled(rec ~= nil and not (S and S.id == histSel and S.phase ~= "ended"))
+    histEmpty:SetText(#ids == 0 and "No raids yet." or (rec and #shown == 0) and "Nothing was won in this raid." or "")
     logBtn:SetEnabled(rec ~= nil)
     copyBtn:SetEnabled(rec ~= nil)
     csvBtn:SetEnabled(rec ~= nil)

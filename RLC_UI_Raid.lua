@@ -233,7 +233,7 @@ for i = 1, Rules.MAX_WISH do
     b:SetScript("OnLeave", GameTooltip_Hide)
     wishBtns[i] = b
 end
-local wishHint = Text(rpg, "GameFontDisableSmall")
+local wishHint = Text(rpg, "GameFontHighlightSmall") -- an instruction: readable, not dim grey
 wishHint:SetText("Star items in the Catalogue or add them here. Wished by you alone, it is yours on your first win.")
 
 -- Shift-clicking an item while the wishlist box has focus fills it in.
@@ -435,7 +435,7 @@ local function showBenchMenu(owner)
     showFlyout(owner, entries)
 end
 -- Until a player is picked, one hint instead of three greyed-out buttons.
-local pickHint = Text(rpg, "GameFontDisableSmall")
+local pickHint = Text(rpg, "GameFontHighlightSmall") -- an instruction: readable, not dim grey
 pickHint:SetText("Click a player in the list to lock them, make them officer or set their spec.")
 
 -- Options...: the settings and tools nobody needs every night, in one list
@@ -451,7 +451,7 @@ local function showOptions(owner)
     local entries = { { text = "Options" } }
     if running then
         entries[#entries + 1] = {
-            text = "Resync (window out of date)",
+            text = "Refresh raid (window out of date)",
             onClick = function()
                 NS.RequestSync(0)
             end,
@@ -500,8 +500,18 @@ local function showOptions(owner)
     end
     showFlyout(owner, entries)
 end
+-- With no raid running its menu would hold Versions alone: then it is a
+-- Versions button and opens that page at once.
+local function optRunning()
+    local S = NS.S()
+    return S ~= nil and S.phase ~= "ended"
+end
 local optBtn = Button(rpg, "Options...", 90, function(self)
-    showOptions(self)
+    if optRunning() then
+        showOptions(self)
+    else
+        NS.ShowPage("versions")
+    end
 end)
 optBtn:SetPoint("TOPRIGHT", 0, 0)
 local owedText = Text(rpg)
@@ -518,7 +528,10 @@ owedText:SetMaxLines(2)
 Tip(newBtn, "Start a new raid and open it for wishlists. For the group leader and assistants.")
 Tip(beginBtn, "Close wishlists and start handing out loot.")
 Tip(endBtn, "End the raid. It stays in History.")
-Tip(optBtn, "Resync, who has the addon, and for officers: bench, raid chat and the roll timer.")
+Tip(optBtn, function()
+    return optRunning() and "Refresh raid, who has the addon, and for officers: bench, raid chat and the roll timer."
+        or "Who in your group and guild has the addon."
+end)
 Tip(
     resBtn,
     "Add the item in the box to your wishlist: a shift-clicked link, an item ID, or a name from your Catalogue."
@@ -548,6 +561,7 @@ local function refreshRaid(S)
     endBtn:SetShown(NS.IsHost() and S.phase == "live")
     local running = S ~= nil and S.phase ~= "ended"
     optBtn:SetShown(running or lead or officer)
+    optBtn:SetText(running and "Options..." or "Versions")
 
     -- Top to bottom in the order things happen: setup (host), your spec,
     -- your wishlist, then the raid.
@@ -572,7 +586,10 @@ local function refreshRaid(S)
         reserving and (head .. (" (%d of %d)"):format(#mine, Rules.MAX_WISH))
             or (head .. (#mine == 0 and ": none" or ":"))
     )
-    resLabel:SetShown(S ~= nil)
+    -- "Your wishlist last raid: none" read as "you have no wishlist": once a
+    -- raid has ended, the line shows only when there is something on it.
+    local showWish = S ~= nil and (running or #mine > 0)
+    resLabel:SetShown(showWish)
     -- Wishlists close at the first item on the list.
     local resOpen = NS.WishesOpen(S)
     resBox:SetShown(reserving)
@@ -591,6 +608,14 @@ local function refreshRaid(S)
     end
     wishHint:SetShown(reserving and #mine == 0)
 
+    -- The raid below the wishlist: regulars, bench and the player list.
+    -- An ended raid has none of these: "No raid running" means it.
+    local cur = running and S or nil
+    -- With no raid and no group the list would hold only you.
+    local showList = cur ~= nil or IsInGroup()
+    players.frame:SetShown(showList)
+    players.box:SetShown(showList)
+
     -- First names only, unless two players here share one: surnames make
     -- every line twice as long. Hovering a row shows the full name.
     local firstCount = {}
@@ -599,7 +624,7 @@ local function refreshRaid(S)
         for name in pairs(NS.roster) do
             all[name] = true
         end
-        for _, set in ipairs(S and { S.wishes, S.locks, S.bench or {}, S.dry or {} } or {}) do
+        for _, set in ipairs(cur and { cur.wishes, cur.locks, cur.bench or {}, cur.dry or {} } or {}) do
             for name in pairs(set) do
                 all[name] = true
             end
@@ -623,19 +648,19 @@ local function refreshRaid(S)
         end
         return out
     end
-    local first, bench = colored(S and S.dry), colored(S and S.bench)
+    local first, bench = colored(cur and cur.dry), colored(cur and cur.bench)
     local lines = {}
     if #bench > 0 then
         lines[#lines + 1] = "|cff66ccffBench:|r " .. table.concat(bench, ", ")
     end
-    if S and S.phase ~= "reserve" then
+    if cur and cur.phase == "live" then
         -- A count, not the names: the list below marks each regular.
         lines[#lines + 1] = "|cffffd100Regulars roll first tonight:|r "
             .. (
                 #first > 0 and (#first .. (#first == 1 and " player" or " players") .. ", marked Regular below.")
                 or "|cff999999nobody yet (not enough past raids)|r"
             )
-    elseif S then
+    elseif cur then
         -- Wishlists open: who in the group has none yet.
         local none = {}
         for name in pairs(NS.roster) do
@@ -661,7 +686,7 @@ local function refreshRaid(S)
         add(name)
     end
     local won = {}
-    if S then
+    if cur then
         for name in pairs(S.wishes) do
             add(name)
         end
@@ -685,13 +710,14 @@ local function refreshRaid(S)
             return spec and specName(spec) or ""
         end,
         function(name)
-            return S and #Rules.WishList(S, name) or 0
+            return cur and #Rules.WishList(cur, name) or 0
         end,
         function(name)
             return won[name] or 0
         end,
         function(name)
-            return S and ((S.locks[name] and 4 or 0) + (S.host == name and 2 or (S.officers[name] and 1) or 0)) or 0
+            return cur and ((cur.locks[name] and 4 or 0) + (cur.host == name and 2 or (cur.officers[name] and 1) or 0))
+                or 0
         end,
     })
     players:Set(#names, function(r, i)
@@ -701,11 +727,11 @@ local function refreshRaid(S)
         r.cols[1]:SetText(nameOf(name))
         local spec = S and S.specs[name]
         r.cols[2]:SetText(spec and specName(spec) or "|cff999999-|r")
-        r.cols[3]:SetText(wishIcons(S, name))
+        r.cols[3]:SetText(wishIcons(cur, name))
         r.cols[4]:SetText(won[name] and (won[name] .. " won") or "")
         -- Only what sets a player apart: "can roll" on every row hid the rest.
         local st = {}
-        if S then
+        if cur then
             if not NS.roster[name] then
                 st[#st + 1] = (S.bench and S.bench[name]) and "|cff66ccffOn the bench|r"
                     or "|cff999999Not in the group|r"
@@ -759,11 +785,11 @@ local function refreshRaid(S)
     mySpecBtn:SetPoint("TOPLEFT", 8, y)
     y = y - 30
     ruleAt(2, y)
-    rules[2]:SetShown(S ~= nil)
+    rules[2]:SetShown(showWish or showList)
     y = y - 10
     -- The label with the box beside it while open, then the items.
     resLabel:SetPoint("TOPLEFT", 0, y - (reserving and 4 or 0))
-    if S then
+    if showWish then
         y = y - (reserving and 28 or 20)
         for i, b in ipairs(wishBtns) do
             b:SetPoint("TOPLEFT", 8 + (i - 1) * WISH_W, y)
@@ -772,7 +798,7 @@ local function refreshRaid(S)
         y = y - ((#mine > 0 or reserving) and 22 or 0)
     end
     ruleAt(3, y)
-    rules[3]:SetShown(S ~= nil)
+    rules[3]:SetShown(showWish and showList)
     y = y - 10
     local asking = resOpen and (officer or NS.IsLeadOrAssist(me))
     askBtn:SetShown(asking)
@@ -933,6 +959,9 @@ do
         end)
         cat:SetPoint("RIGHT", done, "LEFT", -6, 0)
         Tip(cat, "Open the Catalogue: every drop seen, from every raid.")
+        if UI.dressWindow then -- RLC_Daylight.lua: the main window's look
+            UI.dressWindow(win)
+        end
     end
     -- On every NS.Refresh (RLC_UI.lua): item names arrive, the raid starts.
     function UI.wishWindow(S)

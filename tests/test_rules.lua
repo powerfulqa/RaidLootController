@@ -220,7 +220,8 @@ do
     check(it.restrict[A] and it.restrict[C] and not it.restrict[B], "regular reservers roll first")
     check(note == "Regulars who wished for it roll first.", "regulars-first wishlist announced")
     check(
-        R.WhyNot(client, it, B, CLASS[B]) == "Wishers without an item roll first, regulars before others.",
+        R.WhyNot(client, it, B, CLASS[B])
+            == "You wished for it, but wishers without an item roll first (regulars before others).",
         "a newcomer reserver is told why"
     )
     check(R.WhyNot(client, it, HOST, CLASS[HOST]):find("It was on wishlists"), "a non-reserver keeps the old line")
@@ -1830,7 +1831,7 @@ do -- W1: Why can't I? names the one rule in the way
     S = S0()
     check(R.WhyNot(S, it({ mode = "reserve", restrict = { [B] = true } }), A, 1):find("wishlists"), "W1: wishlisted")
     S.dry[B] = true
-    check(R.WhyNot(S, it({ restrict = { [B] = true } }), A, 1):find("regulars first"), "W1: regulars first")
+    check(R.WhyNot(S, it({ restrict = { [B] = true } }), A, 1):find("Regulars roll first"), "W1: regulars first")
     check(R.WhyNot(S, it({ restrict = { [C] = true } }), A, 1):find("tied"), "W1: a tie")
 end
 

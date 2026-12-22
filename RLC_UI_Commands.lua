@@ -51,8 +51,14 @@ local function refreshCommands()
     local width = cmdScroll:GetWidth()
     cmdChild:SetWidth(width)
     cmdHeader:SetWidth(width)
+    -- The page name first: the Help tab stays lit while this page is open.
+    -- Roles belong to a raid, so with none running there is no role to name.
+    local S = NS.S()
     cmdHeader:SetText(
-        "You are: " .. NS.Kit.COLOR.section .. NS.RoleName() .. "|r. Run does it now. How shows what to type."
+        NS.Kit.COLOR.section
+            .. "Commands|r   |cffffffff"
+            .. ((S and S.phase ~= "ended") and ("You are: " .. NS.RoleName() .. ".") or "No raid running: raid commands show once one starts.")
+            .. "|r"
     )
     local y = -4 - cmdHeader:GetStringHeight() - 6
     for _, section in ipairs(SECTIONS) do
@@ -111,6 +117,8 @@ local function refreshCommands()
         head.text:SetShown(any)
     end
     cmdChild:SetHeight(-y + 8)
+    -- As NS.UI.List: the template keeps its bar while the page fits.
+    cmdScroll.ScrollBar:SetShown(-y + 8 > cmdScroll:GetHeight())
 end
 
 UI.refresh.commands = refreshCommands

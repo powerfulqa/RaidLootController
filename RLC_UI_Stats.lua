@@ -9,11 +9,6 @@ local Text, List, page = UI.Text, UI.List, UI.page
 -- fairly. Free rolls are counted apart, as leftovers nobody needed.
 
 local sp = page("stats")
-local statsHelp = Text(sp, "GameFontDisableSmall")
-statsHelp:SetPoint("BOTTOMLEFT", 0, 4)
-statsHelp:SetPoint("BOTTOMRIGHT", 0, 4)
-statsHelp:SetWordWrap(true)
-statsHelp:SetText("Hover a player to see what they won, or a heading to see what it counts.")
 local statsList = List(sp, 696, 360, { 140, 45, 45, 60, 45, 60, 55, 90 }, false, nil, {
     "Player",
     "Raids",
@@ -81,7 +76,13 @@ local function attendance(history)
     return att, counting
 end
 statsList.frame:SetPoint("TOPLEFT", 4, -20)
-statsList.frame:SetPoint("BOTTOMRIGHT", -26, 30)
+statsList.frame:SetPoint("BOTTOMRIGHT", -26, 6)
+-- Why the list is empty, in the middle of it (as on the Catalogue). The
+-- hover hint that sat under the list is in the tab's line at the top.
+local statsEmpty = Text(statsList.frame, "GameFontDisable", "CENTER")
+statsEmpty:SetPoint("LEFT", 20, 0)
+statsEmpty:SetPoint("RIGHT", -20, 0)
+statsEmpty:SetWordWrap(true)
 statsList.onEnter = function(row, name)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(NS.ColorName(name))
@@ -136,6 +137,7 @@ local function refreshStats()
         names[#names + 1] = name
     end
     table.sort(names)
+    statsEmpty:SetText(#names == 0 and "No stats yet. They fill in as raids are played." or "")
     -- Items per raid: over raids attended, or raids seen in when that is
     -- more (wins in small raids that do not count for attendance).
     local function raids(name)

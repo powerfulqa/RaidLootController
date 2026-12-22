@@ -691,7 +691,7 @@ function Rules.WhyNot(S, item, name, classID)
     if item.restrict and not item.restrict[name] then
         if item.mode == "reserve" then
             if item.itemID and Rules.Wished(S, name, item.itemID) then
-                return "Wishers without an item roll first, regulars before others."
+                return "You wished for it, but wishers without an item roll first (regulars before others)."
             end
             return "It was on wishlists. Only the players who wished for it roll."
         end
@@ -701,7 +701,7 @@ function Rules.WhyNot(S, item, name, classID)
         end
         if dry then
             -- A tie among regulars looks the same: word it for both.
-            return "Only some players roll this round: regulars first, or a tie roll-off."
+            return "Regulars roll first on this one, or only tied players roll again."
         end
         return "Only the players who tied roll again."
     end

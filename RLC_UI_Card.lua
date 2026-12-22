@@ -393,11 +393,11 @@ function UI.card(S)
     if item.state == "interest" then
         timer.total = item.mode == "reserve" and 0 or Rules.InterestWait(S)
         timer.endAt = GetTime() + (timer.total - up)
-        timer.during, timer.after = "Rolls can be called in %ds", "Waiting for the host to call rolls"
+        timer.during, timer.after = "Rolls can be called in %ds", "Waiting for rolls to be called"
     elseif item.state == "rolling" then
         timer.total = Rules.RollWait(S)
         timer.endAt = GetTime() + (timer.total - open)
-        timer.during, timer.after = "The roll can close in %ds", "Waiting for the host to close the roll"
+        timer.during, timer.after = "The roll can close in %ds", "Waiting for the roll to close"
     else
         timer.total, timer.after = 0, "Done"
     end

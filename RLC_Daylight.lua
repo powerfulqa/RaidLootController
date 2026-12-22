@@ -1,5 +1,6 @@
--- RLC_Daylight.lua: when DaylightUI is installed, the window, its flyout, the roll card and the
--- copy window adopt its look (through its public API only). Turn it off with
+-- RLC_Daylight.lua: when DaylightUI is installed, the window, its flyout, the roll card, the
+-- copy window, the Yes/No box, Import raids and the Ask for wishlists popup adopt its look
+-- (through its public API only). Turn it off with
 -- /rlc daylight (saved as RaidLootControllerDB.daylightLook); that takes a
 -- /reload to switch back. Without DaylightUI this file does nothing.
 local DUI = rawget(_G, "DaylightUI")
@@ -77,6 +78,28 @@ local function skinMain()
         fly:HookScript("OnShow", function()
             schedule(fly)
         end)
+    end
+
+    -- The Yes/No box, made at load: dressed like the flyout.
+    local confirm = _G.RaidLootControllerConfirm
+    if confirm then
+        confirm:SetBackdrop(nil)
+        kit.Panel(confirm)
+        confirm:HookScript("OnShow", function()
+            schedule(confirm)
+        end)
+    end
+
+    -- Import raids and the Ask for wishlists popup are made on first use;
+    -- their builders call this.
+    NS.UI.dressWindow = function(w)
+        if enabled() then
+            kit.Window(w)
+            w:HookScript("OnShow", function()
+                schedule(w)
+            end)
+            schedule(w)
+        end
     end
 
     -- The roll card keeps its own shell (its edge is the item's quality

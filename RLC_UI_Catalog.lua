@@ -35,7 +35,23 @@ local search = UI.InputBox(cp, 230, "Search by name or ID", function()
 end)
 search:SetPoint("TOPLEFT", 8, -2)
 local CAT_SHOWN_MAX = 200
-local specBtn = Button(cp, "My spec: off", 92, function()
+-- The filters are the game's own tick boxes: a button reading "Wishlist:
+-- off" was read as "my wishlist is off". The redraw sets each tick from
+-- its filter, so a refused click unticks again.
+local function tickBox(label, onClick)
+    local cb = CreateFrame("CheckButton", nil, cp, "UICheckButtonTemplate")
+    cb:SetSize(24, 24)
+    cb.Text:SetFontObject("GameFontHighlightSmall")
+    cb.Text:SetText(label)
+    cb:SetHitRectInsets(0, -(cb.Text:GetStringWidth() + 4), 0, 0) -- the label clicks too
+    cb:SetScript("OnClick", function()
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+        onClick()
+        NS.Refresh()
+    end)
+    return cb
+end
+local specBtn = tickBox("My spec", function()
     if not catSpec and not NS.Specs.Mine() then
         NS.Notice("Your spec is not known yet. Pick it on the Raid tab.")
         return
@@ -46,14 +62,12 @@ local specBtn = Button(cp, "My spec: off", 92, function()
         catBoss, catItem = nil, nil -- every boss: what could I wish for?
         search:SetText("")
     end
-    NS.Refresh()
 end)
-specBtn:SetPoint("LEFT", search, "RIGHT", 10, 0)
-local wishOnlyBtn = Button(cp, "Wishlist: off", 96, function()
+specBtn:SetPoint("LEFT", search, "RIGHT", 8, 0)
+local wishOnlyBtn = tickBox("Wishlist only", function()
     catWish = not catWish
-    NS.Refresh()
 end)
-wishOnlyBtn:SetPoint("LEFT", specBtn, "RIGHT", 4, 0)
+wishOnlyBtn:SetPoint("LEFT", specBtn.Text, "RIGHT", 10, 0)
 -- Wished items are saved per character (NS.Wish, by item ID), named in
 -- chat when they drop (RLC_Catalog.lua) and marked on item tooltips. While
 -- a raid in their instance takes wishlists, they are its wishlist.
@@ -75,7 +89,7 @@ local wishBtn = Button(cp, "Wish", 70, function()
         end
     end
 end)
-wishBtn:SetPoint("LEFT", wishOnlyBtn, "RIGHT", 4, 0)
+wishBtn:SetPoint("LEFT", wishOnlyBtn.Text, "RIGHT", 12, 0)
 
 -- itemID -> lower-case name, kept once the game knows it: a search reads
 -- every record, so it should not ask the item API for each again. A miss is
@@ -181,15 +195,17 @@ catItems.onRightClick = function(rec)
     end
 end
 catItems.frame:SetPoint("TOPLEFT", 270, -46)
-catItems.frame:SetPoint("BOTTOMLEFT", cp, "BOTTOMLEFT", 270, 58)
-catItems.frame:SetPoint("BOTTOMRIGHT", cp, "BOTTOMRIGHT", -26, 58)
+catItems.frame:SetPoint("BOTTOMLEFT", cp, "BOTTOMLEFT", 270, 34)
+catItems.frame:SetPoint("BOTTOMRIGHT", cp, "BOTTOMRIGHT", -26, 34)
+-- In a search the second column names each item's boss (see drawLists).
+local dropHead = catItems.headers[2].text
 -- Slim lines: bosses | the boss's items, and above the buttons.
 local split = UI.Rule(cp, true)
 split:SetPoint("TOPLEFT", 264, -30)
 split:SetPoint("BOTTOMLEFT", 264, 0)
 local overBtns = UI.Rule(cp)
-overBtns:SetPoint("BOTTOMLEFT", 270, 52)
-overBtns:SetPoint("BOTTOMRIGHT", 0, 52)
+overBtns:SetPoint("BOTTOMLEFT", 270, 28)
+overBtns:SetPoint("BOTTOMRIGHT", 0, 28)
 -- Why the list is empty, in the middle of it, so a blank list never just looks broken.
 local catEmpty = Text(catItems.frame, "GameFontDisable", "CENTER")
 catEmpty:SetPoint("LEFT", 20, 0)
@@ -248,13 +264,13 @@ local catAsk = Button(cp, "Ask guild", 90, function()
     NS.AskVersions(true) -- so everyone with the addon shows on the Versions page
     NS.Notice("Asked your guild and group for loot they have seen.", true)
 end)
-catAsk:SetPoint("BOTTOMLEFT", 266, 22)
+catAsk:SetPoint("BOTTOMLEFT", 266, 0)
 -- boss: a tree row { instID, bossKey }. Also Alt + right-click on the row.
 local function forgetBoss(boss)
     local inst = boss and NS.DB.catalog[boss.instID]
     local rec = inst and inst.b[boss.bossKey]
     if rec then
-        NS.Confirm("Forget every drop seen for " .. rec.name .. "?", function()
+        NS.Confirm("Forget every drop seen for " .. rec.name .. " (" .. inst.name .. ")?", function()
             if inst.b[boss.bossKey] ~= rec then
                 return -- gone already
             end
@@ -275,23 +291,34 @@ tree.onRightClick = function(row)
         forgetBoss(row)
     end
 end
-local catForget = Button(cp, "Forget boss", 100, function()
-    forgetBoss(catBoss)
+-- Loot other players' addons shared: forget it all, keep what you saw.
+local function forgetShared()
+    NS.Confirm("Forget all loot other players' addons shared with you? What you saw drop yourself stays.", function()
+        local dropped = Catalog.ForgetHeard(NS.DB.catalog) or 0
+        catBoss, catItem = nil, nil
+        NS.Notice("Kept only loot you saw yourself. Dropped " .. dropped .. " shared items.", true)
+        NS.Refresh()
+    end)
+end
+-- Rare and destructive: one menu at the end of the row, each entry with
+-- its own Yes/No. Alt + right-click on a boss or an item forgets that one.
+local catForget = Button(cp, "Forget...", 90, function(self)
+    local entries = { { text = "Forget" } }
+    local inst = catBoss and NS.DB.catalog[catBoss.instID]
+    if inst and inst.b[catBoss.bossKey] then
+        entries[#entries + 1] = {
+            text = "The picked boss",
+            onClick = function()
+                forgetBoss(catBoss)
+            end,
+        }
+    end
+    if Catalog.ForgetHeard then
+        entries[#entries + 1] = { text = "Loot shared by others", onClick = forgetShared }
+    end
+    UI.showFlyout(self, entries)
 end)
 catForget:SetPoint("LEFT", catAsk, "RIGHT", 6, 0)
--- Heard counts come from other players' addons; this keeps only what you saw.
-local catForgetHeard = Button(cp, "Forget heard", 100, function()
-    if Catalog.ForgetHeard then
-        NS.Confirm("Forget all loot heard from other players?", function()
-            local dropped = Catalog.ForgetHeard(NS.DB.catalog) or 0
-            catBoss, catItem = nil, nil
-            NS.Notice("Kept only loot you saw yourself. Dropped " .. dropped .. " heard items.", true)
-            NS.Refresh()
-        end)
-    end
-end)
-catForgetHeard:SetPoint("LEFT", catForget, "RIGHT", 6, 0) -- rare and destructive: not up top
-catForgetHeard:SetShown(Catalog.ForgetHeard ~= nil)
 Tip(
     specBtn,
     "Show only items that suit your loot spec. With no boss picked, it lists them from every boss: handy for building a wishlist."
@@ -302,14 +329,10 @@ Tip(
     "Star the picked item (up to 5 per raid instance). Your stars are your wishlist for a raid where they drop, and you are told when one drops."
 )
 Tip(catAsk, "Ask your guild and group for drops you have not seen, and who has the addon.")
-Tip(catForget, "Delete this boss and its drops from your Catalogue.")
-Tip(catForgetHeard, "Delete everything other players' addons sent you. What you saw drop yourself stays.")
-local catHelp = Text(cp, "GameFontDisableSmall")
-catHelp:SetPoint("BOTTOMLEFT", 270, 4)
-catHelp:SetPoint("BOTTOMRIGHT", 0, 4)
-catHelp:SetWordWrap(true)
-catHelp:SetMaxLines(2) -- the buttons sit right above it
-local CAT_MORE = "Showing the first " .. CAT_SHOWN_MAX .. " matches. Type more to narrow it."
+Tip(
+    catForget,
+    "Delete the picked boss and its drops, or all loot other players' addons shared with you (what you saw yourself stays)."
+)
 
 local sortedBosses = Catalog.SortedBosses
 
@@ -324,11 +347,14 @@ local function drawLists()
         return cat[a].name < cat[b].name
     end)
     -- One section per group size (0: not known), each in name order.
-    local bySize = {}
+    local bySize, pickedSize = {}, nil
     for _, instID in ipairs(insts) do
         local size = Catalog.SizeOf(cat[instID], instID) or 0
         bySize[size] = bySize[size] or {}
         table.insert(bySize[size], instID)
+        if catBoss and catBoss.instID == instID then
+            pickedSize = size
+        end
     end
     local rows = {}
     local sizes = { unpack(Catalog.SIZES) }
@@ -356,12 +382,15 @@ local function drawLists()
                     .. (row.size > 0 and row.size .. "-man" or "Size not known")
                     .. "|r"
             )
-            return false
+            -- Folded with the picked boss inside: lit, as the game's own
+            -- lists light a closed parent. Unlit, the boss in view on the
+            -- right was taken for another one still open (seen 2026-12-22).
+            return sizesClosed()[row.size] == true and pickedSize == row.size
         end
         local inst = cat[row.instID]
         if row.bossKey == nil then
             r.cols[1]:SetText("  " .. (expanded[row.instID] and "- " or "+ ") .. "|cffffd100" .. inst.name .. "|r")
-            return false
+            return not expanded[row.instID] and catBoss ~= nil and catBoss.instID == row.instID
         end
         local boss = inst.b[row.bossKey]
         r.cols[1]:SetText("       " .. boss.name .. " |cff999999(" .. boss.kills .. " kills)|r")
@@ -387,7 +416,8 @@ local function drawLists()
     local wish = NS.Wish()
     local shown = {}
     -- My spec with no boss picked: every item, across all bosses.
-    if query ~= "" or catWish or (catSpec and not catBoss) then
+    local listing = query ~= "" or catWish or (catSpec and not catBoss)
+    if listing then
         local key = table.concat({ query, tostring(cat), catRev, tostring(catWish), NS.wishGen, tostring(wish) }, "\0")
         if key ~= catSearchKey then
             catSearchKey, catSearchHits = key, {}
@@ -421,9 +451,10 @@ local function drawLists()
                 if rec.n == 0 then
                     label = "|cff808080not seen yet|r" -- on the raid's loot list (Catalog.LIST)
                 elseif on == 0 then
-                    label = catBoss.bossKey == 0 and ("seen " .. rec.n .. "x")
-                        or string.format("%d of %d kills", rec.n, boss.kills)
-                    label = "|cff808080" .. label .. "|r" -- grey says heard (footer)
+                    -- Only other players' addons saw it: said in words, not by the grey alone.
+                    label = catBoss.bossKey == 0 and ("heard " .. rec.n .. "x")
+                        or string.format("heard %d of %d", rec.n, boss.kills)
+                    label = "|cff808080" .. label .. "|r"
                 elseif catBoss.bossKey == 0 then
                     label = "seen " .. on .. "x"
                 else
@@ -460,7 +491,12 @@ local function drawLists()
     for i = #shown, CAT_SHOWN_MAX + 1, -1 do
         shown[i] = nil
     end
-    catHelp:SetText(more and CAT_MORE or "")
+    -- A search lists items from many bosses: its second column names the boss.
+    dropHead:SetText(listing and "Boss" or "Dropped")
+    if more ~= (UI.catMore == true) then
+        UI.catMore = more
+        NS.Refresh() -- the tab's hint line says the list stops short
+    end
     table.sort(shown, function(a, b)
         if a.rec.n ~= b.rec.n then
             return a.rec.n > b.rec.n
@@ -472,7 +508,7 @@ local function drawLists()
             return itemKey(e.rec.s)
         end,
         function(e)
-            return e.rec.n
+            return listing and e.label or e.rec.n
         end,
         function(e)
             return e.rec.t
@@ -594,9 +630,8 @@ local function refreshCatalog()
     end
 
     local wish = NS.Wish()
-    catForget:SetEnabled(catBoss ~= nil)
-    specBtn:SetText(catSpec and "My spec: on" or "My spec: off")
-    wishOnlyBtn:SetText(catWish and "Wishlist: on" or "Wishlist: off")
+    specBtn:SetChecked(catSpec == true)
+    wishOnlyBtn:SetChecked(catWish == true)
     wishBtn:SetEnabled(catItem ~= nil)
     wishBtn:SetText(catItem and wish[Rules.ItemIDOf(catItem)] and "Unwish" or "Wish")
 end

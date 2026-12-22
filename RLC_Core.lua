@@ -1447,7 +1447,7 @@ end
 function NS.Act(...)
     local req = { ... }
     if not NS.S() then
-        NS.Notice("No raid session. The raid leader or an assistant starts one from the Raid tab.")
+        NS.Notice("No raid running. The raid leader or an assistant starts one from the Raid tab.")
         return
     end
     if NS.IsHost() then
@@ -1522,14 +1522,14 @@ end
 -- Start a new raid session with us as host.
 function NS.NewSession(title)
     if IsInGroup() and not UnitIsGroupLeader("player") and not UnitIsGroupAssistant("player") then
-        NS.Notice("Only the raid leader or an assistant can start a raid session.")
+        NS.Notice("Only the raid leader or an assistant can start a raid.")
         return
     end
     local me = NS.Me()
     local t = GetServerTime()
     NS.ApplyOps({ { "NEW", me .. "-" .. t, me, title ~= "" and title or (GetInstanceInfo() or "Raid"), t } }, true)
     NS.Announce(
-        "New raid session. Open /rlc to make your wishlist (up to 5 items) before the raid starts. No addon? Whisper me: !rlc wish <item>"
+        "New raid started. Open /rlc to make your wishlist (up to 5 items) before the raid starts. No addon? Whisper me: !rlc wish <item>"
     )
     NS.Specs.Report(true)
     NS.SyncWishes()
@@ -1939,7 +1939,7 @@ NS.Commands = {
         end,
         fn = function()
             if NS.RequestSync() then
-                NS.Print("Asked the raid host for the current session.")
+                NS.Print("Asked the raid host to send the raid again.")
             else
                 NS.Print("Already asked the raid host in the last 30 seconds.")
             end

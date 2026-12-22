@@ -23,7 +23,7 @@ the end as open until someone ticks it off in a real group.
 | `RLC_Specs.lua` | Which specs an item suits (armor, weapon and stat-group rules; pure `SuitedSpecs`, tested) and the player's own spec from talents (`C_Traits`, tab with the most points) or picked by hand. Own rules, not stat weights: weights cannot tell a hunter from a rogue. `Specs.Explain` puts the same per-spec check (`judge`) in words for the Why can't I? window (`UI.WhyText` in `RLC_UI.lua`, the fifth click in a row). |
 | `RLC_Help.lua` | The Help tab: Q&A entries in collapsible sections with search (the WoWClearance help pattern). A page like the others (`NS.UI.page`, `UI.refresh.help`). Update it with any player-facing change. |
 | `RLC_Demo.lua` | `/rlc demo`: swaps `NS.DB` for an in-memory fake raid, history and catalogue; `RLC_Net` sends nothing while it is on. `/rlc groupdemo` (leader or assistant): the same raid for the group. `Demo.group` names its host; joiners swap in the fake history and catalogue and get the raid as a snapshot, all on prefix `RLCD`. No master loot or trade fill in any demo. `tests/test_demo.lua` builds it; `tests/test_load.lua` runs a group demo from both sides. |
-| `RLC_Daylight.lua` | DaylightUI look, through its public API only (`DaylightUI/API.md` in the game's AddOns folder; `API.major == 1`). Loads last and returns at once without DaylightUI. Skins the window, flyout and copy window (`Kit.Window`, `Kit.Auto` after each `NS.Refresh`), leaves `UI.nextBox` its own border, and adds `/rlc daylight` to `NS.Commands` (`RaidLootControllerDB.daylightLook`, on unless false). |
+| `RLC_Daylight.lua` | DaylightUI look, through its public API only (`DaylightUI/API.md` in the game's AddOns folder; `API.major == 1`). Loads last and returns at once without DaylightUI. Skins the window, flyout, copy window and Yes/No box, and Import raids and the Ask for wishlists popup through `UI.dressWindow`, which their builders call (`Kit.Window`, `Kit.Auto` after each `NS.Refresh`), leaves `UI.nextBox` its own border, and adds `/rlc daylight` to `NS.Commands` (`RaidLootControllerDB.daylightLook`, on unless false). |
 | `RLC_UI.lua` | The window (resizable, size saved in `RaidLootControllerDB.window`), the shared widgets (`NS.UI`: `Text`, `Button`, `List`, `InputBox`, `ItemTooltip`, `page`, `itemKey`), the redraw dispatch (`UI.refresh[tab](S)`, for every tab including Loot, Raid and Help), the Loot page, the next-step glow that ties Loot and Raid together (`UI.STEP_BUTTON`; the Raid page adds its buttons), the copy window (`NS.ShowCopy`), the spec menus, the minimap button and the tab views (`NS.FullView`; More / Less saves `showAll`). |
 | `RLC_UI_Raid.lua`, `RLC_UI_History.lua`, `RLC_UI_Stats.lua`, `RLC_UI_Catalog.lua`, `RLC_UI_Versions.lua`, `RLC_UI_Commands.lua` | One page each, loaded after `RLC_UI.lua`. Each builds its page from `NS.UI` and sets `UI.refresh[page key]` to its redraw. A new tab is a new file like these (plus its line in the `.toc` and in `TABS`). Versions and Commands have no tab: `PARENT_TAB` in `RLC_UI.lua` lights Raid / Help for them, and buttons on those pages open them. The Commands page renders `NS.Commands` (in `RLC_Core.lua`, the single list behind `/rlc`, `/rlc help` and the Run buttons; `when(S)` filters by role). Add a slash command there, never as a new `if` in the handler. `RLC_UI_Raid.lua` also holds the wishlist box, Pick... and the Ask for wishlists popup (`NS.OnWishAsk`); `RLC_UI_Catalog.lua` search uses `Catalog.FindItems` (name or ID). |
 | `RLC_UI_Card.lua` | The roll card: a small movable window that pops up when an item goes up (window closed too) and stays 8 s after the win. Item, a timer bar for `Rules.INTEREST_MIN` / `ROLL_MIN` (from `UI.upFor`), a summary line, the players best roll first with roll bars, the winner lit, I want this and Roll. `RLC_UI.lua`'s `refreshNow` calls `UI.card(S)` before its hidden-window return. `/rlc card` (`DB.rollCard`) turns it off. |
@@ -707,6 +707,34 @@ only from the session host (and `NEW` only from a leader or assistant).
     came back unchanged on `WHISPER` to self and on `PARTY` (own echo).
     Still open: a second copy receiving pieces, and the group demo / late
     join counts.
+
+51. UI alignment round (2026-12-22, from screenshots of every page),
+    unmeasured in game:
+    - Catalogue: a folded size section, or a folded instance, holding the
+      picked boss is lit in the tree (the screenshot showed Hyjal's Trash
+      under a lit Onyxia). In a search the second heading reads "Boss".
+      My spec and Wishlist only are native tick boxes
+      (`UICheckButtonTemplate`, label clickable via `SetHitRectInsets`).
+      Forget... opens a menu (The picked boss, Loot shared by others); the
+      boss confirm names the instance. Shared drop counts read "heard Nx".
+    - Delete raid on the last raid clears it as the saved session too, so
+      it stays gone after `/reload`; it is greyed for a raid still running.
+    - With no raid running: the title reads "Raid Loot Controller" alone,
+      the Raid tab has no regulars line, bench or old player list (a raider
+      alone sees neither the list nor the wishlist box), the Loot tab shows
+      "No raid running" and none of the last raid's items, and Options... is
+      a Versions button that opens the page. Options' Resync reads Refresh raid.
+    - Loot, Catalogue and History put their split at x 264; list headers
+      are 16 px; the spec flyout and the Yes/No box have a solid dark
+      backing; the wishlist, Pick and Import hints are white, not grey.
+    - Buttons on Catalogue, History and Versions sit bottom left at the same
+      height, under a slim rule; Stats and the Catalogue lost their footer
+      lines (hints in the top box). History and Stats say why they are empty.
+    - DaylightUI dresses Import raids, the Ask for wishlists popup and the
+      Yes/No box like the main window.
+    - Help and Commands hide their scroll bar while the page fits; Commands
+      and Versions start with the page name; a menu opening hides the
+      button's tooltip.
 
 ## Dev tooling
 

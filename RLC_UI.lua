@@ -42,12 +42,14 @@ end
 -- What a button does, shown when the mouse is over it: its label as the
 -- title, then `text`. Shown on a greyed-out button too, which is when a
 -- player most wants to know.
+-- text: a string, or a function for a button whose job follows the state.
 local function Tip(button, text)
     button:SetMotionScriptsWhileDisabled(true)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(self:GetText())
-        GameTooltip:AddLine(text, 1, 1, 1, true)
+        -- A tick box keeps its label in .Text, not on the button itself.
+        GameTooltip:AddLine(self:GetText() or (self.Text and self.Text:GetText()) or "")
+        GameTooltip:AddLine((type(text) == "function" and text() or text) or "", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", GameTooltip_Hide)
@@ -269,6 +271,14 @@ local BACKDROP = {
     edgeSize = 12,
     insets = { left = 3, right = 3, top = 3, bottom = 3 },
 }
+-- A solid fill under a popup's own backdrop: a UI skin's lighter panel
+-- (DaylightUI) let the page show through the spec menu (seen 2026-12-22).
+local function solidBacking(frame)
+    local bg = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+    bg:SetPoint("TOPLEFT", 3, -3)
+    bg:SetPoint("BOTTOMRIGHT", -3, 3)
+    bg:SetColorTexture(0, 0, 0, 0.9)
+end
 
 -- Lowest item level among a worn value ("item:1,item:2"), or nil. Kept per
 -- worn value once every item in it is known: the people list redraws on
@@ -360,7 +370,7 @@ local function List(parent, w, h, cols, withIcon, onClick, headers)
     box:SetBackdropBorderColor(0.4, 0.35, 0.25, 1)
 
     local rows = {}
-    local list = { frame = sf, headers = {} }
+    local list = { frame = sf, headers = {}, box = box } -- box: the edge, hidden with the list by a page that hides it
 
     -- Column widths are minimums. A list stretched by its anchors (a
     -- resized window) shares the extra width out in proportion.
@@ -401,7 +411,7 @@ local function List(parent, w, h, cols, withIcon, onClick, headers)
         for c in ipairs(cols) do
             if headers[c] and headers[c] ~= "" then
                 local hdr = CreateFrame("Button", nil, sf)
-                hdr:SetHeight(14)
+                hdr:SetHeight(16) -- the click target, inside the box's 18 px header strip
                 hdr:EnableMouse(false)
                 hdr.text = hdr:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
                 hdr.text:SetPoint("LEFT")
@@ -672,7 +682,8 @@ end
 -- With onType (a function, or true) it asks for a line of text instead:
 -- OK / Cancel, fn(text) on OK, and onType(edit) after each typed change.
 do
-    local box = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    -- Named for RLC_Daylight.lua, which dresses it like the flyout.
+    local box = CreateFrame("Frame", "RaidLootControllerConfirm", UIParent, "BackdropTemplate")
     box:SetSize(360, 100)
     box:SetPoint("CENTER", f)
     box:SetFrameStrata("FULLSCREEN_DIALOG") -- over the Import window and the copy window
@@ -681,6 +692,7 @@ do
     box:EnableMouse(true) -- clicks stop here, not on the page under it
     box:SetBackdrop(BACKDROP)
     box:SetBackdropColor(0, 0, 0, 0.95)
+    solidBacking(box)
     box:Hide()
     local text = Text(box, "GameFontHighlight", "CENTER")
     text:SetPoint("TOPLEFT", 16, -16)
@@ -1180,7 +1192,9 @@ local lp = page("loot")
 local selKey, selPlayer
 local rowGlowKey -- the queue row that glows: the next step is on an item not selected
 
-local queue = List(lp, 280, 300, { 150, 90 }, true, function(item)
+-- The panes split at x = 264 on Loot, History and the Catalogue alike, so
+-- the line does not jump when you switch tabs.
+local queue = List(lp, 260, 300, { 120, 86 }, true, function(item)
     selKey = item.key
     selPlayer = nil
     NS.Refresh()
@@ -1200,17 +1214,17 @@ AddGlow(addLootBtn)
 -- Right side: the selected item.
 -- Shown on the right while there is no item to show.
 local emptyText = Text(lp, "GameFontHighlight")
-emptyText:SetPoint("TOPLEFT", 310, -30)
+emptyText:SetPoint("TOPLEFT", 282, -30)
 emptyText:SetPoint("TOPRIGHT", -10, -30)
 emptyText:SetWordWrap(true)
 emptyText:SetSpacing(4)
 
 local rp = CreateFrame("Frame", nil, lp)
-rp:SetPoint("TOPLEFT", 300, -8)
+rp:SetPoint("TOPLEFT", 272, -8)
 rp:SetPoint("BOTTOMRIGHT")
 local lootSplit = UI.Rule(lp, true)
-lootSplit:SetPoint("TOPLEFT", 292, -4)
-lootSplit:SetPoint("BOTTOMLEFT", 292, 0)
+lootSplit:SetPoint("TOPLEFT", 264, -4)
+lootSplit:SetPoint("BOTTOMLEFT", 264, 0)
 
 local bigIcon = CreateFrame("Button", nil, rp)
 bigIcon:SetSize(36, 36)
@@ -1372,7 +1386,9 @@ end
 local queueSig -- what the queue list was last built from
 local MINE = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t "
 local function refreshLoot(S)
-    local order = S and S.order or {}
+    -- An ended raid's items are History's: the Raid tab says no raid is running.
+    local live = S ~= nil and S.phase ~= "ended"
+    local order = live and S.order or {}
     local mySpec = S and S.specs[NS.Me()]
     -- The queue only changes with items, states, winners, the selection, the
     -- sort, our spec or item data arriving; a want or a roll alone leaves it.
@@ -1442,14 +1458,16 @@ local function refreshLoot(S)
     people.frame:SetPoint("BOTTOMLEFT", rp, "BOTTOMLEFT", 4, py)
     people.frame:SetPoint("BOTTOMRIGHT", rp, "BOTTOMRIGHT", -26, py)
 
-    local item = S and selKey and S.items[selKey]
+    local item = live and selKey and S.items[selKey] or nil
     rp:SetShown(item ~= nil)
     emptyText:SetShown(item == nil)
     if not S then
         emptyText:SetText(
-            "No raid session yet.\n\nThe raid leader starts one on the Raid tab with New raid. "
+            "No raid yet.\n\nThe raid leader starts one on the Raid tab with New raid. "
                 .. "Then everyone can make a wishlist there before the raid starts."
         )
+    elseif not live then
+        emptyText:SetText("No raid running.\n\nThe last raid's loot is in History.")
     elseif not item then
         emptyText:SetText(
             "No items yet.\n\nWhen a boss dies, the master looter adds the loot here. "
@@ -1612,6 +1630,7 @@ flyout:SetClampedToScreen(true)
 flyout:EnableMouse(true)
 flyout:SetBackdrop(BACKDROP)
 flyout:SetBackdropColor(0, 0, 0, 0.92)
+solidBacking(flyout)
 flyout.rows = {}
 flyout:Hide()
 -- A click anywhere outside the list and its button closes it. Not in
@@ -1651,6 +1670,7 @@ local function showFlyout(owner, entries, radio)
         return
     end
     flyout.owner, flyout.radio = owner, radio
+    GameTooltip:Hide() -- the button's tooltip would sit over the tab row beside the open menu
     local col, y, tall = 0, 0, 0
     for i, e in ipairs(entries) do
         local r = flyout.rows[i]
@@ -1911,7 +1931,7 @@ local function myStep(S)
         later(wait)
     end
     if not live and IsInRaid() and UnitIsGroupLeader("player") then
-        return { id = "new", tab = "raid", text = "Next: click New raid to start a loot session." }
+        return { id = "new", tab = "raid", text = "Next: click New raid to start a raid." }
     end
 
     -- Your loot spec: confirmed before the start, or at least known.
@@ -1992,7 +2012,12 @@ local UP_TIPS = {
 local TAB_TIPS = {
     raid = function(S)
         if not S or S.phase == "ended" then
-            return "No raid running. The raid leader starts one here with New raid."
+            -- The same test as the Raid tab's New raid button (canLead and the full view).
+            local lead = not IsInGroup() or UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")
+            if lead and NS.FullView() then
+                return "No raid running. Start one here with New raid."
+            end
+            return "No raid running. Pick your loot spec now, and star items you want in the Catalogue."
         elseif S.phase == "reserve" then
             return "Wishlists are open: up to 5 items. Wished by you alone, an item is yours if it is your first win. Wished by several, they roll."
         end
@@ -2005,17 +2030,23 @@ local TAB_TIPS = {
         return "Items from each boss show here during a raid. Pick one to see who it suits."
     end,
     history = function()
+        if next(NS.DB.history) == nil then
+            return "Raids show here as they are played. Import raids adds ones from before the addon."
+        end
         return "Pick a raid on the left to see who won what. Discord gives it as text to paste."
     end,
     stats = function()
-        return "Who came to how many raids, and how many items each player won."
+        return "Who came to how many raids, and how many items each player won. Hover a player or a heading for more."
     end,
     catalog = function()
         local S = NS.S()
         if S and S.phase ~= "ended" and not NS.WishesOpen(S) then
             return "Wishlists are closed for tonight. Stars count from the next raid."
         end
-        return "Turn on My spec to see items for you, then Wish the ones you want."
+        if UI.catMore then -- set by the Catalogue: its list stops at a cap
+            return "Showing the first matches only. Type more in the search, or pick a boss, to see the rest."
+        end
+        return "Tick My spec to see items for you. Click an item, then Wish to star it."
     end,
     versions = function()
         return "Who has the addon. Whisper link sends the download to group members without it."
@@ -2134,7 +2165,8 @@ local function refreshNow()
         nextBox:SetBackdropBorderColor(0.4, 0.35, 0.25, 1)
     end
     -- The session's status lives in the title, so the tab row has room.
-    if S then
+    -- An ended raid is not named: the Raid tab says no raid is running.
+    if S and S.phase ~= "ended" then
         f:SetTitle("Raid Loot Controller - " .. (S.title or "") .. " - " .. (PHASE_TEXT[S.phase] or ""))
     else
         f:SetTitle("Raid Loot Controller")
@@ -2222,7 +2254,7 @@ end
 
 local function onMinimapEnter(self)
     local lines, S = {}, NS.S()
-    if S then
+    if S and S.phase ~= "ended" then
         lines[1] = (S.title or "") .. " - " .. (PHASE_TEXT[S.phase] or "")
         local item = S.active and S.items[S.active]
         if item then

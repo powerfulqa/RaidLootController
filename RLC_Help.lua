@@ -24,7 +24,7 @@ local ENTRIES = {
         a = "Raiders see Raid, Catalogue and Help. More, beside them, shows the rest. "
             .. "Raid leaders, assistants, guild officers and the raid's officers see every tab.\n\n"
             .. "They are in the order a raid night uses them:\n"
-            .. "- Raid: check your spec and make your wishlist, before the raid. Options..., top right, has Resync "
+            .. "- Raid: check your spec and make your wishlist, before the raid. Options..., top right, has Refresh raid "
             .. "(and Versions, for leaders, assistants and officers).\n"
             .. "- Loot: the boss loot. Say you want an item and roll.\n"
             .. "- History: who won what, every roll.\n"
@@ -384,7 +384,7 @@ local ENTRIES = {
         q = "Where do I find items to wish for?",
         a = "The Catalogue tab lists the raids' loot, boss by boss, and how often each item dropped. "
             .. "Pick one and click Wish. Search by name or item ID; names load as you browse, so an item you have "
-            .. "not seen yet may need its boss opened first. Turn on My spec to see only gear that suits you. "
+            .. "not seen yet may need its boss opened first. Tick My spec to see only gear that suits you. "
             .. "The Raid tab's Pick... button adds any of your stars that are not on the list yet.",
         tab = "catalog",
     },
@@ -528,10 +528,10 @@ local ENTRIES = {
             .. "is built in and reads not seen yet until it drops. Every rare or better item the addon sees dropping "
             .. "is added too, with how many kills it dropped in. Search it by name or item ID, shift-click to link, "
             .. "or star items for your wishlist.\n\n"
-            .. "Items you heard about from others show in grey: another player's addon saw the drop, "
+            .. "Items you heard about from others show in grey and say heard: another player's addon saw the drop, "
             .. "yours did not. Seen by names who saw it; hover the item for the full list. "
             .. "Drop chances use only your own kills. "
-            .. "Click Forget heard to clear what others sent. A drop only counts for the instance you are in.\n\n"
+            .. "Forget... > Loot shared by others clears what others sent. A drop only counts for the instance you are in.\n\n"
             .. "To remove one wrong item or a whole boss, hold Alt and right-click it. Another player's "
             .. "addon can send it back later.",
         tab = "catalog",
@@ -552,10 +552,10 @@ local ENTRIES = {
             .. "Only gear that suits your loot spec can be starred. Click Unwish to take the star off. "
             .. "Once tonight's wishlists close, that doesn't change tonight's list: click Not interested when the "
             .. "item comes up.\n\n"
-            .. "The Wishlist button shows your starred items from every boss, and when one drops you get a chat line "
+            .. "Tick Wishlist only to see your starred items from every boss. When one drops you get a chat line "
             .. "and a sound (/rlc wishsound turns the sound off). Item tooltips say On your wishlist. "
             .. "Each character has its own list.\n\n"
-            .. "My spec shows only the items that suit your spec. Turned on with no boss picked, it lists "
+            .. "Tick My spec to see only the items that suit your spec. With no boss picked, it lists "
             .. "them from every boss: the quickest way to find things to wish for. It stays on until "
             .. "you turn it off. "
             .. "Hover an item to see who saw it drop and who won it in your saved raids.",
@@ -611,7 +611,7 @@ local ENTRIES = {
             .. "like 2026-12-12. Click CSV on any raid to see the layout.\n\n"
             .. "You see what will be added before anything is saved, and lines that can't be read are named in "
             .. "chat. A day History already has a raid is left out, so a night never counts twice. Importing "
-            .. "the same raid again replaces it. Delete raid takes one out.",
+            .. "the same raid again replaces it. Delete raid takes one out (not a raid still running).",
         tab = "history",
     },
     {
@@ -625,7 +625,8 @@ local ENTRIES = {
         q = "Who in the raid or guild has the addon?",
         a = "Versions lists every player known to have the addon, with their version and "
             .. "whether they are in your group. Players without it are not listed. "
-            .. "Open it with /rlc versions, or Options... at the top right of the Raid tab (leaders, assistants and officers). "
+            .. "Open it with /rlc versions, or from the top right of the Raid tab (leaders, assistants and officers): "
+            .. "the Versions button, or Options... > Versions while a raid runs. "
             .. "Copy list gives the ones in your group as text, to take attendance.\n\n"
             .. "Players answer when you join the group. Check again asks your group and your guild, "
             .. "and so does Ask guild on the Catalogue tab. "
@@ -689,7 +690,7 @@ local ENTRIES = {
     },
     {
         q = "My window shows an old raid or no items.",
-        a = "Click Options... > Resync on the Raid tab, or type /rlc sync. The raid host's addon sends you the raid. "
+        a = "Click Options... > Refresh raid on the Raid tab, or type /rlc sync. The raid host's addon sends you the raid. "
             .. "It also happens by itself when you join the group or reload. "
             .. "The host sends a full refresh at most once every 2 minutes, so wait a little between tries.",
         tab = "raid",
@@ -887,6 +888,8 @@ function refreshHelp()
     end
     noResults:SetShown(not any)
     child:SetHeight(math.max(1, -y))
+    -- As NS.UI.List: the template keeps its bar while the page fits.
+    sf.ScrollBar:SetShown(-y > sf:GetHeight())
 end
 -- Nothing here reads the session: the window's redraws lay the page out
 -- only on first show, after a resize while hidden, or when the saved data

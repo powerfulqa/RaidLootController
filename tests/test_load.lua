@@ -1121,6 +1121,16 @@ try("catalogue messages", function()
         end
     end
     check(items == 2, "the boss's two items are listed and their tooltips draw")
+    -- A folded section holding the picked boss is lit: unlit, the boss in
+    -- view was taken for another one still open (seen in game 2026-12-22).
+    local size = treeRows("size")[1]
+    check(size and not size.sel.shown, "an open section is not lit")
+    size.scripts.OnClick(size)
+    runTimers()
+    check(size.sel.shown == true, "folded with the picked boss inside, its heading is lit")
+    size.scripts.OnClick(size)
+    runTimers()
+    check(not size.sel.shown, "opened again, the boss row is lit instead")
     -- Wish stars: the 6th in one instance is refused; digits search by item ID.
     for i = 1, 5 do
         NS.Catalog.Record(
@@ -2411,6 +2421,58 @@ try("a raider alone has no New raid", function()
     end
     fire("GROUP_ROSTER_UPDATE")
     runTimers()
+end)
+
+-- Delete raid on the last raid: it is also the saved session (one table),
+-- so it must go there too, or the next login files it in History again.
+-- A raid still running can't be deleted.
+reset()
+try("delete the last raid", function()
+    local S = NS.Rules.NewSession("Tester Stub-2000000000", "Tester Stub", "Kalimdor", 2000000000)
+    S.phase = "live"
+    NS.DB.session, NS.DB.history[S.id] = S, S
+    RaidLootControllerDB.showAll = true -- History stays shown once we stop hosting
+    NS.historyGen = NS.historyGen + 1
+    NS.ShowPage("history")
+    NS.Refresh()
+    runTimers()
+    for _, f in ipairs(frames) do -- pick it in the raid list
+        if f.shown and rawget(f, "data") == S.id and f.scripts.OnClick then
+            f.scripts.OnClick(f)
+        end
+    end
+    runTimers()
+    local del
+    for _, f in ipairs(frames) do
+        del = del or (f.text == "Delete raid" and f.scripts.OnClick and f)
+    end
+    check(del and del.enabled == false, "a running raid can't be deleted")
+    -- The Loot tab drops an ended raid's items and points to History.
+    NS.Rules.Apply(S, { "ADD", "1", "item:16800", "" })
+    local function lootEnded()
+        for _, f in ipairs(frames) do
+            if f.shown and (f.text or ""):find("The last raid's loot is in History", 1, true) then
+                return true
+            end
+        end
+    end
+    NS.ShowPage("loot")
+    NS.Refresh()
+    runTimers()
+    check(not lootEnded(), "a running raid's Loot tab is not the ended note")
+    S.phase = "ended"
+    NS.Refresh()
+    runTimers()
+    check(lootEnded(), "an ended raid's Loot tab says so")
+    NS.ShowPage("history")
+    NS.Refresh()
+    runTimers()
+    check(del.enabled == true, "an ended one can")
+    clickButton("Delete raid")
+    clickButton("Yes")
+    runTimers()
+    check(NS.DB.history[S.id] == nil and NS.DB.session == nil, "deleting the last raid drops the saved session too")
+    RaidLootControllerDB.showAll = nil
 end)
 print(string.format("test_load: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

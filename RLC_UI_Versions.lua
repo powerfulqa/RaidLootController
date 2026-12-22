@@ -22,10 +22,13 @@ local verCheck = Button(vp, "Check again", 100, function()
         NS.Notice("Asked a moment ago. Try again in a few seconds.")
     end
 end)
-verCheck:SetPoint("BOTTOMRIGHT", 0, 2)
+verCheck:SetPoint("BOTTOMLEFT", 0, 0) -- page buttons sit bottom left, under their list, on every page
 local verList = List(vp, 696, 340, { 200, 200, 130 }, false, nil, { "Player", "Version", "In your group" })
 verList.frame:SetPoint("TOPLEFT", 4, -42)
 verList.frame:SetPoint("BOTTOMRIGHT", -26, 34)
+local overBtns = UI.Rule(vp) -- the slim line over the buttons, as on History and the Catalogue
+overBtns:SetPoint("BOTTOMLEFT", 4, 28)
+overBtns:SetPoint("BOTTOMRIGHT", 0, 28)
 
 local VER_TEXT = {
     same = "%s",
@@ -79,7 +82,7 @@ local verCopy = Button(vp, "Copy list", 100, function()
     )
     NS.ShowCopy("Players with the addon", table.concat(lines, "\n"))
 end)
-verCopy:SetPoint("RIGHT", verCheck, "LEFT", -4, 0)
+verCopy:SetPoint("LEFT", verCheck, "RIGHT", 6, 0)
 
 -- Whisper the download link to group members never heard from. Sent from
 -- the Yes click, a few per click (a burst limit is not measured), and to
@@ -139,7 +142,7 @@ local verWhisper = Button(vp, "Whisper link", 100, function()
         NS.Refresh()
     end)
 end)
-verWhisper:SetPoint("RIGHT", verCopy, "LEFT", -4, 0)
+verWhisper:SetPoint("LEFT", verCopy, "RIGHT", 6, 0)
 Tip(verCheck, "Ask your group and guild who has the addon. Players with it also answer when you join a group.")
 Tip(verCopy, "Open the list of group members with the addon as text you can copy.")
 Tip(verWhisper, "Whisper the download link to group members without the addon. For the leader and assistants.")
@@ -179,7 +182,8 @@ local function refreshVersions()
         total = total + 1
     end
     verSummary:SetText(
-        ("%d %s with the addon.%s%s"):format(
+        -- The page name first: the Raid tab stays lit while this page is open.
+        (NS.Kit.COLOR.section .. "Versions|r   %d %s with the addon.%s%s"):format(
             #names,
             #names == 1 and "player" or "players",
             IsInGroup() and ("  %d of the %d in your group."):format(here, total) or "",
