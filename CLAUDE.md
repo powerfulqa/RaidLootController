@@ -724,6 +724,15 @@ only from the session host (and `NEW` only from a leader or assistant).
       alone sees neither the list nor the wishlist box), the Loot tab shows
       "No raid running" and none of the last raid's items, and Options... is
       a Versions button that opens the page. Options' Resync reads Refresh raid.
+    - *Seen in game 2026-12-22 (solo, 11 screenshots):* the no-raid Raid
+      tab, Versions, History and Stats empty lines, the tick boxes, the
+      Forget... menu, Help without a scroll bar and Commands look right.
+      Fixed after them: the optional wishlist step now shows on the Raid
+      tab only (it took every tab's hint box and lit the Raid tab); a menu
+      opens upward when it would hang below the window, and lines up with
+      the button's right edge when it would pass the window's right edge;
+      the button's tooltip no longer comes back while its menu is open;
+      Options' entry reads "Refresh raid". Check these again.
     - Loot, Catalogue and History put their split at x 264; list headers
       are 16 px; the spec flyout and the Yes/No box have a solid dark
       backing; the wishlist, Pick and Import hints are white, not grey.

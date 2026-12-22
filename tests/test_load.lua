@@ -2474,5 +2474,37 @@ try("delete the last raid", function()
     check(NS.DB.history[S.id] == nil and NS.DB.session == nil, "deleting the last raid drops the saved session too")
     RaidLootControllerDB.showAll = nil
 end)
+
+-- The optional wishlist step shows on the Raid tab only: other tabs keep
+-- their own hint, and the Raid tab does not glow from them.
+reset()
+try("an optional step stays on its tab", function()
+    local saveInst, saveMine = instance, NS.Specs.Mine
+    instance = { name = "Stormwind", type = "none", maxPlayers = 0, id = 0 } -- outside: no Start raid step
+    NS.Specs.Mine = function()
+        return "Combat", true
+    end
+    local S = NS.Rules.NewSession("Tester Stub-2000000001", "Tester Stub", "Kalimdor", GetServerTime())
+    S.phase = "reserve"
+    NS.DB.session = S
+    NS.Show()
+    local function optional()
+        for _, f in ipairs(frames) do
+            if type(f.text) == "string" and f.text:find("Next (optional)", 1, true) then
+                return true
+            end
+        end
+    end
+    NS.ShowPage("raid")
+    NS.Refresh()
+    runTimers()
+    check(optional(), "the Raid tab shows the optional step")
+    NS.ShowPage("catalog")
+    NS.Refresh()
+    runTimers()
+    check(not optional(), "the Catalogue keeps its own hint")
+    instance, NS.Specs.Mine = saveInst, saveMine
+    NS.DB.session = nil
+end)
 print(string.format("test_load: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

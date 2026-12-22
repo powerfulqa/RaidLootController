@@ -451,7 +451,7 @@ local function showOptions(owner)
     local entries = { { text = "Options" } }
     if running then
         entries[#entries + 1] = {
-            text = "Refresh raid (window out of date)",
+            text = "Refresh raid",
             onClick = function()
                 NS.RequestSync(0)
             end,

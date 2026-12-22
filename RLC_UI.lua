@@ -43,9 +43,13 @@ end
 -- title, then `text`. Shown on a greyed-out button too, which is when a
 -- player most wants to know.
 -- text: a string, or a function for a button whose job follows the state.
+local flyout -- the one menu (showFlyout, made below): no tooltip over its button while open
 local function Tip(button, text)
     button:SetMotionScriptsWhileDisabled(true)
     button:SetScript("OnEnter", function(self)
+        if flyout and flyout:IsShown() and flyout.owner == self then
+            return
+        end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         -- A tick box keeps its label in .Text, not on the button itself.
         GameTooltip:AddLine(self:GetText() or (self.Text and self.Text:GetText()) or "")
@@ -1623,7 +1627,7 @@ end
 -- stay open, and buttons without `checked` close it.
 
 local FLY_W, FLY_H = 170, 18
-local flyout = CreateFrame("Frame", "RaidLootControllerFlyout", UIParent, "BackdropTemplate")
+flyout = CreateFrame("Frame", "RaidLootControllerFlyout", UIParent, "BackdropTemplate")
 flyout:SetFrameStrata("DIALOG") -- above the window (HIGH)
 flyout:SetToplevel(true)
 flyout:SetClampedToScreen(true)
@@ -1720,12 +1724,24 @@ local function showFlyout(owner, entries, radio)
     end
     flyout:SetSize((col + 1) * FLY_W + 16, tall * FLY_H + 16)
     flyout:ClearAllPoints()
-    -- Upward when it does not fit below (clamping would cover the button).
+    -- Upward when it does not fit below (clamping would cover the button),
+    -- on screen or inside the window: a menu off a bottom button would hang
+    -- over the window's edge.
     local below = (owner:GetBottom() or 0) * owner:GetEffectiveScale()
+    local floor = f:IsShown() and f:GetBottom() and f:GetBottom() * f:GetEffectiveScale()
+    if floor and below >= floor then
+        below = below - floor
+    end
+    -- Its right edge on the button's when it would pass the window's right
+    -- edge (Options... sits top right).
+    local right = f:IsShown() and f:GetRight() and f:GetRight() * f:GetEffectiveScale()
+    local left = (owner:GetLeft() or 0) * owner:GetEffectiveScale()
+    local h = right and left < right and left + flyout:GetWidth() * flyout:GetEffectiveScale() > right and "RIGHT"
+        or "LEFT"
     if below < flyout:GetHeight() * flyout:GetEffectiveScale() + 2 then
-        flyout:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", 0, 2)
+        flyout:SetPoint("BOTTOM" .. h, owner, "TOP" .. h, 0, 2)
     else
-        flyout:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -2)
+        flyout:SetPoint("TOP" .. h, owner, "BOTTOM" .. h, 0, -2)
     end
     flyout:Show()
     flyout:Raise()
@@ -2125,6 +2141,11 @@ local function refreshNow()
         return
     end
     applyOpacity() -- again on every redraw: a skin addon may dress the window after it opened
+    -- An optional step stays on its own tab: elsewhere the page keeps its
+    -- own hint, and no tab glows for something that can wait.
+    if step and step.soft and step.tab ~= current then
+        step = nil
+    end
     -- The step's button, or its item's row when another item is selected,
     -- or its tab when another tab is shown. Never a tab the player does not
     -- see: a raider's want and roll are on the roll card.
