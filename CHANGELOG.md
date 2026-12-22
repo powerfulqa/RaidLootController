@@ -4,6 +4,23 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### v0.13.1
+
+Works with v0.13.0, so the raid doesn't all have to update at once. This one is mostly about the window looking and reading the same on every page.
+
+- A raid named "Hyjal" or "Barrow Deeps" now finds its instance, so stars reach wishlists as soon as the raid is made. The full names already worked.
+- With no raid running, the window says so. The title drops the old raid's name, the Loot tab shows none of its items and points to History, the Raid tab hides the old regulars, bench and player list, and Options... becomes a Versions button.
+- The "put items on your wishlist" reminder shows on the Raid tab only. It used to fill the hint line on every tab and light up the Raid tab from each.
+- Catalogue: a folded section that holds the boss you're looking at is lit, so the list never seems to belong to the boss below it. In a search, the second column says which boss drops each item. My spec and Wishlist only are tick boxes now.
+- Catalogue: Forget... opens a menu with the picked boss and loot shared by others, and the boss one names the instance before it asks. Drop counts other players' addons sent say "heard".
+- Delete raid on your latest raid keeps it gone after a reload. It's greyed out while that raid is still running.
+- Menus stay inside the window: Forget... opens upward and Options... lines up with its button. A button's tooltip no longer covers its open menu. Options' Resync is now called Refresh raid.
+- Buttons sit in the same spot on Catalogue, History and Versions, and each page has one hint, in the line at the top. History and Stats say why they're empty.
+- With DaylightUI, Import raids, Ask for wishlists and the Yes/No box match the main window. The spec menu and the Yes/No box are no longer see-through.
+- Plainer words: the roll card says "Waiting for rolls to be called", and Why can't I? says who rolls first ("Regulars roll first on this one").
+- Help and Commands hide their scroll bar when everything fits. The Versions page no longer runs its help text into the Opacity bar.
+- `/rlc demo` puts Barrow Deeps and Hyjal Summit in the same size sections as the real Catalogue (10 and 20).
+
 ### v0.13.0
 
 **Everyone in the raid needs this version.**
