@@ -76,6 +76,11 @@ check(
     db.catalog[2001] and db.catalog[2001].b[900008].kills == 5 and db.catalog[2002],
     "catalogue: two raids with boss kills"
 )
+check(
+    NS.Catalog.SizeOf(db.catalog[2001], 2001) == NS.Catalog.SizeOf({}, 3052)
+        and NS.Catalog.SizeOf(db.catalog[2002], 2002) == NS.Catalog.SizeOf({}, 2981),
+    "catalogue: the demo raids sit in the same size sections as the real ones"
+)
 check(next(real.history) == nil and next(real.catalog) == nil, "real saved data untouched")
 check(S.locks["Shade-Demo"], "winners locked")
 check(

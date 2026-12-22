@@ -319,7 +319,7 @@ local function buildCatalog(now)
             cat[inst].b[key].i[it[1]].by = by[1] and by or nil
         end
     end
-    cat[BARROW].size, cat[HYJAL].size = 20, 40 -- one section each on the Catalogue tab
+    cat[BARROW].size, cat[HYJAL].size = 10, 20 -- as in the game (Catalog KNOWN_SIZE)
     return cat
 end
 

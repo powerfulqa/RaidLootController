@@ -733,6 +733,11 @@ only from the session host (and `NEW` only from a leader or assistant).
       the button's right edge when it would pass the window's right edge;
       the button's tooltip no longer comes back while its menu is open;
       Options' entry reads "Refresh raid". Check these again.
+      *Seen in game 2026-12-22 (`/rlc demo`, 8 screenshots):* Options...
+      opens inside the window on the button's right edge with no tooltip;
+      the optional step no longer shows on other tabs (Roll, a required
+      step, still does, as it should). The demo Catalogue had Barrow Deeps
+      at 20 and Hyjal at 40; now 10 and 20 as in the game.
     - Loot, Catalogue and History put their split at x 264; list headers
       are 16 px; the spec flyout and the Yes/No box have a solid dark
       backing; the wishlist, Pick and Import hints are white, not grey.
