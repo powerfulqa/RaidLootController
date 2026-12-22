@@ -502,6 +502,8 @@ local RAID_NAMES = {
     [2791] = { "storm cliffs" },
     [2804] = { "the crystal vale", "crystal vale" },
     [2856] = { "scarlet enclave" },
+    [2981] = { "hyjal summit", "hyjal" },
+    [3052] = { "the barrow deeps", "barrow deeps" },
 }
 
 -- The instance a raid title names ("Molten Core", "MC week 3", "Naxx

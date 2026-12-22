@@ -541,6 +541,10 @@ do -- Which instance a raid name in a sheet means (Import raids).
     check(C.InstanceOf(cat, "MC week 3") == 409 and C.InstanceOf(cat, "Naxx 12/12") == 533, "instance: short names")
     check(C.InstanceOf(cat, "Molten Core") == 409, "instance: the game's name")
     check(C.InstanceOf(cat, "mcdonald run") == nil and C.InstanceOf(cat, "") == nil, "instance: whole words only")
+    -- The short forms a leader types for the new raids, with no catalogue to help.
+    check(C.InstanceOf({}, "Hyjal week 1") == 2981, "instance: Hyjal alone")
+    check(C.InstanceOf({}, "Barrow Deeps") == 3052, "instance: Barrow Deeps without The")
+    check(C.InstanceOf({}, "Hyjalx") == nil, "instance: Hyjal as a whole word only")
 end
 
 -- ---- wishlist limits and item search ---------------------------------------
