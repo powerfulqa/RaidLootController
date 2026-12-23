@@ -4,6 +4,12 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### v0.13.3
+
+No change to the addon. Works with v0.13.2.
+
+- Fixes the game version label on CurseForge. v0.13.0 to v0.13.2 were marked for 1.60.2 only, so addon updaters warned that the update needs a newer game.
+
 ### v0.13.2
 
 Works with v0.13.1. Fixes from a read-through of the whole addon.
