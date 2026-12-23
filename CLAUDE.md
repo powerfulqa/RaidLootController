@@ -857,7 +857,8 @@ Same flow as EbonClearance, driven by `.github/workflows/release.yml`.
    commits `Update version to vX.Y.Z [skip ci]` to `main`, and publishes the
    release with that changelog section and all three files. Never bump
    `## Version:` by hand. Its last step uploads the zip to CurseForge
-   (project 1846634, the newest WoW: Forever game version, the changelog
+   (project 1846634, the live WoW: Forever game version and any newer one
+   CurseForge lists, picked by `tools/cf-game-versions.py`, the changelog
    section as markdown) with the `CF_API_TOKEN` repo secret; without the
    secret it skips with a notice. Never read or print the token.
 5. **Then `git pull --rebase`**: the bot commit leaves local one behind.

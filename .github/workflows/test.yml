@@ -34,3 +34,6 @@ jobs:
 
       - name: Tests
         run: for t in tests/test_*.lua; do lua5.1 "$t"; done
+
+      - name: Release tooling checks
+        run: python3 tools/cf-game-versions.py --test
