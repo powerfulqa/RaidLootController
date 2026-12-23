@@ -10,7 +10,8 @@ and may be empty or missing. The answer is the live version plus any newer one
 CurseForge lists: it lists a patch before the patch is live, and an updater
 refuses a file marked only for a version newer than the player's game. Regions
 can differ during a patch day, so "live" is the oldest of them. With no live
-version to go by, the two newest.
+version to go by, the two newest, and exit code 3: the caller uploads, then
+fails its run so someone checks the label by hand.
 """
 import json
 import re
@@ -61,7 +62,6 @@ if __name__ == "__main__":
     except OSError:
         live_text = ""
     keep, live = pick(json.load(open(sys.argv[1])), live_text, int(sys.argv[3]))
-    if not live:
-        print("::warning::Live game version not found; marking for the newest CurseForge versions.", file=sys.stderr)
     print("CurseForge game versions:", ", ".join(x["name"] for x in keep), file=sys.stderr)
     print(json.dumps([x["id"] for x in keep]))
+    sys.exit(0 if live else 3)

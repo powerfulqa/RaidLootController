@@ -864,6 +864,14 @@ Same flow as EbonClearance, driven by `.github/workflows/release.yml`.
 5. **Then `git pull --rebase`**: the bot commit leaves local one behind.
 6. Check the release: `gh release download vX.Y.Z` (zip holds only the
    addon files, `.toc` has the version, the `.bat` has one marker and CRLF).
+   Check the CurseForge label too: the run log's `CurseForge game versions:`
+   line must include the live game version (v0.13.0 to v0.13.2 went out as
+   1.60.2 only while the game was 1.60.1, and addon updaters warned that the
+   update needs a newer game). The run fails after the upload when it could
+   not match the live version: then add it by hand on the authors site
+   (Files, Edit file, Game Version). An edit there takes about 20 minutes to
+   reach the public listing and longer to reach updaters; a new upload is
+   faster.
    When the installer changed, test it on Windows in the local VM
    (`sbx4-win`), not on GitHub runners: fake Forever folder plus registry
    `InstallPath`, download with a `Zone.Identifier`, open via Explorer as a

@@ -131,7 +131,12 @@ jobs:
           curl -fsS -H "X-Api-Token: $CF_API_TOKEN" "$api/game/versions" > cf-versions.json
           # Product wowf; a line reads Region|...|BuildId|VersionsName|...
           curl -fsS -m 20 https://us.version.battle.net/v2/products/wowf/versions > live.txt || true
-          gv=$(python3 tools/cf-game-versions.py cf-versions.json live.txt "$CF_FOREVER_TYPE")
+          # Exit 3: the live version could not be matched, so the label is a guess.
+          unsure=
+          gv=$(python3 tools/cf-game-versions.py cf-versions.json live.txt "$CF_FOREVER_TYPE") || {
+            [ $? = 3 ] || exit 1
+            unsure=1
+          }
           # The changelog section without its "### vX.Y.Z" heading.
           tail -n +2 release-body.md > cf-changelog.md
           meta=$(python3 -c '
@@ -149,3 +154,7 @@ jobs:
             -F "file=@RaidLootController.zip" \
             "$api/projects/$CF_PROJECT_ID/upload-file"
           echo
+          if [ -n "$unsure" ]; then
+            echo "::error::Uploaded, but the live game version could not be matched to a CurseForge version. Check the game versions on the file (CurseForge authors site, Files) and add the live one if it is missing."
+            exit 1
+          fi
