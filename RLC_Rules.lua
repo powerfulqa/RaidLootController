@@ -1984,6 +1984,17 @@ function Rules.Intent(S, who, req, ctx)
                 break
             end
         end
+        -- A lock an officer set by hand (loot given outside the addon)
+        -- stands: the undo clears the lock with the win, so put it back.
+        if not ops[2] and S.locks[winner] then
+            for i = #(S.log or {}), 1, -1 do
+                local e = S.log[i]
+                if e.name == winner and (e.what == "lock" or e.what == "unlock") then
+                    ops[2] = e.what == "lock" and { "LOCK", winner, 1 } or nil
+                    break
+                end
+            end
+        end
         return audit(ops, now, who, "undo", winner, item.key), "Win taken back. Click Start to put it up again."
     elseif kind == "VOID" then
         -- Wipe every roll: everyone rolls again. REROLL wipes, ITEM puts Who
@@ -2769,6 +2780,7 @@ function Rules.ImportCSV(text, ctx)
     end
     local out = { raids = {}, classes = {}, replaced = 0, problems = notes or {}, dups = {} }
     local byKey, order = {}, {}
+    local baseInst = {} -- "day:title" -> the first instance a row gave for it
     -- One row: nil when read or skipped (a problem is noted), else a
     -- reason that stops the whole import.
     local function read(r)
@@ -2834,7 +2846,30 @@ function Rules.ImportCSV(text, ctx)
                 return bad("How must be roll, free roll, wishlist or given")
             end
         end
-        local key = day .. ":" .. title:lower()
+        local base = day .. ":" .. title:lower()
+        -- Two instances by one team on one day are two raids, so the
+        -- instance is part of the key. Not when History holds this raid
+        -- from an import before that (2026-12-23): it keeps its id, so
+        -- importing it again still replaces it. A row with no instance
+        -- (a cell typed once, a merged cell) belongs to the day's raid.
+        local instText = get("instance")
+        local inst = Rules.Int(instText, 1, Rules.MAX_ID)
+            or (ctx.instanceOf and (instText ~= "" and ctx.instanceOf(instText) or ctx.instanceOf(title)))
+            or baseInst[base]
+        local key, old = base, ctx.history and ctx.history["import:" .. base]
+        if inst and not (old and old.imported and old.inst == inst) then
+            key = base .. ":" .. inst
+        end
+        if inst and not baseInst[base] then
+            baseInst[base] = inst
+            local blank = byKey[base] -- rows above it had no instance: the same raid
+            if blank and not blank.inst then
+                blank.inst = inst
+                if key ~= base then
+                    blank.id, byKey[key], byKey[base] = "import:" .. key, blank, nil
+                end
+            end
+        end
         local raid = byKey[key]
         if not raid then
             if #order >= Rules.IMPORT_MAX_RAIDS then
@@ -2842,10 +2877,7 @@ function Rules.ImportCSV(text, ctx)
             end
             raid = Rules.NewSession("import:" .. key, ctx.by, title, t)
             raid.phase, raid.started, raid.ended, raid.imported, raid.att = "ended", t, t, true, {}
-            local inst = get("instance")
-            raid.inst = Rules.Int(inst, 1, Rules.MAX_ID)
-                or (ctx.instanceOf and (inst ~= "" and ctx.instanceOf(inst) or ctx.instanceOf(title)))
-            raid.day = day
+            raid.inst, raid.day = inst, day
             byKey[key], order[#order + 1] = raid, raid
         end
         if not roomFor(kind == "bench" and raid.bench or raid.att, name) then

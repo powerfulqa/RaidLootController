@@ -405,6 +405,13 @@ local function start(group)
     return true
 end
 
+-- A real raid is running here: a demo would stop
+-- this client seeing (or, for its host, running) it.
+local function realRaidLive()
+    local S = RaidLootControllerDB.session
+    return S ~= nil and S.phase == "live"
+end
+
 function Demo.Toggle()
     if not NS.DB then
         return
@@ -412,7 +419,13 @@ function Demo.Toggle()
         Demo.Stop()
         return
     end
-    if not start() then
+    if realRaidLive() and IsInGroup() then
+        -- The demo hears nothing of the real raid: its host would stop
+        -- running it, a raider would miss every item. Out of a group
+        -- nothing of the raid arrives anyway (a host who left it running).
+        NS.Notice("A raid is running. Open the demo once it has ended.")
+        return
+    elseif not start() then
         return
     end
     NS.Print("Demo mode on: a made-up raid to look around. Nothing is sent or saved. /rlc demo again to leave.")
@@ -427,13 +440,6 @@ function Demo.Stop()
     leave(
         Demo.group and "Group demo over. Your real raid data is back." or "Demo mode off. Your real raid data is back."
     )
-end
-
--- A real raid is running here: joining or hosting a group demo would stop
--- this client seeing (or, for its host, running) it.
-local function realRaidLive()
-    local S = RaidLootControllerDB.session
-    return S ~= nil and S.phase == "live"
 end
 
 -- For 5 minutes after /rlc groupdemo the host asks again every 30 s while

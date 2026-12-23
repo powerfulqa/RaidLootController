@@ -1156,7 +1156,13 @@ function NS.ApplyOps(ops, broadcast)
             newS.log = newS.log or {}
             for i = math.max(1, #(prev.log or {}) - Rules.MAX_LOG + 1), #(prev.log or {}) do
                 local e = prev.log[i]
-                newS.log[#newS.log + 1] = { t = e.t, by = e.by, what = e.what, name = e.name, key = e.key, kept = true }
+                -- The bench and the roll timer live in their log lines
+                -- (Rules.Apply sets S.bench and S.wait): the resend's own
+                -- lines must be applied, never matched against a kept copy.
+                if e.what ~= "bench" and e.what ~= "unbench" and e.what ~= "timer" then
+                    newS.log[#newS.log + 1] =
+                        { t = e.t, by = e.by, what = e.what, name = e.name, key = e.key, kept = true }
+                end
             end
             logMoved = true
         elseif newS and (op[1] == "LOG" or op[1] == "LOG2") then
@@ -1430,11 +1436,23 @@ function NS.HandleRequest(who, req, quiet)
     end
     NS.ApplyOps(ops, true)
     if off and not quiet then
-        local links = {}
+        -- As many links as one addon message holds (a link is about 65
+        -- bytes), the rest as a count: an op over the limit is never sent.
+        local links, text = {}, ("Left off your wishlist: %d item(s). %s"):format(#off.ids, off.why)
         for i, id in ipairs(off.ids) do
             links[i] = NS.LinkOf("item:" .. id)
+            local more = #off.ids - i
+            local try = ("Left off your wishlist: %s%s. %s"):format(
+                table.concat(links, ", "),
+                more > 0 and (" and %d more"):format(more) or "",
+                off.why
+            )
+            if #Rules.EncodeOp({ "ERR", who, try }) > Rules.OP_LIMIT then
+                break
+            end
+            text = try
         end
-        tell(who, ("Left off your wishlist: %s. %s"):format(table.concat(links, ", "), off.why))
+        tell(who, text)
     end
     if note then
         local item = req[2] and S.items[req[2]]

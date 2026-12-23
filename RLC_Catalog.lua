@@ -1139,6 +1139,9 @@ local function sized(instID, size)
 end
 
 local lastKill -- { instID, encID, name, key, at }
+-- Each boss's latest kill this session, encID -> { name, key }: loot handed
+-- out after the next boss died still belongs to its own kill.
+local kills = {}
 
 -- Drops heard from other raiders, "instID bossKey itemString killId" ->
 -- true, so only one looter broadcasts each drop. Wiped at each kill. The
@@ -1158,6 +1161,8 @@ end
 -- A boss kill. ENCOUNTER_END and BOSS_KILL can both report one kill:
 -- the second within KILL_ECHO seconds is the same kill.
 local KILL_ECHO = 60
+-- How long after a drop was recorded a loot event for it is the same drop.
+local LATE_LOOT = 4 * 3600
 local function onKill(encID, encName)
     if NS.Demo and NS.Demo.active then
         return -- NS.DB is the fake raid's: a real kill would be lost with it
@@ -1169,6 +1174,7 @@ local function onKill(encID, encName)
         return
     end
     lastKill = { instID = instID, encID = encID, name = encName, key = killKey(encID), at = GetTime() }
+    kills[encID] = lastKill
     wipe(heardDrop)
     for sender, mine in pairs(killSeen) do
         for key, seen in pairs(mine) do
@@ -1258,9 +1264,33 @@ NS.On("ENCOUNTER_LOOT_RECEIVED", function(encID, _, itemLink)
         return
     end
     -- Same kill id as the loot window path, so one kill never counts twice.
-    local same = lastKill and lastKill.encID == encID
-    local name, key = same and lastKill.name or nil, same and lastKill.key or killKey(encID)
-    Catalog.Record(cat(), instID, instName, encID, name, s, key, GetServerTime())
+    local kill = kills[encID]
+    if not kill then
+        -- No kill of that boss seen since login (a /reload after it): a
+        -- drop recorded under a kill of it in the last hours is this one,
+        -- and a new kill id would count it twice. By the kill ids, not
+        -- rec.t: a guildmate's catalogue raises that too.
+        local inst = cat()[instID]
+        local boss = inst and inst.b[encID]
+        local rec = boss and boss.i[Rules.ItemIDOf(s)]
+        local ids = rec and rec.k
+        for _, id in ipairs(type(ids) == "table" and ids or { ids }) do
+            local bucket = tonumber(tostring(id):match("^E" .. encID .. ":(%d+)$"))
+            if bucket and GetServerTime() - bucket * 600 < LATE_LOOT then
+                return
+            end
+        end
+    end
+    Catalog.Record(
+        cat(),
+        instID,
+        instName,
+        encID,
+        kill and kill.name,
+        s,
+        kill and kill.key or killKey(encID),
+        GetServerTime()
+    )
     NS.Refresh()
 end)
 

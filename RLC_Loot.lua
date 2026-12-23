@@ -144,11 +144,6 @@ end)
 
 -- ---- items in ----------------------------------------------------------------
 
--- Loot-window items at or above the quality setting that this window has
--- not already sent to the session. Keyed by loot source + slot, so a
--- second copy of the same item on the same boss still counts.
-local added = {}
-
 -- The open loot window's items at or above the quality setting:
 -- { slot, itemString, source (corpse GUID), key }. The catalogue reads it too.
 -- Fast-loot addons take slots on LOOT_READY, before
@@ -179,10 +174,24 @@ function Loot.LootSlots()
 end
 NS.On("LOOT_READY", Loot.LootSlots)
 
+-- Whether a loot slot (source + slot key) is not on the raid's list yet.
+-- Read from the raid, not remembered here: a lost ?ADD offers the drop
+-- again, and a /reload does not offer what is already listed. A second copy
+-- of one item on the same boss has its own slot, so it still counts.
+local function notAdded(key)
+    local S = NS.S()
+    for _, item in pairs(S and S.items or {}) do
+        if item.src == key then
+            return false
+        end
+    end
+    return true
+end
+
 function Loot.PendingFromWindow()
     local n = 0
     for _, e in ipairs(Loot.LootSlots()) do
-        if not added[e.key] then
+        if notAdded(e.key) then
             n = n + 1
         end
     end
@@ -205,8 +214,7 @@ end
 
 function Loot.AddFromWindow()
     for _, e in ipairs(Loot.LootSlots()) do
-        if not added[e.key] then
-            added[e.key] = true
+        if notAdded(e.key) then
             Loot.WarnAdd(e.itemString)
             NS.Act("ADD", e.itemString, e.key)
         end

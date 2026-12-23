@@ -392,7 +392,12 @@ local newCtx = {
     end,
     recent = {},
 }
-local refusedNew = {} -- sender -> true: we refused their last NEW
+local refusedNew = {} -- sender -> GetTime(): we refused their last NEW (the time we last asked them since)
+local REFUSED_ASK = 300 -- seconds between asks while our host's NEW stays refused
+-- A host's last word on a raid: End raid's two ops.
+local function lastWord(kind, op)
+    return (kind == "PHASE" and op[2] == "ended") or ((kind == "LOG" or kind == "LOG2") and op[4] == "ended")
+end
 -- Live-session messages dropped here, by reason, for /rlc report: the
 -- first thing to read when a raid says "my clicks do nothing".
 local dropped = {}
@@ -591,7 +596,7 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
             if not acceptNew(S, op, sender) then
                 drop("new raid refused")
                 lastRefused = ("from %s (read as %s), host %s"):format(raw, sender, tostring(op[3]))
-                refusedNew[sender] = true -- its later ops are not a missed NEW
+                refusedNew[sender] = GetTime() -- its later ops are not a missed NEW
                 if op[3] == sender then
                     NS.OtherHost(sender) -- their own raid, which we keep out
                 end
@@ -607,21 +612,37 @@ NS.On("CHAT_MSG_ADDON", function(prefix, msg, channel, sender)
         elseif S and sender == S.host and S.phase ~= "ended" then
             -- An ended raid is saved history: its former host may not
             -- rewrite it. A snapshot still works: its NEW comes first.
-            stateOps[#stateOps + 1] = op
+            if refusedNew[sender] then
+                -- Our host started a newer raid and we refused its NEW
+                -- (Rules.NEW_BURST): these ops are that raid's, not for the
+                -- one we hold. Ask again now and then: a later NEW is taken.
+                -- Minutes apart, as a NEW refused for good (a wrong clock)
+                -- would otherwise have every copy asking all night.
+                drop("op for a refused raid")
+                if GetTime() - refusedNew[sender] >= REFUSED_ASK then
+                    refusedNew[sender] = GetTime()
+                    wantSync = true
+                end
+            else
+                stateOps[#stateOps + 1] = op
+            end
         elseif
             NS.IsLeadOrAssist(sender)
             and not refusedNew[sender]
-            and (not S or (S.host == sender and S.autoEnded))
+            and (not S or S.phase == "ended" or (not NS.roster[S.host] and newCtx.isLead(sender)))
+            and not lastWord(kind, op)
         then
-            -- Session ops while we have no session, or from the host of a
-            -- raid we only ended for age: we likely missed their NEW (a lost
+            -- Session ops while we have no session, only an ended one, or
+            -- one whose host has left the group while the leader runs
+            -- another: we likely missed their NEW (a loading screen, a lost
             -- snapshot). Never for a sender whose NEW we refused, or a
-            -- second host could keep the whole raid resyncing.
+            -- second host could keep the whole raid resyncing; and not for
+            -- a host's last word on the raid that just ended.
             wantSync = true
         else
             drop("not from the host")
             -- A host's last word on an ended raid is not a second raid.
-            if not (kind == "PHASE" and op[2] == "ended") then
+            if not lastWord(kind, op) then
                 NS.OtherHost(sender)
             end
         end

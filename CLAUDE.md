@@ -750,6 +750,67 @@ only from the session host (and `NEW` only from a leader or assistant).
       and Versions start with the page name; a menu opening hides the
       button's tooltip.
 
+52. Review round (2026-12-23, eight bugs found by reading; fixtures at the
+    end of `tests/test_load.lua` and R8 in `tests/test_rules.lua`),
+    unmeasured in game:
+    - The group leader sees New raid on the Raid tab while another player's
+      raid is live (host gone for the night); its confirm shows, every copy
+      takes the new raid, and the old one is in History. The host of a live
+      raid still has only End raid.
+    - A `/reload` or Refresh raid mid-raid keeps the bench line and the roll
+      timer (`ApplyOps` no longer keeps old bench / timer log lines over
+      the resend's own).
+    - A copy holding only an ended raid asks `?SYNC` on the first op from a
+      leader or assistant (a `NEW` lost in a loading screen), at most 3
+      asks 15 s apart; the host's own "ended" (both of End raid's ops)
+      asks nothing. The same ask goes out when the host of the live raid
+      we hold has left the group and the group leader sends raid ops (we
+      missed the leader's New raid).
+    - `/rlc demo` is refused while a raid is live and we are in a group,
+      for host and raiders; out of a group it opens.
+    - After Undo win nobody is picked: Give to player is grey until a click
+      in the list.
+    - Add from loot shows while a drop in the open loot window is not on
+      the raid's list (`item.src`), also after a `/reload`; a corpse whose
+      drops are all listed does not offer them again. This leans on loot
+      slot numbers staying the same when a corpse is reopened, which is not
+      measured (the old `added` table, `Loot.Deliver` and `sessionItemAt`
+      lean on it too). Blizzard's `LootFrameMixin:Open` lists slots
+      1..`GetNumLootItems()` with no gaps, so a reopened corpse may be
+      renumbered: an item added as `GUID:2` would come back as slot 1 and
+      be offered again. Probe as master looter on a corpse with coin and
+      two items: `/dump GetLootSourceInfo(1), GetLootSlotLink(1),
+      GetLootSlotLink(2)`, take the coin, close, reopen, dump again. If
+      the numbers move, match on source GUID plus item ID, counting copies.
+      A drop the host refuses (an unknown item id, a full list) stays
+      offered while its loot window is open.
+    - End raid with an item up: the roll card goes, and the window does not
+      pop open for it after a `/reload`.
+    - Undo win on a player an officer locked by hand: still "has an item".
+    - A 4th raid by one host within 30 minutes (`Rules.NEW_BURST`): copies
+      that refuse its `NEW` drop its ops ("op for a refused raid" in
+      `/rlc report`'s Dropped) and ask `?SYNC` every 5 minutes
+      (`REFUSED_ASK`) until the window passes; the raid they hold is left
+      alone.
+    - In a party (not a raid group) the leader's New raid over another
+      player's live raid is refused by that host's own copy
+      (`Rules.AcceptNew`, `ctx.inRaid`): the host keeps a raid nobody else
+      follows and gets the "second raid" warning. Known, not changed.
+    - "Left off your wishlist" with 3 or more items shows as many links as
+      one message holds and "and N more"; a link too long for a message
+      by itself reads "N item(s)". Real Forever link length (colour
+      tokens, a long ruRU name) is not measured.
+    - `ENCOUNTER_LOOT_RECEIVED` for a boss after the next one died uses that
+      boss's own kill id (`kills` in `RLC_Catalog.lua`); with no kill seen
+      since login, a drop that holds a kill id of that boss from the last
+      4 hours is not counted again. Still depends on item 8 (does the
+      event fire).
+    - Import: the instance is part of an imported raid's id
+      (`import:day:title:instID`), so one team's two instances on one day
+      are two raids. A raid imported before keeps its old id when imported
+      again with the same instance. A row with no Instance cell joins the
+      day's raid of that name.
+
 ## Dev tooling
 
 Declared in `.claude/settings.json` (committed). On a new machine Claude Code

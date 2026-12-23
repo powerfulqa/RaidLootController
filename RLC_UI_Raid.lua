@@ -525,7 +525,10 @@ end)
 owedClearBtn:SetPoint("BOTTOMRIGHT", 0, 0)
 owedText:SetWordWrap(true)
 owedText:SetMaxLines(2)
-Tip(newBtn, "Start a new raid and open it for wishlists. For the group leader and assistants.")
+Tip(
+    newBtn,
+    "Start a new raid and open it for wishlists. For the group leader and assistants. The leader can also replace a raid whose host has left."
+)
 Tip(beginBtn, "Close wishlists and start handing out loot.")
 Tip(endBtn, "End the raid. It stays in History.")
 Tip(optBtn, function()
@@ -553,7 +556,11 @@ local function refreshRaid(S)
     -- Setting up a raid has no place while one runs (New raid would end it),
     -- nor in the raider view: a raider alone would host a raid by mistake.
     local lead = canLead()
-    local canStart = lead and NS.FullView() and not (S and S.phase == "live")
+    -- The group leader still gets it for a live raid someone else hosts:
+    -- a host who left for the night would leave the raid stuck (the confirm
+    -- says it ends for everyone; Rules.AcceptNew takes it from the leader).
+    local takeOver = IsInGroup() and UnitIsGroupLeader("player") and not NS.IsHost()
+    local canStart = lead and NS.FullView() and (not (S and S.phase == "live") or takeOver)
     titleBox:SetShown(canStart)
     newBtn:SetShown(canStart)
     local officer = NS.IsOfficer()

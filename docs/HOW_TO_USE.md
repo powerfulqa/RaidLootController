@@ -90,7 +90,7 @@ Two warriors and a paladin want it. One warrior already won an item tonight, so 
 ## Common questions
 
 **I don't have the addon. Can I still roll?**
-Yes. Type `/roll` when rolls are called. To make a wishlist, whisper the raid host (who posted "New raid session" in raid chat) `!rlc wish` and shift-click the item. `!rlc clear` empties it.
+Yes. Type `/roll` when rolls are called. To make a wishlist, whisper the raid host (who posted "New raid started" in raid chat) `!rlc wish` and shift-click the item. `!rlc clear` empties it.
 
 **Why can't I click I want this?**
 The item is not for your class or spec, you already have an item, someone wished for it (then only the players who wished for it roll), or you have not picked a spec yet (Raid tab). Click **Why can't I?** on the roll card or the Loot tab: it names the rule. Click it five times in a row for a window that explains it in full: who the item suits and why, the loot rules, and links to the files they live in.

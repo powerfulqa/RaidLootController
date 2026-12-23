@@ -1549,6 +1549,9 @@ local function refreshLoot(S)
     for name in pairs(item.restrict or {}) do
         add(name)
     end
+    if selPlayer and not seen[selPlayer] then
+        selPlayer = nil -- no longer in the list (Undo win): Give to player must not keep them
+    end
     table.sort(names, function(a, b)
         local ra, rb = item.rolls[a] or -1, item.rolls[b] or -1
         if ra ~= rb then
@@ -2113,7 +2116,7 @@ local function refreshNow()
     end
     -- A new item up for rolls pops the window open on the Loot page. A
     -- raider without the Loot tab gets the roll card alone.
-    local active = S and S.active
+    local active = S and S.phase ~= "ended" and S.active
     if active and active ~= lastActive then
         selKey, selPlayer = active, nil
         if not f:IsShown() and shown.loot then

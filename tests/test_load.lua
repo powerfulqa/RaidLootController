@@ -857,6 +857,7 @@ try("ADD and CANCEL keep the wins cache", function()
     check(S.items[key].state == "cancelled" and NS.historyGen == gen, "a CANCEL leaves them alone too")
     NS.ApplyOps({ { "PHASE", S.phase == "live" and "ended" or "live" } })
     check(NS.historyGen == gen + 1, "a PHASE still renews them")
+    NS.ApplyOps({ { "PHASE", "live" } }) -- the tests below need the raid running
 end)
 try("roll card", function()
     NS.Refresh()
@@ -2132,9 +2133,9 @@ try("history import and export", function()
     win.box:SetText(table.concat(rows, "\n"))
     clickButton("Import")
     check(printedHas("Skipped line 13"), "a bad line is named in chat")
-    check(NS.DB.history["import:2026-11-02:molten core"] == nil, "nothing is saved before Yes")
+    check(NS.DB.history["import:2026-11-02:molten core:409"] == nil, "nothing is saved before Yes")
     clickButton("Yes")
-    local rec = NS.DB.history["import:2026-11-02:molten core"]
+    local rec = NS.DB.history["import:2026-11-02:molten core:409"]
     check(rec and rec.imported and rec.items["1"].winner == "P1 Stub", "Yes adds the raid to History")
     check(NS.DB.classes["P2 Stub"] == "MAGE" and not win.shown, "with classes, and the window closes")
     check(printedHas("Imported 1 raid into History."), "and says so")
@@ -2174,7 +2175,7 @@ try("history import and export", function()
     local _, headers = copied:gsub("Date,Raid,Instance", "")
     check(headers == 1 and copied:find("2026-11-02", 1, true) and copied:find("2026-11-03", 1, true), "Shift: all")
     NS.ShowCopy = showCopy
-    NS.DB.history["import:2026-11-03:molten core"] = nil
+    NS.DB.history["import:2026-11-03:molten core:409"] = nil
     -- A raid post pasted from Discord as it is; an item the addon has no
     -- ID for shows by name, and its tooltip asks for no link.
     win.box:SetText(table.concat({
@@ -2201,7 +2202,7 @@ try("history import and export", function()
     check(asked and not asked:find("still loading", 1, true), "with names in, it does not")
     NS.Confirm = confirm
     clickButton("Yes")
-    local post = NS.DB.history["import:2026-11-10:10-man team"]
+    local post = NS.DB.history["import:2026-11-10:10-man team:409"]
     check(post and post.att["Ann Stub"] and post.items["1"].name == "Gloves of Nothing", "a Discord post imports")
     NS.Refresh()
     runTimers()
@@ -2227,7 +2228,7 @@ try("history import and export", function()
     clickButton("Import raids...")
     check(printedHas("Leave the demo first"), "no import in the demo")
     SlashCmdList.RAIDLOOTCONTROLLER("demo")
-    NS.DB.history["import:2026-11-02:molten core"] = nil
+    NS.DB.history["import:2026-11-02:molten core:409"] = nil
     NS.historyGen = NS.historyGen + 1
 end)
 
@@ -2506,5 +2507,366 @@ try("an optional step stays on its tab", function()
     instance, NS.Specs.Mine = saveInst, saveMine
     NS.DB.session = nil
 end)
+
+-- Review round 2026-12-23: bugs found by reading, each with its fixture.
+do
+    local function button(label)
+        for _, b in ipairs(frames) do
+            if b.text == label and b.scripts.OnClick then
+                return b
+            end
+        end
+    end
+    local function settle()
+        for _ = 1, 5 do
+            runTimers()
+        end
+    end
+    local function liveFrom(sender, ops) -- one message on the live prefix
+        local enc = {}
+        for i, op in ipairs(ops) do
+            enc[i] = Rules.EncodeOp(op)
+        end
+        fire("CHAT_MSG_ADDON", "RLC2", table.concat(enc, "^"), "RAID", sender)
+    end
+    local saveLeader, saveGroup, saveTime = G.UnitIsGroupLeader, group, GetServerTime
+    -- Hours later: past the raids the tests above started (Rules.NEW_BURST).
+    GetServerTime = function()
+        return 1800010000
+    end
+    local function inGroup(leaderUnit)
+        group = { { "Tester", "Stub" }, { "Ann", "Stub" }, { "Bob", "Stub" } }
+        G.UnitIsGroupLeader = function(unit)
+            return unit == leaderUnit or (leaderUnit == "raid1" and unit == "player")
+        end
+        fire("GROUP_ROSTER_UPDATE")
+        settle()
+    end
+
+    reset()
+    now = now + 4000 -- past every earlier raid's start window
+    try("a resync keeps the bench and the roll timer", function()
+        NS.DB.session = nil
+        inGroup("raid2") -- Ann leads
+        reset()
+        local t = GetServerTime()
+        liveFrom("Ann Stub", {
+            { "NEW", "Ann Stub-" .. t, "Ann Stub", "Raid", t },
+            { "LOG2", t + 1, "Ann Stub", "timer", "", "30" },
+            { "LOG2", t + 2, "Ann Stub", "bench", "Zed Stub", "" },
+        })
+        local S = NS.S()
+        check(S and S.wait == 30 and S.bench["Zed Stub"], "fixture: the raid has a 30 s timer and a benched player")
+        NS.RequestSync()
+        liveFrom("Ann Stub", Rules.Snapshot(S)) -- the host's answer, built from the same state
+        S = NS.S()
+        check(S.wait == 30 and Rules.RollWait(S) == 30, "the roll timer survives a resync")
+        check(S.bench and S.bench["Zed Stub"], "the bench survives a resync")
+        check(#S.log == 2, "and the log holds each line once")
+    end)
+
+    try("a missed NEW after an ended raid asks for the raid", function()
+        local t = GetServerTime()
+        liveFrom("Ann Stub", { { "PHASE", "ended", t } })
+        check(NS.S().phase == "ended", "fixture: last raid ended the normal way")
+        reset()
+        liveFrom("Ann Stub", { { "PHASE", "ended", t } })
+        liveFrom("Ann Stub", { { "LOG2", t, "Ann Stub", "ended", "", "" } }) -- End raid's second op, alone
+        drain()
+        check(not sentWith("RLC2"):find("?SYNC", 1, true), "the host's last word on an ended raid asks nothing")
+        reset()
+        -- Tonight's NEW was lost in a loading screen; the host's next op arrives.
+        liveFrom("Ann Stub", { { "SPEC", "Ann Stub", "MAGE.FROST" } })
+        drain()
+        check(
+            sentWith("RLC2"):find("?SYNC", 1, true),
+            "an op from a leader while we hold only an ended raid asks ?SYNC"
+        )
+        check(NS.S().phase == "ended", "and the ended raid is left as it was")
+    end)
+
+    try("the leader can replace a live raid someone else hosts", function()
+        reset()
+        inGroup("raid1") -- we lead
+        local S = Rules.NewSession("Ann Stub-" .. GetServerTime(), "Ann Stub", "Night", GetServerTime())
+        S.phase, S.started = "live", GetServerTime()
+        NS.DB.session = S
+        NS.Show()
+        NS.ShowPage("raid")
+        NS.Refresh()
+        settle()
+        check(
+            not NS.IsHost() and button("New raid").shown,
+            "New raid shows for the leader of a live raid they do not host"
+        )
+        check(not button("End raid").shown, "End raid stays with the host")
+        S.host = NS.Me()
+        now = now + 5
+        NS.Refresh()
+        settle()
+        check(not button("New raid").shown, "the host of a live raid still has no New raid")
+        check(button("End raid").shown, "and has End raid")
+    end)
+
+    try("no demo while a raid is live", function()
+        reset()
+        check(NS.S().phase == "live" and not NS.Demo.active, "fixture: a live raid")
+        NS.Demo.Toggle()
+        check(not NS.Demo.active, "/rlc demo is refused while a raid is live")
+        NS.S().phase = "ended"
+        NS.Demo.Toggle()
+        check(NS.Demo.active, "and opens once it has ended")
+        NS.Demo.Toggle()
+        check(not NS.Demo.active, "fixture: demo off again")
+        NS.DB.session = nil
+    end)
+
+    try("Add from loot reads the raid's list", function()
+        reset()
+        local save = {
+            GetNumLootItems = G.GetNumLootItems,
+            GetLootSlotLink = G.GetLootSlotLink,
+            GetLootSlotInfo = G.GetLootSlotInfo,
+            GetLootSourceInfo = G.GetLootSourceInfo,
+            GetItemCount = G.C_Item.GetItemCount,
+        }
+        G.GetNumLootItems = function()
+            return 1
+        end
+        G.GetLootSlotLink = function()
+            return "|cff0070dd|Hitem:16800::::::::60|h[Item]|h|r"
+        end
+        G.GetLootSlotInfo = function()
+            return 1, "Item", 1, nil, 4
+        end
+        G.GetLootSourceInfo = function()
+            return "GUID9"
+        end
+        G.C_Item.GetItemCount = function()
+            return 0
+        end
+        -- An officer in Ann's raid: the ?ADD goes to a host who never answers.
+        local t = GetServerTime()
+        NS.ApplyOps({ { "NEW", "Ann Stub-" .. t, "Ann Stub", "MC", t }, { "PHASE", "live", t }, { "OFF", NS.Me(), 1 } })
+        check(NS.IsOfficer() and not NS.IsHost(), "fixture: an officer who is not the host")
+        fire("LOOT_OPENED")
+        check(NS.Loot.PendingFromWindow() == 1, "one drop to add")
+        NS.Loot.AddFromWindow()
+        settle()
+        check(NS.Loot.PendingFromWindow() == 1, "an ask the host never answered leaves the drop to add")
+        NS.ApplyOps({ { "ADD", "1", "item:16800::::::::60", "GUID9:1" } })
+        check(NS.Loot.PendingFromWindow() == 0, "a drop on the raid's list is not offered again")
+        fire("LOOT_CLOSED")
+        G.GetNumLootItems, G.GetLootSlotLink, G.GetLootSlotInfo, G.GetLootSourceInfo =
+            save.GetNumLootItems, save.GetLootSlotLink, save.GetLootSlotInfo, save.GetLootSourceInfo
+        G.C_Item.GetItemCount = save.GetItemCount
+        NS.DB.session = nil
+    end)
+
+    try("Undo win clears the pick, and End raid the card", function()
+        reset()
+        group = {}
+        fire("GROUP_ROSTER_UPDATE")
+        settle()
+        NS.NewSession("T")
+        settle()
+        NS.Act("ADD", "item:16800::::::::60:::::")
+        NS.Act("PHASE", "live")
+        settle()
+        local S, me = NS.S(), NS.Me()
+        local key = S.order[1]
+        NS.Act("START", key)
+        NS.Act("SPECS", key, "")
+        NS.ShowPage("loot")
+        NS.Act("WANT", key, 1)
+        settle()
+        for _, f in ipairs(frames) do
+            if f.shown and rawget(f, "sel") and f.data == me and f.scripts.OnClick then
+                f.scripts.OnClick(f, "LeftButton") -- pick ourselves in the people list
+            end
+        end
+        settle()
+        local give = button("Give to player")
+        check(give.enabled, "fixture: Give to player is armed for the picked player")
+        give.scripts.OnClick(give)
+        settle()
+        check(S.items[key].winner == me, "fixture: given")
+        NS.Act("UNDO", key)
+        now = now + 5
+        NS.Refresh()
+        settle()
+        check(not give.enabled, "after Undo win, Give to player waits for a new pick")
+        give.scripts.OnClick(give)
+        settle()
+        check(S.items[key].winner == nil, "and a click gives nothing")
+        NS.Act("START", key)
+        now = now + 5
+        NS.Refresh()
+        settle()
+        check(NS.UI.cardFrame.shown, "fixture: the roll card is up")
+        NS.Act("PHASE", "ended")
+        now = now + 5
+        NS.Refresh()
+        settle()
+        check(S.phase == "ended" and not NS.UI.cardFrame.shown, "End raid with an item up takes the roll card down")
+        -- As after a /reload: the ended raid's item is news to the window.
+        NS.UI.window:Hide()
+        S.active = "other"
+        now = now + 5
+        NS.Refresh()
+        settle()
+        check(not NS.UI.window.shown, "and an ended raid's item does not pop the window open")
+        NS.DB.session = nil
+    end)
+
+    try("a missed takeover asks the leader for the raid", function()
+        reset()
+        inGroup("raid2") -- Ann leads; Bob hosts the raid we hold
+        local S = Rules.NewSession("Bob Stub-" .. GetServerTime(), "Bob Stub", "Night", GetServerTime())
+        S.phase, S.started = "live", GetServerTime()
+        NS.DB.session = S
+        reset() -- past the ask that joining the group sends
+        liveFrom("Ann Stub", { { "SPEC", "Ann Stub", "MAGE.FROST" } })
+        drain()
+        check(not sentWith("RLC2"):find("?SYNC", 1, true), "with our host in the group, the leader's ops ask nothing")
+        reset()
+        group = { { "Tester", "Stub" }, { "Ann", "Stub" } } -- Bob left for the night
+        fire("GROUP_ROSTER_UPDATE")
+        settle()
+        sent = {}
+        liveFrom("Ann Stub", { { "SPEC", "Ann Stub", "MAGE.FROST" } })
+        drain()
+        check(NS.roster["Bob Stub"] == nil, "fixture: the host left the group")
+        check(sentWith("RLC2"):find("?SYNC", 1, true), "the leader's ops then ask ?SYNC: we missed their New raid")
+        NS.DB.session = nil
+    end)
+
+    try("ops for a raid we refused are not applied to the one we hold", function()
+        reset()
+        NS.DB.session = nil
+        inGroup("raid2") -- Ann leads
+        -- Ann starts raids until one is refused (Rules.NEW_BURST per half hour).
+        local t, held = GetServerTime(), nil
+        for i = 1, Rules.NEW_BURST + 1 do
+            liveFrom("Ann Stub", { { "NEW", "Ann Stub-" .. (t + i), "Ann Stub", "Raid " .. i, t + i } })
+            if NS.S() and NS.S().id == "Ann Stub-" .. (t + i) then
+                held = NS.S().id
+            else
+                break
+            end
+        end
+        local S = NS.S()
+        check(
+            held and S.id == held and NS.Net.Dropped():find("new raid refused", 1, true),
+            "fixture: Ann's next raid is refused"
+        )
+        reset()
+        liveFrom("Ann Stub", { { "SPEC", "Bob Stub", "MAGE.FROST" }, { "ADD", "1", "item:16800", "" } })
+        drain()
+        S = NS.S()
+        check(
+            S.id == held and S.specs["Bob Stub"] == nil and #S.order == 0,
+            "the refused raid's ops leave our raid alone"
+        )
+        check(sentWith("RLC2"):find("?SYNC", 1, true), "and we ask for the raid again")
+        sent = {}
+        now = now + 60
+        liveFrom("Ann Stub", { { "SPEC", "Bob Stub", "MAGE.FROST" } })
+        drain()
+        check(not sentWith("RLC2"):find("?SYNC", 1, true), "but only minutes apart")
+        NS.DB.session = nil
+    end)
+
+    try("a long 'Left off your wishlist' line still arrives", function()
+        reset()
+        inGroup("raid1") -- we lead and host
+        NS.NewSession("T")
+        NS.ApplyOps({ { "SPEC", "Ann Stub", "MAGE.FROST" } }, true)
+        drain()
+        local known, info = G.C_Item.GetItemInfoInstant, G.C_Item.GetItemInfo
+        G.C_Item.GetItemInfoInstant = function(id)
+            local n = tonumber(tostring(id):match("%d+"))
+            if n and n >= 4041 and n <= 4044 then
+                return nil -- four items the host does not know
+            end
+            return known(id)
+        end
+        G.C_Item.GetItemInfo = function(x)
+            local id = tostring(x):match("%d+")
+            return "Item", "|cffa335ee|Hitem:" .. id .. "::::::::60:::::::::|h[A Rather Long Item Name]|h|r"
+        end
+        sent = {}
+        fromAnn("RLC2", { "?RES", "17003,4041,4042,4043,4044" })
+        drain()
+        G.C_Item.GetItemInfoInstant, G.C_Item.GetItemInfo = known, info
+        local told
+        for _, m in ipairs(sent) do
+            for _, op in ipairs(m.prefix == "RLC2" and m.msg:byte(1) ~= 2 and Rules.Decode(m.msg) or {}) do
+                told = op[1] == "ERR" and op[2] == "Ann Stub" and op[3] or told
+            end
+        end
+        check(Rules.Wished(NS.S(), "Ann Stub", 17003), "fixture: the one known item is on her list")
+        check(told and told:find("Left off your wishlist", 1, true), "four items left off: she is still told")
+        check(told and told:find(" more. ", 1, true), "with the ones that did not fit as a count")
+        -- One link too long for a message by itself: a count, never silence.
+        reset()
+        G.C_Item.GetItemInfoInstant = function(id)
+            if tostring(id):match("%d+") == "4041" then
+                return nil
+            end
+            return known(id)
+        end
+        G.C_Item.GetItemInfo = function()
+            return "Item", "|cffa335ee|Hitem:4041|h[" .. ("Long "):rep(40) .. "]|h|r"
+        end
+        fromAnn("RLC2", { "?RES", "17003,16800,4041" })
+        drain()
+        G.C_Item.GetItemInfoInstant, G.C_Item.GetItemInfo = known, info
+        told = nil
+        for _, m in ipairs(sent) do
+            for _, op in ipairs(m.prefix == "RLC2" and m.msg:byte(1) ~= 2 and Rules.Decode(m.msg) or {}) do
+                told = op[1] == "ERR" and op[2] == "Ann Stub" and op[3] or told
+            end
+        end
+        check(told and told:find("1 item(s)", 1, true), "a link too long for one message is told as a count")
+        NS.DB.session = nil
+    end)
+
+    try("loot handed out late is not a second drop", function()
+        reset()
+        local link = "|cff0070dd|Hitem:16800::::::::60|h[Item]|h|r"
+        local t = GetServerTime()
+        fire("ENCOUNTER_END", 9001, "First Boss", 1, 40, 1)
+        fire("ENCOUNTER_LOOT_RECEIVED", 9001, 16800, link, 1, "Ann Stub")
+        local inst = NS.DB.catalog[409]
+        local b = inst.b[9001]
+        check(b.kills == 1 and b.i[16800].n == 1, "fixture: one kill, one drop")
+        now = now + 700
+        GetServerTime = function()
+            return t + 700 -- the next kill-id bucket
+        end
+        fire("ENCOUNTER_END", 9002, "Second Boss", 1, 40, 1)
+        fire("ENCOUNTER_LOOT_RECEIVED", 9001, 16800, link, 1, "Bob Stub")
+        check(b.kills == 1 and b.i[16800].n == 1, "a loot event after the next boss died keeps its own kill")
+        -- Another item of the first boss, handed out now, and a raider's
+        -- report of that drop under the first kill's id: one drop.
+        inGroup("raid1")
+        fire("ENCOUNTER_LOOT_RECEIVED", 9001, 17003, link:gsub("16800", "17003"), 1, "Bob Stub")
+        local kill = "E9001:" .. math.floor(t / 600)
+        hear({ "CD", 409, "Molten Core", 9001, "First Boss", "item:17003", kill, t }, "RAID", "Ann Stub")
+        check(b.i[17003] and b.i[17003].n == 1, "and files under the first kill's id, as the raid's other copies do")
+        -- A boss with no kill seen this session (a /reload since).
+        fire("ENCOUNTER_LOOT_RECEIVED", 9003, 16800, link, 1, "Ann Stub")
+        local late = inst.b[9003]
+        check(late and late.i[16800].n == 1, "fixture: a drop with no kill seen is recorded")
+        GetServerTime = function()
+            return t + 1400
+        end
+        fire("ENCOUNTER_LOOT_RECEIVED", 9003, 16800, link, 1, "Ann Stub")
+        check(late.i[16800].n == 1, "and the same drop reported again later is not counted twice")
+        inst.b[9001], inst.b[9002], inst.b[9003] = nil, nil, nil
+    end)
+    G.UnitIsGroupLeader, group, GetServerTime = saveLeader, saveGroup, saveTime
+end
 print(string.format("test_load: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

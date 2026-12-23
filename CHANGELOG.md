@@ -4,6 +4,23 @@ Per-release notes. For what the addon does, see the [README](README.md).
 
 ---
 
+### v0.13.2
+
+Works with v0.13.1. Fixes from a read-through of the whole addon.
+
+- If the raid host leaves for the night, the group leader now has **New raid** on the Raid tab to start over. It used to be hidden while a raid was live, so nobody could end it.
+- A reload or Refresh raid mid-raid no longer loses the bench and the roll timer on your copy.
+- If you were in a loading screen when the leader clicked New raid, your copy now asks for the raid by itself. It used to show last week's ended raid until you reloaded.
+- `/rlc demo` doesn't open while a raid is live. For the host it silenced the whole raid, and rolls made meanwhile were lost.
+- After **Undo win**, **Give to player** waits for you to pick a player again. One click used to give the item straight back to the same player.
+- **Add from loot** comes back if the host never got your ask, and no longer offers drops that are already on the list after a reload.
+- **End raid** with an item still up takes the roll card down.
+- Undoing a win no longer removes a lock an officer put on that player by hand.
+- Starting a fourth raid within half an hour no longer mixes its items and wishlists into the third on other players' copies. They keep the third until the new one comes through.
+- "Left off your wishlist" now arrives when three or more items were left off. It names the ones that fit and counts the rest.
+- Catalogue: loot handed out after the next boss died is no longer counted as a second drop.
+- Import raids: one team's two raids on the same day in different instances come in as two raids, not one.
+
 ### v0.13.1
 
 Works with v0.13.0, so the raid doesn't all have to update at once. This one is mostly about the window looking and reading the same on every page.

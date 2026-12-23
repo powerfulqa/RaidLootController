@@ -247,7 +247,7 @@ Tip(rollBtn, "Roll for this item. The same as typing /roll.")
 -- The item up now, else the one just won (for LINGER seconds), else nil.
 local lastKey, doneAt
 local function pick(S)
-    if not S or (NS.DB and NS.DB.rollCard == false) then
+    if not S or S.phase == "ended" or (NS.DB and NS.DB.rollCard == false) then
         lastKey, doneAt = nil, nil
         return
     end

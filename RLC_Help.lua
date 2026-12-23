@@ -197,7 +197,8 @@ local ENTRIES = {
     {
         q = "What is demo mode?",
         a = "Type /rlc demo to fill the window with a made-up raid, history and catalogue, to see how "
-            .. "everything looks. Nothing is sent or saved. Type /rlc demo again to leave it.",
+            .. "everything looks. Nothing is sent or saved. Type /rlc demo again to leave it. "
+            .. "It does not open while a raid is live: you would miss the raid's loot.",
     },
     {
         q = "How do I show the addon to a few people at once?",
@@ -309,7 +310,7 @@ local ENTRIES = {
             .. "Only nights with 10 or more players in the group count (bench does not make up the 10). "
             .. "Raids within 12 hours of the night's first raid in the same instance count as one night, "
             .. "and you need 75% of that whole night. "
-            .. "The Raid tab lists tonight's regulars.",
+            .. "The Raid tab counts tonight's regulars and marks them in the player list.",
         tab = "raid",
     },
     {
@@ -446,7 +447,8 @@ local ENTRIES = {
             .. "- Who can roll: change the specs it is for.\n"
             .. "- Give to player: give it to the player you clicked in the list.\n"
             .. "- Remove item: take it off the list. It still shows in History.\n"
-            .. "- Undo win: take back a win given by mistake. The winner is unlocked and the item waits for Start again. "
+            .. "- Undo win: take back a win given by mistake. The winner is unlocked and the item waits for Start again "
+            .. "(a lock an officer set by hand stays). "
             .. "A wished item goes back on its winner's wishlist: to give it to someone else, use Give to player.",
         tab = "loot",
     },
@@ -503,6 +505,13 @@ local ENTRIES = {
             .. "rolls come first: the addon only gets an item if everyone passes, and then the host "
             .. "has to loot it and trade it on. Raid drops are bind on pickup, so that also needs the "
             .. "game to allow trading bound loot to the people at the kill.",
+    },
+    {
+        q = "The raid host left or disconnected. What now?",
+        a = "If they are coming back, wait: the raid carries on when they do. If not, the group leader "
+            .. "clicks New raid on the Raid tab. It asks first: the raid running ends for everyone and goes "
+            .. "to History, and a new raid opens for wishlists. Wins from the old raid do not lock anyone in the new one.",
+        tab = "raid",
     },
     {
         q = "Two groups joined into one raid. What now?",
@@ -671,8 +680,8 @@ local ENTRIES = {
     },
     {
         q = "Does it work with DaylightUI?",
-        a = "Yes. With DaylightUI installed (and its Skins module on), the window, the spec menu and the "
-            .. "copy window take DaylightUI's look. /rlc daylight (or its Run button under Commands on this tab) "
+        a = "Yes. With DaylightUI installed (and its Skins module on), the window, its menus and pop-ups "
+            .. "(the copy window, the Yes/No box, Import raids, Ask for wishlists) take DaylightUI's look. /rlc daylight (or its Run button under Commands on this tab) "
             .. "turns that off or on; switching it off takes a /reload. Without DaylightUI nothing changes.",
     },
     {

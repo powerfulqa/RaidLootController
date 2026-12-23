@@ -21,6 +21,7 @@ Notes:
 - The addon gives items by master loot only when the raid host leads the group or is the master looter.
 - Once the raid ends, the Loot tab empties. The night's loot and wins are in **History**.
 - When two groups join into one raid, each keeps its own raid until the group leader clicks **New raid**. Until then the host and the leader get a warning in chat. Wins and wishlists from before the merge do not carry over.
+- If the raid host leaves or disconnects for the night, the group leader clicks **New raid** on the Raid tab. It asks first: the raid running ends for everyone and goes to History, and a new one opens for wishlists.
 
 ## The rules
 
@@ -43,7 +44,7 @@ Notes:
 **Wishlists**
 
 - Up to 5 items each, per raid instance: your Catalogue stars. Each star is checked against your class and loot spec when you make it, and again when the item comes up.
-- Wishlists close at the raid start, when the first item is put up, or when the first boss is pulled, whichever comes first.
+- Wishlists close at the raid start, when the first item is added, or when the first boss is pulled, whichever comes first.
 - If you alone wished for an item and it is your first win, it is yours when the officer calls it, with no roll, and the raid is told why. If several players wished for it, only they roll: those without an item first, then regulars before others. If only one of those can take it, it is theirs with no roll.
 - A wish only pays out to someone still in the group.
 - Winning a wished item takes it off your list. If you already won an item, other wishers without one roll first. If you are the only wisher, it goes up like any item. If every wisher has won one, you all roll.
@@ -103,7 +104,7 @@ Officers can:
 
 - change who may roll with **Who can roll** (Suggested, Any spec, or tick specs by hand);
 - set a player's spec with **Set spec**;
-- take a mistaken win back with **Undo win**. The item waits for **Start** again, the winner is unlocked (unless they hold a free win they could have asked for normally, or hold a free win and have left the group), and a wish it used goes back on their list (if it has room), so Start gives it to them again: to give it to someone else, use **Give to player**. History keeps the old winner and rolls.
+- take a mistaken win back with **Undo win**. The item waits for **Start** again, the winner is unlocked (unless they hold a free win they could have asked for normally, or hold a free win and have left the group, or an officer locked them by hand), and a wish it used goes back on their list (if it has room), so Start gives it to them again: to give it to someone else, use **Give to player**. History keeps the old winner and rolls.
 
 ## Tools
 
@@ -166,7 +167,8 @@ The **Catalogue** tab is a loot browser built from real drops, with the loot of 
 | `/rlc opacity <20-100>` | How see-through the window background is |
 | `/rlc bench <First Surname>` | Officers: put a player who is not in the group on the bench |
 | `/rlc timer <15-60>` | Officers: seconds to say I want this, and then to roll |
-| `/rlc demo` | Fill the window with a made-up raid to look around (nothing is sent or saved) |
+| `/rlc versions` | See who in your group and guild has the addon |
+| `/rlc demo` | Fill the window with a made-up raid to look around (nothing is sent or saved; not while a raid is live) |
 | `/rlc groupdemo` | Group leader: the same made-up raid for everyone in your group, to learn it together |
 | `/rlc report` | Make a bug report to copy and paste |
 | `/rlc debug` | Debug output in chat on or off |
@@ -176,7 +178,7 @@ The **Catalogue** tab is a loot browser built from real drops, with the loot of 
 ## The window
 
 - **Commands** (on the Help tab): the commands you can use right now, each with a **Run** button (commands that need an item have a **How** button that says what to type). It follows your role: raiders, officers and the raid host each see their own set.
-- **Raid** tab: top to bottom in the order of a raid night. The host's setup checklist (Master Looter, who has the addon, when to start), then **1. Your loot spec**, then **2. Your wishlist** (up to 5, with **Clear** to empty it). **Options...** (top right) holds Refresh raid, Versions, Bench, the raid chat toggle and the roll timer. With no raid running it is a **Versions** button. The "still to trade" **Clear** button is at the bottom.
+- **Raid** tab: top to bottom in the order of a raid night. The host's setup checklist (Master Looter, who has the addon, when to start), then **1. Your loot spec**, then **2. Your wishlist** (up to 5, with **Clear** to empty it). **Options...** (top right) holds Refresh raid, Versions, Bench, the raid chat toggle and the roll timer. With no raid running it is a **Versions** button. The "still to trade" **Clear list** button is at the bottom.
 - **Raider view.** Raiders see **Raid**, **Catalogue** and **Help**. **More**, beside the tabs, shows **Loot**, **History** and **Stats** too, and **Less** hides them again (saved). Raid leaders, assistants, guild officers, the raid's officers and the host see every tab. A raider's window stays shut when an item goes up: the roll card does that job.
 - **Loot** tab: the next step for the item (Start, Call roll, Close roll, Undo win) is one button in the same place, and only the buttons that fit the item show.
 - **Help** tab: answers to the common questions, with a search box.

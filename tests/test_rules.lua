@@ -2609,7 +2609,7 @@ do -- E2: what sheets really look like (review round, 2026-12-19)
         )
     )
     local raid = got.raids[1]
-    check(#got.raids == 1 and raid.id == "import:2026-11-02:naxx", "E2: BOM, CRLF, any case of a title: one raid")
+    check(#got.raids == 1 and raid.id == "import:2026-11-02:naxx:533", "E2: BOM, CRLF, any case of a title: one raid")
     check(raid.att["Serv Aszune-Other"] == true and raid.inst == 533, "E2: other column names; instance by name")
     check(raid.items["1"] and raid.items["1"].winner == "Ann Stub-Realm", "E2: loot under its own header, by item name")
     check(
@@ -2711,7 +2711,7 @@ do -- D1: raid posts pasted from Discord as they are (2026-12-19)
     for _, r in ipairs(got.raids) do
         by[r.id] = r
     end
-    local r17 = by["import:2026-12-17:10-man team mira"]
+    local r17 = by["import:2026-12-17:10-man team mira:3052"]
     check(#got.raids == 3 and r17 and r17.inst == 3052, "D1: one raid per post, instance by its name")
     check(r17.title == "10-man Team Mira" and r17.att["Tarin Ashvale-Other"], "D1: team as the title, known player")
     check(r17.att["Mira Holt-Realm"] and r17.att["\195\129sta \195\137lan-Realm"], "D1: names run together are split")
@@ -2725,7 +2725,10 @@ do -- D1: raid posts pasted from Discord as they are (2026-12-19)
         #got.problems == 1 and got.problems[1]:find('^line 11: %[Shiny Ring%] is marked "Disenchanted"'),
         "D1: a marked item is nobody's win"
     )
-    check(by["import:2026-12-07:molten core"] and by["import:2026-12-07:molten core"].inst == 409, "D1: loot alone")
+    check(
+        by["import:2026-12-07:molten core:409"] and by["import:2026-12-07:molten core:409"].inst == 409,
+        "D1: loot alone"
+    )
     check(by["import:2026-12-10:team sing"] ~= nil, "D1: the weekday says the day comes first")
     -- A win known by name goes everywhere a win goes.
     local history = { [r17.id] = r17 }
@@ -2750,6 +2753,51 @@ do -- D1: raid posts pasted from Discord as they are (2026-12-19)
     local t0 = os.clock()
     pcall(R.ImportCSV, "Thu 12/17, Molten Core\nAnn " .. string.rep("[", 40000), d1ctx())
     check(os.clock() - t0 < 1, "D1: a 40000-letter line imports in under a second")
+    -- One team, two instances, one day: two raids (review round, 2026-12-23).
+    local two = table.concat({
+        "Team Mira, The Barrow Deeps attendance, Thu 12/17/26 (2 players)",
+        "Mage (2): MiraHolt, TarinAshvale",
+        "Thu 12/17, The Barrow Deeps",
+        "\226\128\162 MiraHolt [Robe A] \194\183 MS 49",
+        "",
+        "Team Mira, Molten Core attendance, Thu 12/17/26 (1 players)",
+        "Mage (1): MiraHolt",
+        "Thu 12/17, Molten Core",
+        "\226\128\162 MiraHolt [Staff B] \194\183 MS 80",
+    }, "\n")
+    local split = assert(R.ImportCSV(two, d1ctx()))
+    local bd, mc = split.raids[1], split.raids[2]
+    check(#split.raids == 2 and bd.inst == 3052 and mc.inst == 409, "R12: two instances on one day are two raids")
+    check(
+        #bd.order == 1 and #mc.order == 1 and not mc.att["Tarin Ashvale-Other"],
+        "R12: each with its own loot and players"
+    )
+    check(bd.id == "import:2026-12-17:team mira:3052" and mc.id ~= bd.id, "R12: the instance is in the raid's id")
+    -- A raid imported before the instance was in the id is still replaced.
+    local before = { ["import:2026-12-17:team mira"] = { imported = true, inst = 3052 } }
+    split = assert(R.ImportCSV(two, d1ctx(before)))
+    check(
+        split.replaced == 1 and split.raids[1].id == "import:2026-12-17:team mira" and split.raids[2].inst == 409,
+        "R12: an earlier import keeps its id and is replaced"
+    )
+    -- A sheet with the instance typed on one row only is still one raid,
+    -- whichever row has it.
+    for _, rows in ipairs({
+        "2026-11-02,Team,Ann Stub,Molten Core\n2026-11-02,Team,Bob Cobb,\n",
+        "2026-11-02,Team,Ann Stub,\n2026-11-02,Team,Bob Cobb,Molten Core\n",
+    }) do
+        local one = assert(R.ImportCSV("Date,Raid,Player,Instance\n" .. rows, d1ctx()))
+        local r = one.raids[1]
+        check(
+            #one.raids == 1 and r.inst == 409 and r.id == "import:2026-11-02:team:409",
+            "R12: a blank Instance cell belongs to the day's raid"
+        )
+        local n = 0
+        for _ in pairs(r.att) do
+            n = n + 1
+        end
+        check(n == 2, "R12: with both players in it")
+    end
 end
 
 -- ---- wishlists (up to MAX_WISH items per player per raid) -------------------
@@ -3198,6 +3246,45 @@ do
     )
     check(R.ByRules({ how = "open", rolls = { Gone = 90, [B] = 10 } }, B, ctx.classOf), "ByRules: who left drops out")
     check(R.ByRules({ how = "reserve", rolls = {}, restrict = { [B] = true } }, B, ctx.classOf), "ByRules: one wisher")
+end
+
+do -- R8: undo of a free win keeps a lock an officer set by hand
+    fresh()
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "LOCK", A, 1 }) -- Ann got loot outside the addon
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "START", "1" })
+    act(HOST, { "CALL", "1" }) -- nobody wants it: open
+    act(HOST, { "CALL", "1" })
+    act(HOST, { "ROLLSEEN", A, 77, 1, 100 })
+    act(HOST, { "CLOSE", "1" })
+    check(client.items["1"].how == "open" and client.locks[A], "R8 fixture: a locked player won a free roll")
+    act(HOST, { "UNDO", "1" })
+    check(host.locks[A] and client.locks[A], "R8: the undo leaves the officer's lock")
+    -- Unlocked by hand since: the undo must not lock them again.
+    act(HOST, { "LOCK", A, 0 })
+    act(HOST, { "AWARD", "1", A })
+    act(HOST, { "UNDO", "1" })
+    check(not host.locks[A] and not client.locks[A], "R8: a lock taken off by hand stays off")
+    -- A lock that stood for a free win (F7) goes with that win.
+    fresh()
+    act(HOST, { "PHASE", "live" })
+    act(HOST, { "ADD", "item:1" })
+    act(HOST, { "ADD", "item:2" })
+    act(HOST, { "START", "1" })
+    act(A, { "WANT", "1", 1 })
+    act(HOST, { "CALL", "1" })
+    act(HOST, { "ROLLSEEN", A, 60, 1, 100 })
+    act(HOST, { "CLOSE", "1" })
+    act(HOST, { "START", "2" })
+    act(HOST, { "CALL", "2" })
+    act(A, { "WANT", "2", 1 })
+    act(HOST, { "CALL", "2" })
+    act(HOST, { "ROLLSEEN", A, 80, 1, 100 })
+    act(HOST, { "CLOSE", "2" })
+    act(HOST, { "UNDO", "1" })
+    act(HOST, { "UNDO", "2" })
+    check(not host.locks[A] and not client.locks[A], "R8: with no win and no hand lock left, the player is unlocked")
 end
 
 print(string.format("test_rules: %d passed, %d failed", passed, failed))
